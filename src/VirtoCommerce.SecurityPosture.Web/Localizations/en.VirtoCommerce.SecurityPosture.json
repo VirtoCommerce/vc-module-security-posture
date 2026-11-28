@@ -1,0 +1,24 @@
+{
+  "security-posture": {
+    "blades": {
+      "hello-world": {
+        "title": "Hello world blade"
+      }
+    }
+  },
+  "permissions": {
+    "security-posture:access": "Open Security Posture menu",
+    "security-posture:create": "Create Security Posture related data",
+    "security-posture:read": "View Security Posture related data",
+    "security-posture:update": "Update Security Posture related data",
+    "security-posture:delete": "Delete Security Posture related data"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture Enabled",
+        "description": "Security Posture Enabled setting"
+      }
+    }
+  }
+}
