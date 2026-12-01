@@ -4,7 +4,7 @@
     :class="`sp-ring--${tone}`"
     :style="{ width: `${size}px`, height: `${size}px` }"
     role="img"
-    :aria-label="`Posture score ${score} of 100, target ${target}`"
+    :aria-label="t('SECURITY_POSTURE.SCORE.ARIA', { score, target })"
   >
     <svg
       :viewBox="`0 0 ${size} ${size}`"
@@ -41,7 +41,7 @@
     </svg>
     <div class="sp-ring__label">
       <span class="sp-ring__score">{{ score }}</span>
-      <span class="sp-ring__caption">of 100</span>
+      <span class="sp-ring__caption">{{ t("SECURITY_POSTURE.SCORE.OF_100") }}</span>
     </div>
   </div>
 </template>
@@ -49,6 +49,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { scoreTone } from "../format";
+import { t } from "../i18n";
 
 const props = withDefaults(defineProps<{ score: number; target?: number; size?: number }>(), { target: 85, size: 132 });
 

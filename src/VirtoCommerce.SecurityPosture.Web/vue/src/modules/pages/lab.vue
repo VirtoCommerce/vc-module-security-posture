@@ -1,7 +1,7 @@
 <template>
   <VcBlade
-    title="Lab"
-    subtitle="Emulator for tests and demos: put the module in a known situation, time a task, compare the UI and the agent"
+:title="t('SECURITY_POSTURE.LAB.TITLE')"
+    :subtitle="t('SECURITY_POSTURE.LAB.SUBTITLE')"
     :toolbar-items="toolbar"
     :loading="loading"
     width="70%"
@@ -13,20 +13,20 @@
           variant="warning"
           icon="lucide-flask-conical"
         >
-          <b>{{ activeScenario?.title }}</b> is active. Security screens show emulated facts; approved fixes change nothing real.
+          {{ around("SECURITY_POSTURE.LAB.ACTIVE_BANNER", "scenario")[0] }}<b>{{ activeScenario?.title }}</b>{{ around("SECURITY_POSTURE.LAB.ACTIVE_BANNER", "scenario")[1] }}
           <button
             type="button"
             class="sp-link"
             @click="stop"
           >
-            Stop the scenario
+            {{ t("SECURITY_POSTURE.LAB.STOP_SCENARIO") }}
           </button>
         </VcBanner>
 
         <section class="sp-panel" data-tour="lab-scenarios">
           <header class="sp-panel__header">
-            <h3>Scenarios</h3>
-            <span class="sp-note">Persona: Elena Novak, security officer (approvals: Tomas Berg, platform administrator)</span>
+            <h3>{{ t("SECURITY_POSTURE.LAB.SCENARIOS") }}</h3>
+            <span class="sp-note">{{ t("SECURITY_POSTURE.LAB.PERSONA") }}</span>
           </header>
           <div class="sp-cards">
             <article
@@ -37,14 +37,14 @@
             >
               <h4>{{ s.title }}</h4>
               <p>{{ s.description }}</p>
-              <p>Tasks {{ s.tasks.join(", ") }}</p>
+              <p>{{ t("SECURITY_POSTURE.LAB.SCENARIO_TASKS", { tasks: s.tasks.join(", ") }) }}</p>
               <div class="sp-actions">
                 <VcButton
                   size="sm"
                   :variant="s.id === state?.activeScenarioId ? 'outline' : 'primary'"
                   :loading="busy === s.id"
                   @click="activate(s.id)"
-                  >{{ s.id === state?.activeScenarioId ? "Restart" : "Start" }}</VcButton
+                  >{{ s.id === state?.activeScenarioId ? t("SECURITY_POSTURE.LAB.RESTART") : t("SECURITY_POSTURE.LAB.START") }}</VcButton
                 >
               </div>
             </article>
@@ -56,11 +56,11 @@
           class="sp-panel"
         >
           <header class="sp-panel__header">
-            <h3>Tasks of this scenario</h3>
+            <h3>{{ t("SECURITY_POSTURE.LAB.SCENARIO_STEPS") }}</h3>
             <VcInput
               v-model="iteration"
               class="sp-lab__iteration"
-              label="Iteration label"
+              :label="t('SECURITY_POSTURE.LAB.ITERATION_LABEL')"
               placeholder="R1-i1"
             />
           </header>
@@ -70,19 +70,19 @@
             data-sp-ignore
           >
             <span
-              ><b>{{ running.taskId }}</b> running · {{ running.clicks }} clicks · {{ elapsed }} s on {{ running.device }}</span
+              >{{ runningText[0] }}<b>{{ running.taskId }}</b>{{ runningText[1] }}</span
             >
             <VcButton
               size="sm"
               icon="lucide-flag"
               @click="finish"
-              >Done</VcButton
+              >{{ t("SECURITY_POSTURE.LAB.DONE") }}</VcButton
             >
             <VcButton
               size="sm"
               variant="ghost"
               @click="cancel"
-              >Cancel</VcButton
+              >{{ t("SECURITY_POSTURE.LAB.CANCEL") }}</VcButton
             >
           </div>
           <article
@@ -92,11 +92,11 @@
           >
             <div class="sp-lab__step-head">
               <b>{{ step.taskId }}</b> {{ step.title }}
-              <span class="sp-note">budget {{ budget(step.taskId) }}</span>
+              <span class="sp-note">{{ t("SECURITY_POSTURE.LAB.BUDGET", { budget: budget(step.taskId) }) }}</span>
             </div>
             <div class="sp-lab__paths">
               <div>
-                <span class="sp-section-title">In the Backoffice</span>
+                <span class="sp-section-title">{{ t("SECURITY_POSTURE.LAB.IN_BACKOFFICE") }}</span>
                 <ol>
                   <li
                     v-for="p in step.uiPath"
@@ -112,13 +112,13 @@
                   :disabled="!!running"
                   data-sp-ignore
                   @click="start(step.taskId)"
-                  >Time it</VcButton
+                  >{{ t("SECURITY_POSTURE.LAB.TIME_IT") }}</VcButton
                 >
               </div>
               <div v-if="step.mcpPath.length">
-                <span class="sp-section-title">With an agent</span>
+                <span class="sp-section-title">{{ t("SECURITY_POSTURE.LAB.WITH_AGENT") }}</span>
                 <p class="sp-lab__prompt">“{{ step.prompt }}”</p>
-                <p class="sp-note">Tool calls: {{ step.mcpPath.join(" → ") }}</p>
+                <p class="sp-note">{{ t("SECURITY_POSTURE.LAB.TOOL_CALLS", { tools: step.mcpPath.join(" → ") }) }}</p>
                 <div class="sp-actions">
                   <VcButton
                     size="sm"
@@ -126,14 +126,14 @@
                     icon="lucide-copy"
                     data-sp-ignore
                     @click="copy(step.prompt ?? '')"
-                    >Copy prompt</VcButton
+                    >{{ t("SECURITY_POSTURE.LAB.COPY_PROMPT") }}</VcButton
                   >
                   <VcButton
                     size="sm"
                     variant="ghost"
                     data-sp-ignore
                     @click="recordAgent(step.taskId, step.mcpPath)"
-                    >Record agent run</VcButton
+                    >{{ t("SECURITY_POSTURE.LAB.RECORD_AGENT_RUN") }}</VcButton
                   >
                 </div>
               </div>
@@ -143,21 +143,21 @@
 
         <section class="sp-panel" data-tour="lab-measured">
           <header class="sp-panel__header">
-            <h3>Measured</h3>
+            <h3>{{ t("SECURITY_POSTURE.LAB.MEASURED") }}</h3>
             <button
               type="button"
               class="sp-link"
               data-sp-ignore
               @click="loadMetrics"
             >
-              Refresh
+              {{ t("SECURITY_POSTURE.LAB.REFRESH") }}
             </button>
           </header>
           <p
             v-if="!metrics.length"
             class="sp-empty"
           >
-            Time a task to see clicks and seconds per task, iteration and device.
+            {{ t("SECURITY_POSTURE.LAB.MEASURED_EMPTY") }}
           </p>
           <div
             v-else
@@ -166,13 +166,13 @@
             <table class="sp-table">
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Iteration</th>
-                  <th>Channel</th>
-                  <th class="num">Runs</th>
-                  <th class="num">Clicks / calls</th>
-                  <th class="num">Budget</th>
-                  <th class="num">Seconds</th>
+                  <th>{{ t("SECURITY_POSTURE.LAB.COL_TASK") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.LAB.COL_ITERATION") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.LAB.COL_CHANNEL") }}</th>
+                  <th class="num">{{ t("SECURITY_POSTURE.LAB.COL_RUNS") }}</th>
+                  <th class="num">{{ t("SECURITY_POSTURE.LAB.COL_CLICKS") }}</th>
+                  <th class="num">{{ t("SECURITY_POSTURE.LAB.COL_BUDGET") }}</th>
+                  <th class="num">{{ t("SECURITY_POSTURE.LAB.COL_SECONDS") }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -182,7 +182,7 @@
                 >
                   <td>{{ m.taskId }}</td>
                   <td>{{ m.iteration ?? "—" }}</td>
-                  <td>{{ m.channel === "mcp" ? "agent" : m.device }}</td>
+                  <td>{{ m.channel === "mcp" ? t("SECURITY_POSTURE.LAB.CHANNEL_AGENT") : m.device }}</td>
                   <td class="num">{{ m.runs }}</td>
                   <td
                     class="num"
@@ -208,6 +208,7 @@ import { VcBanner, VcBlade, VcButton, VcContainer, VcInput } from "@vc-shell/fra
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { api, type EmulatorState, type TaskMetric } from "../api";
 import { copyText } from "../format";
+import { t } from "../i18n";
 import { currentTask, endTask, recordMcpRun, startTask, type RunningTask } from "../telemetry";
 import { startTour } from "../tour/tour";
 
@@ -227,6 +228,9 @@ const now = ref(Date.now());
 
 const activeScenario = computed(() => state.value?.scenarios.find((s) => s.id === state.value?.activeScenarioId));
 const elapsed = computed(() => (running.value ? Math.round((now.value - running.value.startedAt) / 1000) : 0));
+const runningText = computed(() =>
+  around("SECURITY_POSTURE.LAB.RUNNING", "task", { clicks: running.value?.clicks, seconds: elapsed.value, device: running.value?.device }),
+);
 
 function localStorageGet(key: string) {
   try {
@@ -238,7 +242,14 @@ function localStorageGet(key: string) {
 
 function budget(taskId: string) {
   const b = BUDGETS[taskId];
-  return b ? `${b[0]} clicks desktop, ${b[1]} phone` : "—";
+  return b ? t("SECURITY_POSTURE.LAB.BUDGET_CLICKS", { desktop: b[0], phone: b[1] }) : "—";
+}
+
+/** the translated text split around one placeholder, so the value between can be styled (e.g. bold) */
+function around(key: string, name: string, named: Record<string, unknown> = {}): [string, string] {
+  const MARK = "\u2063";
+  const [before = "", after = ""] = t(key, { ...named, [name]: MARK }).split(MARK);
+  return [before, after];
 }
 
 async function load() {
@@ -261,7 +272,7 @@ async function activate(id: string) {
   busy.value = id;
   try {
     const a = await api.activateScenario(id);
-    notification.success(`Scenario started: score ${a.score}, ${a.openedFindings} findings opened, ${a.regressedFindings} regressed.`);
+    notification.success(t("SECURITY_POSTURE.LAB.SCENARIO_STARTED", { score: a.score, opened: a.openedFindings, regressed: a.regressedFindings }));
     await load();
   } catch (error) {
     notification.error((error as Error).message);
@@ -272,7 +283,7 @@ async function activate(id: string) {
 
 async function stop() {
   await api.deactivateScenario();
-  notification.success("Scenario stopped. Security screens show this installation again.");
+  notification.success(t("SECURITY_POSTURE.LAB.SCENARIO_STOPPED"));
   await load();
 }
 
@@ -283,13 +294,14 @@ function start(taskId: string) {
     // not remembered
   }
   running.value = startTask(taskId, iteration.value, state.value?.activeScenarioId);
-  notification(`Timing ${taskId}: do the task from the Backoffice home, then press Done here.`);
+  notification(t("SECURITY_POSTURE.LAB.TIMING_STARTED", { task: taskId }));
 }
 
 async function finish() {
   const task = await endTask();
   running.value = undefined;
-  if (task) notification.success(`${task.taskId}: ${task.clicks} clicks in ${Math.round((Date.now() - task.startedAt) / 1000)} s.`);
+  if (task)
+    notification.success(t("SECURITY_POSTURE.LAB.TASK_FINISHED", { task: task.taskId, clicks: task.clicks, seconds: Math.round((Date.now() - task.startedAt) / 1000) }));
   await loadMetrics();
 }
 
@@ -303,18 +315,18 @@ function cancel() {
 }
 
 async function copy(prompt: string) {
-  if (await copyText(prompt)) notification.success("Prompt copied.");
+  if (await copyText(prompt)) notification.success(t("SECURITY_POSTURE.LAB.PROMPT_COPIED"));
 }
 
 async function recordAgent(taskId: string, tools: string[]) {
   await recordMcpRun(taskId, iteration.value, state.value?.activeScenarioId, 1, tools);
-  notification.success(`Agent run recorded: 1 prompt, ${tools.length} tool calls.`);
+  notification.success(t("SECURITY_POSTURE.LAB.AGENT_RUN_RECORDED", { tools: tools.length }));
   await loadMetrics();
 }
 
 const toolbar: IBladeToolbar[] = [
-  { id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load },
-  { id: "tour", title: "Demo tour", icon: "lucide-presentation", clickHandler: () => startTour() },
+  { id: "refresh", title: computed(() => t("SECURITY_POSTURE.LAB.REFRESH")), icon: "lucide-refresh-cw", clickHandler: load },
+  { id: "tour", title: computed(() => t("SECURITY_POSTURE.LAB.DEMO_TOUR")), icon: "lucide-presentation", clickHandler: () => startTour() },
 ];
 
 function onTask(event: Event) {

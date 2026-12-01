@@ -1,6 +1,6 @@
 <template>
   <VcBlade
-    title="Security posture"
+    :title="t('SECURITY_POSTURE.OVERVIEW.TITLE')"
     :subtitle="subtitle"
     :toolbar-items="toolbar"
     :loading="loading"
@@ -16,8 +16,8 @@
           variant="warning"
           icon="lucide-flask-conical"
         >
-          Emulator scenario <b>{{ summary.scenarioId }}</b> is active: you see emulated facts, not this installation.
-          {{ hasAccess("security-posture:manage") ? "Stop it in Security › Lab." : "An administrator can stop it in Security › Lab." }}
+          {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
+          {{ hasAccess("security-posture:manage") ? t("SECURITY_POSTURE.OVERVIEW.EMULATOR_STOP") : t("SECURITY_POSTURE.OVERVIEW.EMULATOR_STOP_ADMIN") }}
         </VcBanner>
 
         <VcBanner
@@ -25,7 +25,7 @@
           variant="info"
           icon="lucide-info"
         >
-          No assessment yet. Run the first one to see the posture of this installation.
+          {{ t("SECURITY_POSTURE.OVERVIEW.NO_ASSESSMENT") }}
         </VcBanner>
 
         <section class="sp-hero" data-tour="hero">
@@ -36,12 +36,12 @@
           <div class="sp-hero__text">
             <div class="sp-hero__headline">
               <span class="sp-hero__delta" :class="deltaClass">{{ deltaText }}</span>
-              <span class="sp-hero__target">target {{ summary.target }}</span>
+              <span class="sp-hero__target">{{ t("SECURITY_POSTURE.OVERVIEW.TARGET", { target: summary.target }) }}</span>
             </div>
             <p class="sp-hero__line">
-              {{ summary.controlsPassing }} of {{ summary.controlsEvaluated }} controls pass ·
+              {{ t("SECURITY_POSTURE.OVERVIEW.CONTROLS_PASS", { passing: summary.controlsPassing, evaluated: summary.controlsEvaluated }) }} ·
               {{ summary.environment }} ·
-              assessed {{ relative(summary.lastAssessment?.completedDate) }}
+              {{ t("SECURITY_POSTURE.OVERVIEW.ASSESSED", { when: relative(summary.lastAssessment?.completedDate) }) }}
               <template v-if="summary.lastAssessment"> ({{ triggerLabel(summary.lastAssessment.trigger) }})</template>
             </p>
             <div class="sp-kpis" data-tour="kpis">
@@ -63,13 +63,13 @@
         <div class="sp-columns">
           <section class="sp-panel" data-tour="actions">
             <header class="sp-panel__header">
-              <h3>Do next</h3>
+              <h3>{{ t("SECURITY_POSTURE.OVERVIEW.DO_NEXT") }}</h3>
               <button
                 type="button"
                 class="sp-link"
                 @click="openFindings({})"
               >
-                All findings
+                {{ t("SECURITY_POSTURE.OVERVIEW.ALL_FINDINGS") }}
               </button>
             </header>
             <FindingList
@@ -82,13 +82,13 @@
               v-else
               class="sp-empty"
             >
-              Nothing to fix. Every evaluated control passes.
+              {{ t("SECURITY_POSTURE.OVERVIEW.NOTHING_TO_FIX") }}
             </p>
           </section>
 
           <section class="sp-panel" data-tour="categories">
             <header class="sp-panel__header">
-              <h3>By category</h3>
+              <h3>{{ t("SECURITY_POSTURE.OVERVIEW.BY_CATEGORY") }}</h3>
             </header>
             <ul class="sp-cats">
               <li
@@ -117,7 +117,7 @@
                   <span
                     class="sp-cat__open"
                     :class="{ 'sp-cat__open--zero': !c.open }"
-                    >{{ c.open ? `${c.open} open` : "clear" }}</span
+                    >{{ c.open ? t("SECURITY_POSTURE.OVERVIEW.CATEGORY_OPEN", { count: c.open }) : t("SECURITY_POSTURE.OVERVIEW.CATEGORY_CLEAR") }}</span
                   >
                 </button>
               </li>
@@ -130,13 +130,13 @@
           class="sp-panel" data-tour="frameworks"
         >
           <header class="sp-panel__header">
-            <h3>Compliance</h3>
+            <h3>{{ t("SECURITY_POSTURE.OVERVIEW.COMPLIANCE") }}</h3>
             <button
               type="button"
               class="sp-link"
               @click="openWorkspace('SecurityPostureCompliance')"
             >
-              Coverage and evidence
+              {{ t("SECURITY_POSTURE.OVERVIEW.COVERAGE_AND_EVIDENCE") }}
             </button>
           </header>
           <div class="sp-frameworks">
@@ -157,13 +157,13 @@
               <span class="sp-framework__count">{{ f.passing }}/{{ f.requirements }}</span>
             </div>
           </div>
-          <p class="sp-note">Requirement mappings are proposals, not verified by an assessor.</p>
+          <p class="sp-note">{{ t("SECURITY_POSTURE.OVERVIEW.MAPPINGS_NOTE") }}</p>
         </section>
 
         <section class="sp-panel sp-ask" data-tour="ask">
           <header class="sp-panel__header">
-            <h3>Ask your agent</h3>
-            <span class="sp-note">Copies the prompt for Claude or another agent connected to /admin/mcp</span>
+            <h3>{{ t("SECURITY_POSTURE.OVERVIEW.ASK_AGENT") }}</h3>
+            <span class="sp-note">{{ t("SECURITY_POSTURE.OVERVIEW.ASK_AGENT_NOTE") }}</span>
           </header>
           <div class="sp-ask__chips">
             <button
@@ -190,13 +190,13 @@
           variant="danger"
           icon="lucide-circle-alert"
         >
-          Couldn't load the security posture: {{ loadError }}
+          {{ t("SECURITY_POSTURE.OVERVIEW.LOAD_ERROR", { error: loadError }) }}
           <button
             type="button"
             class="sp-link"
             @click="load"
           >
-            Try again
+            {{ t("SECURITY_POSTURE.OVERVIEW.TRY_AGAIN") }}
           </button>
         </VcBanner>
       </div>
@@ -212,6 +212,7 @@ import { api, type PostureSummary } from "../api";
 import FindingList from "../components/FindingList.vue";
 import ScoreRing from "../components/ScoreRing.vue";
 import { startTour } from "../tour/tour";
+import { t } from "../i18n";
 import { ASK_AGENT_PROMPTS, CATEGORY_ICONS, CATEGORY_LABELS, copyText, daysUntil, formatDate, relative, scoreTone } from "../format";
 
 defineBlade({ url: "/security-posture", name: "SecurityPostureOverview", isWorkspace: true, permissions: ["security-posture:read"] });
@@ -241,30 +242,38 @@ async function runAssessment() {
   running.value = true;
   try {
     const result = await api.runAssessment();
-    notification.success(`Assessed: score ${result.score}, ${result.openedFindings} opened, ${result.resolvedFindings} resolved.`);
+    notification.success(t("SECURITY_POSTURE.OVERVIEW.ASSESSED_NOTIFICATION", { score: result.score, opened: result.openedFindings, resolved: result.resolvedFindings }));
     await load();
   } catch (error) {
-    notification.error(`The assessment failed: ${(error as Error).message}`);
+    notification.error(t("SECURITY_POSTURE.OVERVIEW.ASSESSMENT_FAILED", { error: (error as Error).message }));
   } finally {
     running.value = false;
   }
 }
 
 const subtitle = computed(() =>
-  summary.value?.lastAssessment ? `Last assessed ${formatDate(summary.value.lastAssessment.completedDate)}` : "Not assessed yet",
+  summary.value?.lastAssessment ? t("SECURITY_POSTURE.OVERVIEW.LAST_ASSESSED", { date: formatDate(summary.value.lastAssessment.completedDate) }) : t("SECURITY_POSTURE.OVERVIEW.NOT_ASSESSED"),
 );
 
 const deltaText = computed(() => {
   const d = summary.value?.scoreDelta ?? 0;
-  if (d > 0) return `▲ ${d} points this week`;
-  if (d < 0) return `▼ ${Math.abs(d)} points this week`;
-  return "No change this week";
+  if (d > 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_UP", { points: d });
+  if (d < 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_DOWN", { points: Math.abs(d) });
+  return t("SECURITY_POSTURE.OVERVIEW.DELTA_NONE");
 });
 const deltaClass = computed(() => ((summary.value?.scoreDelta ?? 0) > 0 ? "up" : (summary.value?.scoreDelta ?? 0) < 0 ? "down" : ""));
 
 function triggerLabel(trigger: string) {
   return (
-    { manual: "run by hand", schedule: "daily schedule", startup: "after start-up", change: "after a change", agent: "by an agent", emulator: "emulator", "rule-pack": "after a rule update" }[trigger] ?? trigger
+    {
+      manual: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_MANUAL"),
+      schedule: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_SCHEDULE"),
+      startup: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_STARTUP"),
+      change: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_CHANGE"),
+      agent: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_AGENT"),
+      emulator: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_EMULATOR"),
+      "rule-pack": t("SECURITY_POSTURE.OVERVIEW.TRIGGER_RULE_PACK"),
+    }[trigger] ?? trigger
   );
 }
 
@@ -274,11 +283,11 @@ const kpis = computed(() => {
   const s = summary.value;
   if (!s) return [];
   return [
-    { id: "critical", label: "Critical open", value: s.openBySeverity.Critical ?? 0, tone: "danger", open: () => openFindings({ severity: "Critical" }) },
-    { id: "high", label: "High open", value: s.openBySeverity.High ?? 0, tone: "warn", open: () => openFindings({ severity: "High" }) },
-    { id: "regressed", label: "Regressed", value: s.regressed, tone: "danger", open: () => openFindings({ state: "Regressed" }) },
-    { id: "late", label: "Past due", value: s.pastDue, tone: "warn", open: () => openFindings({ pastDue: true }) },
-    { id: "waiting", label: "Waiting for approval", value: waiting.value, tone: "info", open: () => openWorkspace("SecurityPostureApprovals") },
+    { id: "critical", label: t("SECURITY_POSTURE.OVERVIEW.KPI_CRITICAL"), value: s.openBySeverity.Critical ?? 0, tone: "danger", open: () => openFindings({ severity: "Critical" }) },
+    { id: "high", label: t("SECURITY_POSTURE.OVERVIEW.KPI_HIGH"), value: s.openBySeverity.High ?? 0, tone: "warn", open: () => openFindings({ severity: "High" }) },
+    { id: "regressed", label: t("SECURITY_POSTURE.OVERVIEW.KPI_REGRESSED"), value: s.regressed, tone: "danger", open: () => openFindings({ state: "Regressed" }) },
+    { id: "late", label: t("SECURITY_POSTURE.OVERVIEW.KPI_PAST_DUE"), value: s.pastDue, tone: "warn", open: () => openFindings({ pastDue: true }) },
+    { id: "waiting", label: t("SECURITY_POSTURE.OVERVIEW.KPI_WAITING"), value: waiting.value, tone: "info", open: () => openWorkspace("SecurityPostureApprovals") },
   ];
 });
 
@@ -291,7 +300,7 @@ const actions = computed(() =>
       severity: a.severity,
       asset: a.assetName,
       owner: a.ownerName,
-      due: days === undefined ? undefined : days < 0 ? `${-days} d` : `in ${days} d`,
+      due: days === undefined ? undefined : days < 0 ? t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days }) : t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days }),
       pastDue: a.pastDue,
       regressed: a.regressed,
       points: a.points,
@@ -313,21 +322,21 @@ function openWorkspace(name: string) {
 
 async function copyPrompt(prompt: string) {
   const ok = await copyText(prompt);
-  if (ok) notification.success("Prompt copied. Paste it in your agent.");
-  else notification.warning(`Copy this prompt: ${prompt}`);
+  if (ok) notification.success(t("SECURITY_POSTURE.OVERVIEW.PROMPT_COPIED"));
+  else notification.warning(t("SECURITY_POSTURE.OVERVIEW.COPY_PROMPT", { prompt }));
 }
 
 const toolbar = computed<IBladeToolbar[]>(() => [
   {
     id: "run",
-    title: running.value ? "Assessing…" : "Assess now",
+    title: running.value ? t("SECURITY_POSTURE.OVERVIEW.ASSESSING") : t("SECURITY_POSTURE.OVERVIEW.ASSESS_NOW"),
     icon: "lucide-play",
     disabled: running.value || !hasAccess("security-posture:assess"),
     clickHandler: runAssessment,
   },
-  { id: "history", title: "History", icon: "lucide-history", clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }) },
-  { id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load },
-  { id: "tour", title: "Demo tour", icon: "lucide-presentation", clickHandler: () => startTour() },
+  { id: "history", title: t("SECURITY_POSTURE.OVERVIEW.HISTORY"), icon: "lucide-history", clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }) },
+  { id: "refresh", title: t("SECURITY_POSTURE.OVERVIEW.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
+  { id: "tour", title: t("SECURITY_POSTURE.OVERVIEW.DEMO_TOUR"), icon: "lucide-presentation", clickHandler: () => startTour() },
 ]);
 
 exposeToChildren({ reload: load });

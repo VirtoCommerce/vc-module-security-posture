@@ -1,0 +1,46 @@
+// Labels and options shared by the Rules blade and its Sources, Controls and Custom rule blades. Functions, not
+// constants, so the labels follow a language switch when read in computed values and templates.
+import type { RuleSource } from "./api";
+import { CATEGORIES, CATEGORY_LABELS } from "./format";
+import { t } from "./i18n";
+
+export const sourceKinds = () => [
+  { value: "GitHubRepository", label: t("SECURITY_POSTURE.RULES.KIND_GITHUB_REPOSITORY") },
+  { value: "GitHubAdvisories", label: t("SECURITY_POSTURE.RULES.KIND_GITHUB_ADVISORIES") },
+  { value: "Osv", label: t("SECURITY_POSTURE.RULES.KIND_OSV") },
+  { value: "Kev", label: t("SECURITY_POSTURE.RULES.KIND_KEV") },
+  { value: "Feed", label: t("SECURITY_POSTURE.RULES.KIND_FEED") },
+  { value: "LocalFolder", label: t("SECURITY_POSTURE.RULES.KIND_LOCAL_FOLDER") },
+  { value: "Builtin", label: t("SECURITY_POSTURE.RULES.KIND_BUILTIN") },
+];
+
+const SEVERITY_KEYS: Record<string, string> = {
+  critical: "SECURITY_POSTURE.RULES.SEVERITY_CRITICAL",
+  high: "SECURITY_POSTURE.RULES.SEVERITY_HIGH",
+  medium: "SECURITY_POSTURE.RULES.SEVERITY_MEDIUM",
+  low: "SECURITY_POSTURE.RULES.SEVERITY_LOW",
+};
+export const SEVERITIES = ["critical", "high", "medium", "low"];
+
+/** A control's severity in the UI language; an unknown value is shown as it is. */
+export const severityLabel = (severity: string) => {
+  const key = SEVERITY_KEYS[severity?.toLowerCase()];
+  return key ? t(key) : severity;
+};
+
+export const severityOptions = () => SEVERITIES.map((s) => ({ value: s, label: severityLabel(s) }));
+
+export const categoryOptions = () => CATEGORIES.map((c) => ({ value: c as string, label: CATEGORY_LABELS[c as string] ?? c }));
+
+/** A failed check counts only for an enabled source that was checked; the custom rules source has nothing to fetch. */
+export const sourceFailed = (s: RuleSource) => s.enabled && s.id !== "custom" && s.kind !== "Builtin" && s.lastCheckSucceeded === false && !!s.lastCheckedDate;
+
+// A source that was never checked isn't a failed one.
+export function sourceStatus(s: RuleSource): { label: string; variant: "info-dark" | "danger" | "success" | "info" } {
+  if (!s.enabled) return { label: t("SECURITY_POSTURE.RULES.STATUS_OFF"), variant: "info-dark" };
+  if (s.id === "custom" || s.kind === "Builtin") return { label: t("SECURITY_POSTURE.RULES.STATUS_READY"), variant: "success" };
+  if (!s.lastCheckedDate) return { label: t("SECURITY_POSTURE.RULES.STATUS_NOT_CHECKED"), variant: "info" };
+  return s.lastCheckSucceeded
+    ? { label: t("SECURITY_POSTURE.RULES.STATUS_OK"), variant: "success" }
+    : { label: t("SECURITY_POSTURE.RULES.STATUS_CHECK_FAILED"), variant: "danger" };
+}

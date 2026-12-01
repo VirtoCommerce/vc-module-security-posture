@@ -23,7 +23,7 @@
             <span
               v-if="item.due"
               :class="{ 'sp-findings__late': item.pastDue }"
-              >{{ item.pastDue ? "late" : "due" }} {{ item.due }}</span
+              >{{ item.pastDue ? t("SECURITY_POSTURE.FINDING_LIST.LATE", { due: item.due }) : t("SECURITY_POSTURE.FINDING_LIST.DUE", { due: item.due }) }}</span
             >
           </span>
         </span>
@@ -31,13 +31,13 @@
           <VcStatus
             v-if="item.regressed"
             variant="danger"
-            >Regressed</VcStatus
+            >{{ t("SECURITY_POSTURE.FINDING_LIST.REGRESSED") }}</VcStatus
           >
-          <VcStatus :variant="severityVariant(item.severity)">{{ item.severity }}</VcStatus>
+          <VcStatus :variant="severityVariant(item.severity)">{{ severityLabel(item.severity) }}</VcStatus>
           <span
             v-if="item.points"
             class="sp-findings__points"
-            :title="`Fixing it adds ${item.points} points`"
+            :title="t('SECURITY_POSTURE.FINDING_LIST.POINTS_TITLE', { points: item.points })"
             >+{{ item.points }}</span
           >
         </span>
@@ -50,6 +50,7 @@
 import { VcStatus } from "@vc-shell/framework/ui";
 import type { Severity } from "../api";
 import { severityVariant } from "../format";
+import { t } from "../i18n";
 
 export interface FindingListItem {
   id: string;
@@ -65,6 +66,14 @@ export interface FindingListItem {
 
 defineProps<{ items: FindingListItem[]; activeId?: string }>();
 defineEmits<{ (e: "open", id: string): void }>();
+
+const SEVERITY_KEYS: Record<string, string> = {
+  Critical: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_CRITICAL",
+  High: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_HIGH",
+  Medium: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_MEDIUM",
+  Low: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_LOW",
+};
+const severityLabel = (severity: string) => (SEVERITY_KEYS[severity] ? t(SEVERITY_KEYS[severity]) : severity);
 </script>
 
 <style lang="scss">

@@ -1,7 +1,7 @@
 <template>
   <VcBlade
-    title="Assessment history"
-    :subtitle="`${total} assessments`"
+    :title="t('SECURITY_POSTURE.HISTORY.TITLE')"
+    :subtitle="t('SECURITY_POSTURE.HISTORY.SUBTITLE', { total })"
     :toolbar-items="toolbar"
     :loading="loading"
     width="45%"
@@ -13,41 +13,41 @@
           variant="danger"
           icon="lucide-circle-alert"
         >
-          Couldn't load the history: {{ loadError }}
+          {{ t("SECURITY_POSTURE.HISTORY.LOAD_FAILED", { error: loadError }) }}
           <button
             type="button"
             class="sp-link"
             @click="load"
           >
-            Try again
+            {{ t("SECURITY_POSTURE.HISTORY.TRY_AGAIN") }}
           </button>
         </VcBanner>
         <section
           v-if="compare"
           class="sp-panel"
         >
-          <h3 class="sp-section-title">Since the previous assessment</h3>
+          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.HISTORY.SINCE_PREVIOUS") }}</h3>
           <p class="sp-note">
-            Score {{ compare.from?.score ?? "—" }} → <b>{{ compare.to.score }}</b> ({{ compare.scoreChange >= 0 ? "+" : "" }}{{ compare.scoreChange }})
+            {{ t("SECURITY_POSTURE.HISTORY.SCORE_FROM", { from: compare.from?.score ?? "—" }) }} <b>{{ compare.to.score }}</b> ({{ compare.scoreChange >= 0 ? "+" : "" }}{{ compare.scoreChange }})
           </p>
           <div
             v-if="compare.newlyFailing.length"
             class="sp-note"
           >
-            <b class="sp-late">Started failing:</b>
+            <b class="sp-late">{{ t("SECURITY_POSTURE.HISTORY.STARTED_FAILING") }}</b>
             {{ compare.newlyFailing.map((r) => `${r.controlId} (${r.assetName})`).join(", ") }}
           </div>
           <div
             v-if="compare.newlyPassing.length"
             class="sp-note"
           >
-            <b class="sp-good">Fixed:</b> {{ compare.newlyPassing.map((r) => `${r.controlId} (${r.assetName})`).join(", ") }}
+            <b class="sp-good">{{ t("SECURITY_POSTURE.HISTORY.FIXED") }}</b> {{ compare.newlyPassing.map((r) => `${r.controlId} (${r.assetName})`).join(", ") }}
           </div>
           <p
             v-if="!compare.newlyFailing.length && !compare.newlyPassing.length"
             class="sp-note"
           >
-            No control changed outcome.
+            {{ t("SECURITY_POSTURE.HISTORY.NO_CHANGE") }}
           </p>
         </section>
 
@@ -56,12 +56,12 @@
             <table class="sp-table sp-table--stack">
               <thead>
                 <tr>
-                  <th>When</th>
-                  <th>Trigger</th>
-                  <th class="num">Score</th>
-                  <th class="num">Pass / fail</th>
-                  <th>Findings</th>
-                  <th>State</th>
+                  <th>{{ t("SECURITY_POSTURE.HISTORY.COL_WHEN") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.HISTORY.COL_TRIGGER") }}</th>
+                  <th class="num">{{ t("SECURITY_POSTURE.HISTORY.COL_SCORE") }}</th>
+                  <th class="num">{{ t("SECURITY_POSTURE.HISTORY.COL_PASS_FAIL") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.HISTORY.COL_FINDINGS") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.HISTORY.COL_STATE") }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -69,29 +69,29 @@
                   v-for="a in items"
                   :key="a.id"
                 >
-                  <td data-label="When">{{ formatDateTime(a.createdDate) }}</td>
-                  <td data-label="Trigger">
-                    <span>{{ a.trigger }} <span class="sp-note">by {{ a.createdBy }}</span></span>
+                  <td :data-label="t('SECURITY_POSTURE.HISTORY.COL_WHEN')">{{ formatDateTime(a.createdDate) }}</td>
+                  <td :data-label="t('SECURITY_POSTURE.HISTORY.COL_TRIGGER')">
+                    <span>{{ a.trigger }} <span class="sp-note">{{ t("SECURITY_POSTURE.HISTORY.BY", { user: a.createdBy }) }}</span></span>
                   </td>
                   <td
-                    data-label="Score"
+                    :data-label="t('SECURITY_POSTURE.HISTORY.COL_SCORE')"
                     class="num"
                   >
                     {{ a.state === "Skipped" ? "—" : a.score }}
                   </td>
                   <td
-                    data-label="Pass / fail"
+                    :data-label="t('SECURITY_POSTURE.HISTORY.COL_PASS_FAIL')"
                     class="num"
                   >
                     {{ a.passed }} / {{ a.failed }}
                   </td>
                   <td
-                    data-label="Findings"
+                    :data-label="t('SECURITY_POSTURE.HISTORY.COL_FINDINGS')"
                     class="sp-note"
                   >
-                    +{{ a.openedFindings }} opened · {{ a.resolvedFindings }} resolved · {{ a.regressedFindings }} regressed
+                    {{ t("SECURITY_POSTURE.HISTORY.FINDINGS_SUMMARY", { opened: a.openedFindings, resolved: a.resolvedFindings, regressed: a.regressedFindings }) }}
                   </td>
-                  <td data-label="State">
+                  <td :data-label="t('SECURITY_POSTURE.HISTORY.COL_STATE')">
                     <VcStatus :variant="a.state === 'Completed' ? 'success' : a.state === 'Skipped' ? 'info-dark' : 'warning'">{{ a.state }}</VcStatus>
                   </td>
                 </tr>
@@ -104,7 +104,7 @@
             class="sp-link"
             @click="more"
           >
-            Show more
+            {{ t("SECURITY_POSTURE.HISTORY.SHOW_MORE") }}
           </button>
         </section>
       </div>
@@ -115,9 +115,10 @@
 <script setup lang="ts">
 import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcContainer, VcStatus } from "@vc-shell/framework/ui";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { api, type Assessment } from "../api";
 import { formatDateTime } from "../format";
+import { t } from "../i18n";
 
 defineBlade({ url: "/security-assessments", name: "SecurityPostureAssessments", permissions: ["security-posture:read"] });
 
@@ -149,10 +150,10 @@ async function more() {
   items.value = [...items.value, ...result.results];
 }
 
-const toolbar: IBladeToolbar[] = [
-  { id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load },
-  { id: "close", title: "Close", icon: "lucide-x", clickHandler: () => closeSelf() },
-];
+const toolbar = computed<IBladeToolbar[]>(() => [
+  { id: "refresh", title: t("SECURITY_POSTURE.HISTORY.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
+  { id: "close", title: t("SECURITY_POSTURE.HISTORY.CLOSE"), icon: "lucide-x", clickHandler: () => closeSelf() },
+]);
 
 onMounted(load);
 </script>

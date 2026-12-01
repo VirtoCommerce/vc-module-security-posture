@@ -1,7 +1,7 @@
 <template>
   <VcBlade
-    title="Findings"
-    :subtitle="`${total} ${stateLabel.toLowerCase()}`"
+    :title="t('SECURITY_POSTURE.FINDINGS.TITLE')"
+    :subtitle="t('SECURITY_POSTURE.FINDINGS.SUBTITLE', { total, state: stateLabel.toLowerCase() })"
     :toolbar-items="toolbar"
     :loading="loading"
     width="50%"
@@ -9,89 +9,16 @@
     <VcContainer>
       <div class="sp-page">
         <div
-          class="sp-filters" data-tour="findings-states"
-          role="toolbar"
-          aria-label="Finding state"
+          class="sp-findings-search"
+          data-tour="findings-search"
         >
-          <button
-            v-for="s in STATES"
-            :key="s.id"
-            type="button"
-            class="sp-chip"
-            :class="{ 'sp-chip--active': state === s.id }"
-            :aria-pressed="state === s.id"
-            @click="setState(s.id)"
-          >
-            {{ s.label }}
-          </button>
-        </div>
-
-        <div
-          v-if="controlId"
-          class="sp-filters"
-        >
-          <button
-            type="button"
-            class="sp-chip sp-chip--active"
-            :aria-label="`Remove the filter by control ${controlId}`"
-            @click="clearControl"
-          >
-            Control {{ controlId }}
-            <VcIcon
-              icon="lucide-x"
-              size="xs"
-            />
-          </button>
-        </div>
-
-        <div
-          class="sp-filters"
-          role="toolbar"
-          aria-label="Category"
-        >
-          <button
-            type="button"
-            class="sp-chip"
-            :class="{ 'sp-chip--active': !category }"
-            :aria-pressed="!category"
-            @click="setCategory(undefined)"
-          >
-            All categories
-          </button>
-          <button
-            v-for="c in CATEGORIES"
-            :key="c"
-            type="button"
-            class="sp-chip"
-            :class="{ 'sp-chip--active': category === c }"
-            :aria-pressed="category === c"
-            @click="setCategory(c)"
-          >
-            <VcIcon
-              :icon="CATEGORY_ICONS[c]"
-              size="xs"
-            />
-            {{ CATEGORY_LABELS[c] }}
-          </button>
-        </div>
-
-        <div class="sp-filters sp-findings-toolbar" data-tour="findings-search">
-          <VcInput
-            v-model="keyword"
-            class="sp-findings-toolbar__search"
-            placeholder="Search title, control or asset"
-            clearable
-            @update:model-value="onKeyword"
-          />
-          <VcSelect
-            v-model="severity"
-            class="sp-findings-toolbar__severity"
-            :options="SEVERITIES"
-            option-value="value"
-            option-label="label"
-            placeholder="Any severity"
-            clearable
-            @update:model-value="reload"
+          <VcSearchBar
+            v-model="bar"
+            :fields="fields"
+            :views="views"
+            :placeholder="t('SECURITY_POSTURE.FINDINGS.SEARCH_PLACEHOLDER')"
+            :result-count="loading ? undefined : total"
+            storage-key="sp-findings"
           />
         </div>
 
@@ -106,7 +33,7 @@
             v-else-if="!loading"
             class="sp-empty"
           >
-            {{ state === "Open" ? "No open findings here. Nice." : "Nothing matches these filters." }}
+            {{ nothingOpen ? t("SECURITY_POSTURE.FINDINGS.NO_OPEN") : t("SECURITY_POSTURE.FINDINGS.NO_MATCH") }}
           </p>
           <button
             v-if="items.length < total"
@@ -114,7 +41,7 @@
             class="sp-link"
             @click="loadMore"
           >
-            Show {{ Math.min(PAGE, total - items.length) }} more
+            {{ t("SECURITY_POSTURE.FINDINGS.SHOW_MORE", { count: Math.min(PAGE, total - items.length) }) }}
           </button>
         </section>
       </div>
@@ -124,98 +51,140 @@
 
 <script setup lang="ts">
 import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBlade, VcContainer, VcIcon, VcInput, VcSelect } from "@vc-shell/framework/ui";
-import { computed, ref, watch } from "vue";
+import { VcBlade, VcContainer, VcSearchBar, type SearchBarField, type SearchBarState, type SearchBarValue, type SearchBarView } from "@vc-shell/framework/ui";
+import { computed, onMounted, ref, watch } from "vue";
 import { api, type Finding, type FindingSearch, type FindingState, type Severity } from "../api";
 import FindingList from "../components/FindingList.vue";
-import { CATEGORIES, CATEGORY_ICONS, CATEGORY_LABELS, daysUntil } from "../format";
+import { CATEGORIES, CATEGORY_LABELS, daysUntil } from "../format";
+import { t } from "../i18n";
 
 defineBlade({ url: "/security-findings", name: "SecurityPostureFindings", isWorkspace: true, permissions: ["security-posture:read"] });
 
 const PAGE = 30;
+// "Open" and "Past due" are not finding states on the server (onlyOpen / pastDue), the rest are; no state means all of them
 const STATES = [
-  { id: "Open", label: "Open" },
-  { id: "Regressed", label: "Regressed" },
-  { id: "PastDue", label: "Past due" },
-  { id: "RiskAccepted", label: "Risk accepted" },
-  { id: "Resolved", label: "Resolved" },
-  { id: "All", label: "All" },
+  { id: "Open", label: "SECURITY_POSTURE.FINDINGS.STATE_OPEN" },
+  { id: "Regressed", label: "SECURITY_POSTURE.FINDINGS.STATE_REGRESSED" },
+  { id: "PastDue", label: "SECURITY_POSTURE.FINDINGS.STATE_PAST_DUE" },
+  { id: "RiskAccepted", label: "SECURITY_POSTURE.FINDINGS.STATE_RISK_ACCEPTED" },
+  { id: "Resolved", label: "SECURITY_POSTURE.FINDINGS.STATE_RESOLVED" },
 ];
-const SEVERITIES = [
-  { value: "Critical", label: "Critical" },
-  { value: "High", label: "High" },
-  { value: "Medium", label: "Medium" },
-  { value: "Low", label: "Low" },
+const SEVERITIES: { value: Severity; label: string }[] = [
+  { value: "Critical", label: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_CRITICAL" },
+  { value: "High", label: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_HIGH" },
+  { value: "Medium", label: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_MEDIUM" },
+  { value: "Low", label: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_LOW" },
 ];
 
-const { options, openBlade, activeChildParam, exposeToChildren } = useBlade<{ controlId?: string; category?: string; severity?: Severity; state?: string; pastDue?: boolean }>();
+const fields = computed<SearchBarField[]>(() => [
+  {
+    id: "state",
+    label: t("SECURITY_POSTURE.FINDINGS.STATE_FILTER"),
+    filter: { options: STATES.map((s) => ({ value: s.id, label: t(s.label) })) },
+  },
+  {
+    id: "severity",
+    label: t("SECURITY_POSTURE.FINDINGS.FIELD_SEVERITY"),
+    filter: { options: SEVERITIES.map((s) => ({ value: s.value, label: t(s.label) })), multiple: true },
+  },
+  {
+    id: "category",
+    label: t("SECURITY_POSTURE.FINDINGS.CATEGORY_FILTER"),
+    filter: { options: CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] ?? c })), multiple: true },
+  },
+  {
+    id: "controlId",
+    key: "control",
+    label: t("SECURITY_POSTURE.FINDINGS.FIELD_CONTROL"),
+    filter: true,
+    placeholder: t("SECURITY_POSTURE.FINDINGS.FIELD_CONTROL_PLACEHOLDER"),
+  },
+]);
 
-const state = ref<string>("Open");
-const controlId = ref<string>();
-const category = ref<string>();
-const severity = ref<Severity>();
-const keyword = ref<string>("");
+// The bar opens on "Open" when neither the blade options nor the blade URL name filters
+const views = computed<SearchBarView[]>(() => [
+  { id: "open", name: t("SECURITY_POSTURE.FINDINGS.STATE_OPEN"), values: { state: "Open" }, default: true },
+  { id: "urgent", name: t("SECURITY_POSTURE.FINDINGS.VIEW_URGENT"), values: { state: "Open", severity: ["Critical", "High"] } },
+  { id: "regressed", name: t("SECURITY_POSTURE.FINDINGS.STATE_REGRESSED"), values: { state: "Regressed" } },
+  { id: "past-due", name: t("SECURITY_POSTURE.FINDINGS.STATE_PAST_DUE"), values: { state: "PastDue" } },
+]);
+
+type Options = { controlId?: string; category?: string; severity?: Severity; state?: string; pastDue?: boolean };
+const { options, openBlade, activeChildParam, exposeToChildren } = useBlade<Options>();
+
+const bar = ref<SearchBarState>({ search: "", values: {} });
 const items = ref<Finding[]>([]);
 const total = ref(0);
 const loading = ref(false);
 
-function applyOptions() {
-  const o = options.value ?? {};
-  controlId.value = o.controlId;
-  category.value = o.category;
-  severity.value = o.severity;
-  state.value = o.pastDue ? "PastDue" : o.state ?? "Open";
+/** What other screens ask for: overview ({severity}, {state}, {pastDue}, {category}), compliance ({state: "All", controlId}) */
+function valuesFrom(o: Options): Record<string, SearchBarValue> {
+  const values: Record<string, SearchBarValue> = {};
+  const state = o.pastDue ? "PastDue" : (o.state ?? "Open");
+  if (state !== "All") values.state = state;
+  if (o.severity) values.severity = [o.severity];
+  if (o.category) values.category = [o.category];
+  if (o.controlId) values.controlId = o.controlId;
+  return values;
 }
 
-const stateLabel = computed(() => STATES.find((s) => s.id === state.value)?.label ?? "");
+const hasOptions = (o?: Options) => !!o && Object.values(o).some((v) => v !== undefined && v !== null && v !== "");
+
+const list = (v: SearchBarValue): string[] => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v ? [v] : []);
+const state = computed(() => (typeof bar.value.values.state === "string" ? bar.value.values.state : undefined));
+
+const stateLabel = computed(() => t(STATES.find((s) => s.id === state.value)?.label ?? "SECURITY_POSTURE.FINDINGS.STATE_ALL"));
+const nothingOpen = computed(
+  () => state.value === "Open" && !bar.value.search && Object.entries(bar.value.values).every(([id, v]) => id === "state" || !list(v).length),
+);
 
 function criteria(skip: number): FindingSearch {
-  const c: FindingSearch = { skip, take: PAGE, keyword: keyword.value || undefined, controlId: controlId.value };
-  if (category.value) c.categories = [category.value];
-  if (severity.value) c.severities = [severity.value];
+  const v = bar.value.values;
+  const c: FindingSearch = { skip, take: PAGE, keyword: bar.value.search.trim() || undefined };
+  const controlId = list(v.controlId)[0]?.trim();
+  if (controlId) c.controlId = controlId;
+  const categories = list(v.category);
+  if (categories.length) c.categories = categories;
+  const severities = list(v.severity) as Severity[];
+  if (severities.length) c.severities = severities;
   if (state.value === "Open") c.onlyOpen = true;
   else if (state.value === "PastDue") c.pastDue = true;
-  else if (state.value !== "All") c.states = [state.value as FindingState];
+  else if (state.value) c.states = [state.value as FindingState];
   return c;
 }
 
-function clearControl() {
-  controlId.value = undefined;
-  reload();
-}
-
+let request = 0;
 async function reload() {
+  const id = ++request;
   loading.value = true;
   try {
     const result = await api.findings(criteria(0));
+    if (id !== request) return;
     items.value = result.results;
     total.value = result.totalCount;
   } catch (error) {
-    notification.error(`Couldn't load findings: ${(error as Error).message}`);
+    if (id === request) notification.error(t("SECURITY_POSTURE.FINDINGS.LOAD_ERROR", { error: (error as Error).message }));
   } finally {
-    loading.value = false;
+    if (id === request) loading.value = false;
   }
 }
 
 async function loadMore() {
+  const id = request;
   const result = await api.findings(criteria(items.value.length));
-  items.value = [...items.value, ...result.results];
+  if (id === request) items.value = [...items.value, ...result.results];
 }
 
-let keywordTimer: number | undefined;
-function onKeyword() {
-  window.clearTimeout(keywordTimer);
-  keywordTimer = window.setTimeout(reload, 300);
-}
-
-function setState(id: string) {
-  state.value = id;
-  reload();
-}
-
-function setCategory(id?: string) {
-  category.value = id;
-  reload();
+// While it sets up, the bar restores the URL's filters or applies its default view, and the blade options write
+// the state too: one load for all of that
+let queued = false;
+function queueReload() {
+  if (queued) return;
+  queued = true;
+  queueMicrotask(() => {
+    queued = false;
+    reload();
+  });
 }
 
 const POINTS: Record<Severity, number> = { Critical: 10, High: 5, Medium: 2, Low: 1 };
@@ -229,7 +198,7 @@ const rows = computed(() =>
       severity: f.severity,
       asset: `${f.assetName} · ${CATEGORY_LABELS[f.category] ?? f.category}`,
       owner: f.ownerName,
-      due: f.isOpen && days !== undefined ? (days < 0 ? `${-days} d` : `in ${days} d`) : undefined,
+      due: f.isOpen && days !== undefined ? (days < 0 ? t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days }) : t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days })) : undefined,
       pastDue: f.isPastDue,
       regressed: f.state === "Regressed",
       points: f.isOpen ? POINTS[f.severity] : undefined,
@@ -241,32 +210,31 @@ function openFinding(id: string) {
   openBlade({ name: "SecurityPostureFinding", param: id });
 }
 
-const toolbar: IBladeToolbar[] = [{ id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: reload }];
+const toolbar = computed<IBladeToolbar[]>(() => [{ id: "refresh", title: t("SECURITY_POSTURE.OVERVIEW.REFRESH"), icon: "lucide-refresh-cw", clickHandler: reload }]);
 
 exposeToChildren({ reload });
 
+watch(() => JSON.stringify([bar.value.search, bar.value.values]), queueReload);
+
 watch(
   options,
-  () => {
-    applyOptions();
-    reload();
+  (o, previous) => {
+    // Opened with filters: they win over the URL. Opened without any (menu, global search, page reload): the bar
+    // takes the URL's filters or its default view. Reopened without any: back to the open findings.
+    if (previous !== undefined && JSON.stringify(o ?? {}) === JSON.stringify(previous ?? {})) return;
+    if (hasOptions(o)) bar.value = { search: "", values: valuesFrom(o ?? {}) };
+    else if (previous !== undefined) bar.value = { search: "", values: { state: "Open" } };
   },
   { immediate: true },
 );
+
+onMounted(queueReload);
 </script>
 
 <style lang="scss">
 @use "../styles/shared";
 
-.sp-findings-toolbar {
-  &__search {
-    flex: 1 1 240px;
-    min-width: 0;
-  }
-
-  &__severity {
-    flex: 0 1 200px;
-    min-width: 160px;
-  }
+.sp-findings-search {
+  min-width: 0;
 }
 </style>

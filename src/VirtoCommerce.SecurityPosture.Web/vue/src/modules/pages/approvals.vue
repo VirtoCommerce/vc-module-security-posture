@@ -1,7 +1,7 @@
 <template>
   <VcBlade
-    title="Approvals"
-    :subtitle="pendingCount ? `${pendingCount} waiting for a decision` : 'Nothing waiting'"
+    :title="t('SECURITY_POSTURE.APPROVALS.TITLE')"
+    :subtitle="pendingCount ? t('SECURITY_POSTURE.APPROVALS.WAITING', { count: pendingCount }) : t('SECURITY_POSTURE.APPROVALS.NOTHING_WAITING')"
     :toolbar-items="toolbar"
     :loading="loading"
     width="60%"
@@ -13,14 +13,14 @@
           variant="info"
           icon="lucide-info"
         >
-          You can see requests but not decide them: approving needs the security-posture:approve permission.
+          {{ t("SECURITY_POSTURE.APPROVALS.NO_APPROVE_PERMISSION") }}
         </VcBanner>
 
         <p
           v-if="!pendingCount && !loading"
           class="sp-empty"
         >
-          No fix or risk acceptance waits for approval.
+          {{ t("SECURITY_POSTURE.APPROVALS.EMPTY") }}
         </p>
 
         <article
@@ -31,9 +31,9 @@
           <header class="sp-approval__header">
             <div>
               <h4>{{ c.title }}</h4>
-              <p>{{ c.number }} · fix · requested by {{ c.requestedBy }} via {{ c.requestedVia }} · {{ relative(c.createdDate) }}</p>
+              <p>{{ t("SECURITY_POSTURE.APPROVALS.FIX_REQUESTED", { number: c.number, user: c.requestedBy, via: c.requestedVia, when: relative(c.createdDate) }) }}</p>
             </div>
-            <span class="sp-approval__points">+{{ c.scoreGain }} pts</span>
+            <span class="sp-approval__points">{{ t("SECURITY_POSTURE.APPROVALS.POINTS", { points: c.scoreGain }) }}</span>
           </header>
           <div class="sp-diff">
             <span class="sp-diff__from">{{ c.beforeValue }}</span>
@@ -41,16 +41,16 @@
             <span class="sp-diff__to">{{ c.afterValue }}</span>
           </div>
           <dl class="sp-kv">
-            <dt>Changes</dt>
+            <dt>{{ t("SECURITY_POSTURE.APPROVALS.CHANGES") }}</dt>
             <dd>{{ c.targetName }}<template v-if="c.targetObjectType"> ({{ c.targetObjectType }} {{ c.targetObjectId }})</template></dd>
-            <dt>Affects</dt>
+            <dt>{{ t("SECURITY_POSTURE.APPROVALS.AFFECTS") }}</dt>
             <dd>{{ c.blastRadius }}</dd>
             <template v-if="c.risk">
-              <dt>Risk</dt>
+              <dt>{{ t("SECURITY_POSTURE.APPROVALS.RISK") }}</dt>
               <dd>{{ c.risk }}</dd>
             </template>
             <template v-if="c.reason">
-              <dt>Note</dt>
+              <dt>{{ t("SECURITY_POSTURE.APPROVALS.NOTE") }}</dt>
               <dd>{{ c.reason }}</dd>
             </template>
           </dl>
@@ -58,7 +58,7 @@
             v-if="isMine(c.requestedBy)"
             class="sp-note"
           >
-            You requested this; another person must approve it.
+            {{ t("SECURITY_POSTURE.APPROVALS.SELF_REQUESTED") }}
           </p>
           <div
             v-else-if="canApprove"
@@ -68,18 +68,18 @@
               icon="lucide-check"
               :loading="busyId === c.id"
               @click="approveChange(c.id)"
-              >Approve and apply</VcButton
+              >{{ t("SECURITY_POSTURE.APPROVALS.APPROVE_AND_APPLY") }}</VcButton
             >
             <VcButton
               variant="outline"
               icon="lucide-x"
               @click="rejectChange(c.id)"
-              >Reject</VcButton
+              >{{ t("SECURITY_POSTURE.APPROVALS.REJECT") }}</VcButton
             >
             <VcButton
               variant="ghost"
               @click="openFinding(c.findingId)"
-              >Open finding</VcButton
+              >{{ t("SECURITY_POSTURE.APPROVALS.OPEN_FINDING") }}</VcButton
             >
           </div>
         </article>
@@ -91,18 +91,18 @@
         >
           <header class="sp-approval__header">
             <div>
-              <h4>Accept risk: {{ r.findingTitle }}</h4>
-              <p>{{ r.controlId }} · requested by {{ r.requestedBy }} · {{ relative(r.createdDate) }}</p>
+              <h4>{{ t("SECURITY_POSTURE.APPROVALS.ACCEPT_RISK_TITLE", { title: r.findingTitle }) }}</h4>
+              <p>{{ t("SECURITY_POSTURE.APPROVALS.RISK_REQUESTED", { control: r.controlId, user: r.requestedBy, when: relative(r.createdDate) }) }}</p>
             </div>
             <VcStatus :variant="severityVariant(r.severity)">{{ r.severity }}</VcStatus>
           </header>
           <dl class="sp-kv">
-            <dt>Until</dt>
-            <dd>{{ formatDate(r.expiresDate) }} ({{ daysUntil(r.expiresDate) }} days)</dd>
-            <dt>Reason</dt>
+            <dt>{{ t("SECURITY_POSTURE.APPROVALS.UNTIL") }}</dt>
+            <dd>{{ t("SECURITY_POSTURE.APPROVALS.UNTIL_DAYS", { date: formatDate(r.expiresDate), days: daysUntil(r.expiresDate) }) }}</dd>
+            <dt>{{ t("SECURITY_POSTURE.APPROVALS.REASON") }}</dt>
             <dd>{{ r.reason }}</dd>
             <template v-if="r.compensatingControl">
-              <dt>Meanwhile</dt>
+              <dt>{{ t("SECURITY_POSTURE.APPROVALS.MEANWHILE") }}</dt>
               <dd>{{ r.compensatingControl }}</dd>
             </template>
           </dl>
@@ -110,7 +110,7 @@
             v-if="isMine(r.requestedBy)"
             class="sp-note"
           >
-            You requested this; another person must approve it.
+            {{ t("SECURITY_POSTURE.APPROVALS.SELF_REQUESTED") }}
           </p>
           <div
             v-else-if="canApprove"
@@ -120,13 +120,13 @@
               icon="lucide-check"
               :loading="busyId === r.id"
               @click="approveRisk(r.id)"
-              >Accept the risk</VcButton
+              >{{ t("SECURITY_POSTURE.APPROVALS.ACCEPT_THE_RISK") }}</VcButton
             >
             <VcButton
               variant="outline"
               icon="lucide-x"
               @click="rejectRisk(r.id)"
-              >Reject</VcButton
+              >{{ t("SECURITY_POSTURE.APPROVALS.REJECT") }}</VcButton
             >
           </div>
         </article>
@@ -135,15 +135,15 @@
           v-if="recent.length"
           class="sp-panel" data-tour="approvals-recent"
         >
-          <h3 class="sp-section-title">Recent decisions</h3>
+          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.APPROVALS.RECENT_DECISIONS") }}</h3>
           <div class="sp-scroll">
             <table class="sp-table sp-table--stack">
               <thead>
                 <tr>
-                  <th>Request</th>
-                  <th>Change</th>
-                  <th>State</th>
-                  <th>Decided by</th>
+                  <th>{{ t("SECURITY_POSTURE.APPROVALS.COL_REQUEST") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.APPROVALS.COL_CHANGE") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.APPROVALS.COL_STATE") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.APPROVALS.COL_DECIDED_BY") }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -151,12 +151,12 @@
                   v-for="d in recent"
                   :key="d.id"
                 >
-                  <td data-label="Request">{{ d.label }}</td>
-                  <td data-label="Change">{{ d.what }}</td>
-                  <td data-label="State">
+                  <td :data-label="t('SECURITY_POSTURE.APPROVALS.COL_REQUEST')">{{ d.label }}</td>
+                  <td :data-label="t('SECURITY_POSTURE.APPROVALS.COL_CHANGE')">{{ d.what }}</td>
+                  <td :data-label="t('SECURITY_POSTURE.APPROVALS.COL_STATE')">
                     <VcStatus :variant="d.variant">{{ d.state }}</VcStatus>
                   </td>
-                  <td data-label="Decided by">{{ d.by ?? "—" }}</td>
+                  <td :data-label="t('SECURITY_POSTURE.APPROVALS.COL_DECIDED_BY')">{{ d.by ?? "—" }}</td>
                 </tr>
               </tbody>
             </table>
@@ -173,6 +173,7 @@ import { VcBanner, VcBlade, VcButton, VcContainer, VcStatus } from "@vc-shell/fr
 import { computed, onMounted, ref } from "vue";
 import { api, type ChangeRequest, type RiskAcceptance } from "../api";
 import { changeVariant, daysUntil, formatDate, relative, severityVariant, STATE_LABELS } from "../format";
+import { t } from "../i18n";
 
 defineBlade({ url: "/security-approvals", name: "SecurityPostureApprovals", isWorkspace: true, permissions: ["security-posture:read"] });
 
@@ -191,10 +192,10 @@ const pendingRisks = computed(() => risks.value.filter((r) => r.state === "Pendi
 const pendingCount = computed(() => pendingChanges.value.length + pendingRisks.value.length);
 // Both kinds of decision, newest first: fixes and accepted risks are what an approver signs off.
 const RISK_STATES: Record<string, { label: string; variant: "success" | "danger" | "info" | "warning" }> = {
-  Approved: { label: "Accepted", variant: "success" },
-  Rejected: { label: "Rejected", variant: "danger" },
-  Expired: { label: "Expired", variant: "warning" },
-  Revoked: { label: "Revoked", variant: "info" },
+  Approved: { label: "SECURITY_POSTURE.APPROVALS.RISK_STATE_ACCEPTED", variant: "success" },
+  Rejected: { label: "SECURITY_POSTURE.APPROVALS.RISK_STATE_REJECTED", variant: "danger" },
+  Expired: { label: "SECURITY_POSTURE.APPROVALS.RISK_STATE_EXPIRED", variant: "warning" },
+  Revoked: { label: "SECURITY_POSTURE.APPROVALS.RISK_STATE_REVOKED", variant: "info" },
 };
 const recent = computed(() =>
   [
@@ -207,8 +208,9 @@ const recent = computed(() =>
     ...risks.value
       .filter((r) => r.state !== "Pending")
       .map((r) => ({
-        id: r.id, at: r.decidedDate ?? r.createdDate, label: "Risk", what: `${r.controlId} ${r.findingTitle}, until ${formatDate(r.expiresDate)}`,
-        state: RISK_STATES[r.state]?.label ?? r.state, variant: RISK_STATES[r.state]?.variant ?? "info", by: r.approvedBy,
+        id: r.id, at: r.decidedDate ?? r.createdDate, label: t("SECURITY_POSTURE.APPROVALS.RISK"),
+        what: t("SECURITY_POSTURE.APPROVALS.RISK_UNTIL", { control: r.controlId, title: r.findingTitle, date: formatDate(r.expiresDate) }),
+        state: RISK_STATES[r.state] ? t(RISK_STATES[r.state].label) : r.state, variant: RISK_STATES[r.state]?.variant ?? "info", by: r.approvedBy,
       })),
   ]
     .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
@@ -224,7 +226,7 @@ async function load() {
     changes.value = c.results;
     risks.value = r.results;
   } catch (error) {
-    notification.error(`Couldn't load approvals: ${(error as Error).message}`);
+    notification.error(t("SECURITY_POSTURE.APPROVALS.LOAD_FAILED", { error: (error as Error).message }));
   } finally {
     loading.value = false;
   }
@@ -244,16 +246,24 @@ async function decide(id: string, action: () => Promise<{ state: string }>, done
 }
 
 const approveChange = (id: string) =>
-  decide(id, () => api.approveChange(id), (state) => (state === "Verified" ? "Applied and verified: the finding is resolved." : state === "Failed" ? "The change failed; see the request." : "Applied."));
-const rejectChange = (id: string) => decide(id, () => api.rejectChange(id), () => "Rejected.");
-const approveRisk = (id: string) => decide(id, () => api.approveRisk(id), () => "Risk accepted until the end date.");
-const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => "Rejected.");
+  decide(id, () => api.approveChange(id), (state) =>
+    state === "Verified"
+      ? t("SECURITY_POSTURE.APPROVALS.APPLIED_VERIFIED")
+      : state === "Failed"
+        ? t("SECURITY_POSTURE.APPROVALS.CHANGE_FAILED")
+        : t("SECURITY_POSTURE.APPROVALS.APPLIED"),
+  );
+const rejectChange = (id: string) => decide(id, () => api.rejectChange(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
+const approveRisk = (id: string) => decide(id, () => api.approveRisk(id), () => t("SECURITY_POSTURE.APPROVALS.RISK_ACCEPTED"));
+const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
 
 function openFinding(id: string) {
   openBlade({ name: "SecurityPostureFinding", param: id });
 }
 
-const toolbar: IBladeToolbar[] = [{ id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load }];
+const toolbar = computed<IBladeToolbar[]>(() => [
+  { id: "refresh", title: t("SECURITY_POSTURE.APPROVALS.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
+]);
 
 onMounted(load);
 </script>

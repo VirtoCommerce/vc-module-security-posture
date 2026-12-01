@@ -20,21 +20,21 @@
       :style="cardStyle"
       role="dialog"
       aria-live="polite"
-      :aria-label="`Demo tour, step ${tour.index + 1} of ${STEPS.length}`"
+      :aria-label="t('SECURITY_POSTURE.TOUR.ARIA_LABEL', { n: tour.index + 1, total: STEPS.length })"
     >
       <header class="sp-tour__head">
         <span class="sp-tour__count">{{ tour.index + 1 }} / {{ STEPS.length }}</span>
         <button
           type="button"
           class="sp-tour__close"
-          aria-label="Close the tour"
+          :aria-label="t('SECURITY_POSTURE.TOUR.CLOSE')"
           @click="stopTour"
         >
           ×
         </button>
       </header>
-      <h3 class="sp-tour__title">{{ step.title }}</h3>
-      <p class="sp-tour__text">{{ step.text }}</p>
+      <h3 class="sp-tour__title">{{ stepTitle(step) }}</h3>
+      <p class="sp-tour__text">{{ stepText(step) }}</p>
       <div
         class="sp-tour__bar"
         aria-hidden="true"
@@ -53,7 +53,7 @@
           :disabled="tour.index === 0"
           @click="back"
         >
-          Back
+          {{ t("SECURITY_POSTURE.TOUR.BACK") }}
         </button>
         <button
           type="button"
@@ -61,21 +61,21 @@
           :aria-pressed="tour.playing"
           @click="tour.playing = !tour.playing"
         >
-          {{ tour.playing ? "Pause" : "Autoplay" }}
+          {{ tour.playing ? t("SECURITY_POSTURE.TOUR.PAUSE") : t("SECURITY_POSTURE.TOUR.AUTOPLAY") }}
         </button>
         <button
           type="button"
           class="sp-tour__btn sp-tour__btn--primary"
           @click="next"
         >
-          {{ tour.index === STEPS.length - 1 ? "Finish" : "Next" }}
+          {{ tour.index === STEPS.length - 1 ? t("SECURITY_POSTURE.TOUR.FINISH") : t("SECURITY_POSTURE.TOUR.NEXT") }}
         </button>
       </footer>
       <p
         v-if="!sheet"
         class="sp-tour__keys"
       >
-        ← → to move, Space to play, Esc to close
+        {{ t("SECURITY_POSTURE.TOUR.KEYS_HINT") }}
       </p>
     </section>
   </div>
@@ -83,7 +83,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { STEPS, back, findAnchor, next, readingMs, showStep, stopTour, tour } from "./tour";
+import { t } from "../i18n";
+import { STEPS, back, findAnchor, next, readingMs, showStep, stepText, stepTitle, stopTour, tour } from "./tour";
 
 const card = ref<HTMLElement>();
 const viewport = ref({ w: window.innerWidth, h: window.innerHeight });

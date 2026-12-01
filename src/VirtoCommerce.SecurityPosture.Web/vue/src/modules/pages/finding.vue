@@ -1,6 +1,6 @@
 <template>
   <VcBlade
-    :title="details?.finding.title ?? 'Finding'"
+    :title="details?.finding.title ?? t('SECURITY_POSTURE.FINDING.TITLE')"
     :subtitle="details ? `${details.finding.controlId} · ${details.finding.assetName}` : ''"
     :toolbar-items="toolbar"
     :loading="loading"
@@ -12,27 +12,27 @@
         class="sp-page"
       >
         <div class="sp-actions" data-tour="finding-status">
-          <VcStatus :variant="severityVariant(f.severity)">{{ f.severity }}</VcStatus>
+          <VcStatus :variant="severityVariant(f.severity)">{{ severityLabel(f.severity) }}</VcStatus>
           <VcStatus :variant="stateVariant(f.state)">{{ STATE_LABELS[f.state] ?? f.state }}</VcStatus>
           <VcStatus
             v-if="f.exploited"
             variant="danger"
-            >Exploited in the wild</VcStatus
+            >{{ t("SECURITY_POSTURE.FINDING.EXPLOITED") }}</VcStatus
           >
           <VcStatus
             v-if="f.regressionCount"
             variant="light-danger"
-            >Regressed {{ f.regressionCount }}×</VcStatus
+            >{{ t("SECURITY_POSTURE.FINDING.REGRESSED_TIMES", { count: f.regressionCount }) }}</VcStatus
           >
-          <span class="sp-note">+{{ details.points }} points when fixed</span>
+          <span class="sp-note">{{ t("SECURITY_POSTURE.FINDING.POINTS_WHEN_FIXED", { points: details.points }) }}</span>
         </div>
 
         <p class="sp-note">
           <template v-if="f.isOpen">
-            {{ f.ownerName ? `Owner ${f.ownerName}` : "No owner" }} ·
+            {{ f.ownerName ? t("SECURITY_POSTURE.FINDING.OWNER_NAMED", { owner: f.ownerName }) : t("SECURITY_POSTURE.FINDING.NO_OWNER") }} ·
             <span :class="{ 'sp-late': f.isPastDue }">{{ dueText }}</span> ·
           </template>
-          first seen {{ formatDate(f.firstSeenDate) }}, last checked {{ relative(f.lastSeenDate) }}
+          {{ t("SECURITY_POSTURE.FINDING.SEEN", { first: formatDate(f.firstSeenDate), last: relative(f.lastSeenDate) }) }}
         </p>
 
         <!-- Primary actions: what the officer most often does next -->
@@ -44,7 +44,7 @@
             v-if="details.canAutoFix && canRemediate"
             icon="lucide-wand-sparkles"
             @click="openFix"
-            >Request fix</VcButton
+            >{{ t("SECURITY_POSTURE.FINDING.REQUEST_FIX") }}</VcButton
           >
           <VcButton
             v-if="canRemediate && !isMine"
@@ -52,28 +52,28 @@
             icon="lucide-user-check"
             :loading="busy"
             @click="assignToMe"
-            >Assign to me</VcButton
+            >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_TO_ME") }}</VcButton
           >
           <VcButton
             v-if="canRemediate"
             variant="outline"
             icon="lucide-users"
             @click="panel = 'assign'"
-            >Assign…</VcButton
+            >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_ELLIPSIS") }}</VcButton
           >
           <VcButton
             v-if="canAcceptRisk && f.state !== 'FixProposed'"
             variant="outline"
             icon="lucide-shield-alert"
             @click="openRisk"
-            >Accept risk…</VcButton
+            >{{ t("SECURITY_POSTURE.FINDING.ACCEPT_RISK_ELLIPSIS") }}</VcButton
           >
         </div>
 
         <!-- Request fix: preview of the change, then submit -->
         <VcCard
           v-if="panel === 'fix' && preview"
-          header="Request this fix"
+          :header="t('SECURITY_POSTURE.FINDING.REQUEST_THIS_FIX')"
           icon="lucide-wand-sparkles"
         >
           <div class="sp-form sp-card-body">
@@ -83,31 +83,31 @@
               <span class="sp-diff__to">{{ preview.afterValue }}</span>
             </div>
             <dl class="sp-kv">
-              <dt>Changes</dt>
+              <dt>{{ t("SECURITY_POSTURE.FINDING.CHANGES") }}</dt>
               <dd>{{ preview.targetName }}<template v-if="preview.targetObjectType"> ({{ preview.targetObjectType }} {{ preview.targetObjectId }})</template></dd>
-              <dt>Affects</dt>
+              <dt>{{ t("SECURITY_POSTURE.FINDING.AFFECTS") }}</dt>
               <dd>{{ preview.blastRadius }}</dd>
               <template v-if="preview.risk">
-                <dt>Risk</dt>
+                <dt>{{ t("SECURITY_POSTURE.FINDING.RISK") }}</dt>
                 <dd>{{ preview.risk }}</dd>
               </template>
             </dl>
             <VcInput
               v-model="reason"
-              label="Note for the approver (optional)"
-              placeholder="Why now"
+              :label="t('SECURITY_POSTURE.FINDING.APPROVER_NOTE')"
+              :placeholder="t('SECURITY_POSTURE.FINDING.APPROVER_NOTE_PLACEHOLDER')"
             />
-            <p class="sp-note">Nothing changes until another person with the approve permission approves it. It's then applied and verified.</p>
+            <p class="sp-note">{{ t("SECURITY_POSTURE.FINDING.FIX_NOTE") }}</p>
             <div class="sp-actions">
               <VcButton
                 :loading="busy"
                 @click="submitFix"
-                >Submit request</VcButton
+                >{{ t("SECURITY_POSTURE.FINDING.SUBMIT_REQUEST") }}</VcButton
               >
               <VcButton
                 variant="ghost"
                 @click="panel = undefined"
-                >Cancel</VcButton
+                >{{ t("SECURITY_POSTURE.FINDING.CANCEL") }}</VcButton
               >
             </div>
           </div>
@@ -116,35 +116,35 @@
         <!-- Assign -->
         <VcCard
           v-if="panel === 'assign'"
-          header="Assign"
+          :header="t('SECURITY_POSTURE.FINDING.ASSIGN')"
           icon="lucide-users"
         >
           <div class="sp-form sp-card-body">
             <VcSelect
               v-model="ownerId"
-              label="Owner"
+              :label="t('SECURITY_POSTURE.FINDING.OWNER')"
               :options="ownerOptions"
               option-value="id"
               option-label="userName"
-              placeholder="Choose a Backoffice user"
+              :placeholder="t('SECURITY_POSTURE.FINDING.OWNER_PLACEHOLDER')"
               searchable
             />
             <VcInput
               v-model="dueInput"
               type="date"
-              label="Due date"
+              :label="t('SECURITY_POSTURE.FINDING.DUE_DATE')"
             />
             <div class="sp-actions">
               <VcButton
                 :disabled="!ownerId"
                 :loading="busy"
                 @click="assign"
-                >Save</VcButton
+                >{{ t("SECURITY_POSTURE.FINDING.SAVE") }}</VcButton
               >
               <VcButton
                 variant="ghost"
                 @click="panel = undefined"
-                >Cancel</VcButton
+                >{{ t("SECURITY_POSTURE.FINDING.CANCEL") }}</VcButton
               >
             </div>
           </div>
@@ -153,37 +153,37 @@
         <!-- Accept risk -->
         <VcCard
           v-if="panel === 'risk'"
-          header="Accept the risk"
+          :header="t('SECURITY_POSTURE.FINDING.ACCEPT_RISK')"
           icon="lucide-shield-alert"
         >
           <div class="sp-form sp-card-body">
             <VcTextarea
               v-model="riskReason"
-              label="Why the risk is acceptable for now"
-              placeholder="For example: the vendor ships the fix next month"
+              :label="t('SECURITY_POSTURE.FINDING.RISK_REASON')"
+              :placeholder="t('SECURITY_POSTURE.FINDING.RISK_REASON_PLACEHOLDER')"
             />
             <VcInput
               v-model="riskCompensating"
-              label="What reduces the risk meanwhile (optional)"
-              placeholder="For example: IP allowlist on the WAF"
+              :label="t('SECURITY_POSTURE.FINDING.RISK_COMPENSATING')"
+              :placeholder="t('SECURITY_POSTURE.FINDING.RISK_COMPENSATING_PLACEHOLDER')"
             />
             <VcInput
               v-model="riskUntil"
               type="date"
-              label="Until (at most 90 days)"
+              :label="t('SECURITY_POSTURE.FINDING.RISK_UNTIL')"
             />
-            <p class="sp-note">Another person approves it. When it expires the finding opens again.</p>
+            <p class="sp-note">{{ t("SECURITY_POSTURE.FINDING.RISK_NOTE") }}</p>
             <div class="sp-actions">
               <VcButton
                 :disabled="!riskReason || !riskUntil"
                 :loading="busy"
                 @click="submitRisk"
-                >Submit</VcButton
+                >{{ t("SECURITY_POSTURE.FINDING.SUBMIT") }}</VcButton
               >
               <VcButton
                 variant="ghost"
                 @click="panel = undefined"
-                >Cancel</VcButton
+                >{{ t("SECURITY_POSTURE.FINDING.CANCEL") }}</VcButton
               >
             </div>
           </div>
@@ -191,11 +191,11 @@
 
         <section class="sp-panel" data-tour="finding-why">
           <template v-if="whyItMatters">
-            <h3 class="sp-section-title">Why it matters</h3>
+            <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.WHY_IT_MATTERS") }}</h3>
             <p class="sp-text">{{ whyItMatters }}</p>
           </template>
           <template v-if="details.control?.remediation">
-            <h3 class="sp-section-title">How to fix</h3>
+            <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.HOW_TO_FIX") }}</h3>
             <p class="sp-text">
               <VcStatus :variant="fixVariant">{{ fixLabel }}</VcStatus>
               {{ details.control.remediation.guidance }}
@@ -226,21 +226,21 @@
           v-if="details.advisories.length"
           class="sp-panel"
         >
-          <h3 class="sp-section-title">Advisories</h3>
+          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.ADVISORIES") }}</h3>
           <div
             v-for="a in details.advisories"
             :key="a.id"
             class="sp-advisory"
           >
             <b>{{ a.id }}</b> · {{ a.summary }}
-            <span class="sp-note">fixed in {{ a.fixed ?? "no fixed version yet" }}{{ a.exploited ? " · exploited in the wild" : "" }}</span>
+            <span class="sp-note">{{ t("SECURITY_POSTURE.FINDING.FIXED_IN", { version: a.fixed ?? t("SECURITY_POSTURE.FINDING.NO_FIXED_VERSION") }) }}{{ a.exploited ? ` · ${t("SECURITY_POSTURE.FINDING.EXPLOITED_LOWER")}` : "" }}</span>
             <a
               v-if="a.url"
               class="sp-link"
               :href="a.url"
               target="_blank"
               rel="noopener"
-              >Details ↗</a
+              >{{ t("SECURITY_POSTURE.FINDING.DETAILS") }}</a
             >
           </div>
         </section>
@@ -249,7 +249,7 @@
           v-if="evidence.length"
           class="sp-panel"
         >
-          <h3 class="sp-section-title">What the check saw</h3>
+          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.EVIDENCE") }}</h3>
           <dl class="sp-kv">
             <template
               v-for="[k, v] in evidence"
@@ -265,7 +265,7 @@
           v-if="details.changes.length || details.riskAcceptances.length"
           class="sp-panel"
         >
-          <h3 class="sp-section-title">Requests</h3>
+          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.REQUESTS") }}</h3>
           <div
             v-for="c in details.changes"
             :key="c.id"
@@ -276,8 +276,8 @@
               <VcStatus :variant="changeVariant(c.state)">{{ STATE_LABELS[c.state] ?? c.state }}</VcStatus>
             </div>
             <span class="sp-note"
-              >{{ c.targetName }}: {{ c.beforeValue }} → {{ c.afterValue }} · requested by {{ c.requestedBy }} via {{ c.requestedVia }}<template v-if="c.approvedBy">
-                · decided by {{ c.approvedBy }}</template
+              >{{ c.targetName }}: {{ c.beforeValue }} → {{ c.afterValue }} · {{ t("SECURITY_POSTURE.FINDING.REQUESTED_BY", { by: c.requestedBy, via: c.requestedVia }) }}<template v-if="c.approvedBy">
+                · {{ t("SECURITY_POSTURE.FINDING.DECIDED_BY", { by: c.approvedBy }) }}</template
               ></span
             >
             <span
@@ -291,7 +291,7 @@
               variant="outline"
               icon="lucide-undo-2"
               @click="rollback(c.id)"
-              >Roll back</VcButton
+              >{{ t("SECURITY_POSTURE.FINDING.ROLL_BACK") }}</VcButton
             >
           </div>
           <div
@@ -300,15 +300,15 @@
             class="sp-request"
           >
             <div class="sp-request__line">
-              <b>Risk acceptance</b>
+              <b>{{ t("SECURITY_POSTURE.FINDING.RISK_ACCEPTANCE") }}</b>
               <VcStatus :variant="changeVariant(r.state)">{{ STATE_LABELS[r.state] ?? r.state }}</VcStatus>
             </div>
-            <span class="sp-note">until {{ formatDate(r.expiresDate) }} · {{ r.reason }} · by {{ r.requestedBy }}</span>
+            <span class="sp-note">{{ t("SECURITY_POSTURE.FINDING.RISK_ACCEPTANCE_LINE", { date: formatDate(r.expiresDate), reason: r.reason, by: r.requestedBy }) }}</span>
           </div>
         </section>
 
         <section class="sp-panel">
-          <h3 class="sp-section-title">History</h3>
+          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.HISTORY") }}</h3>
           <ul class="sp-timeline" data-tour="finding-history">
             <li
               v-for="e in details.events"
@@ -336,13 +336,13 @@
           variant="danger"
           icon="lucide-circle-alert"
         >
-          Couldn't load the finding: {{ loadError }}
+          {{ t("SECURITY_POSTURE.FINDING.LOAD_ERROR", { error: loadError }) }}
           <button
             type="button"
             class="sp-link"
             @click="load"
           >
-            Try again
+            {{ t("SECURITY_POSTURE.OVERVIEW.TRY_AGAIN") }}
           </button>
         </VcBanner>
       </div>
@@ -367,6 +367,7 @@ import {
   STATE_LABELS,
   stateVariant,
 } from "../format";
+import { t } from "../i18n";
 
 defineBlade({ url: "/security-finding", name: "SecurityPostureFinding", permissions: ["security-posture:read"] });
 
@@ -400,37 +401,47 @@ const isMine = computed(() => !!f.value.ownerName && f.value.ownerName === user.
 
 const dueText = computed(() => {
   const days = daysUntil(f.value.dueDate);
-  if (days === undefined) return "no due date";
-  if (days < 0) return `${-days} days late`;
-  return `due in ${days} days (${formatDate(f.value.dueDate)})`;
+  if (days === undefined) return t("SECURITY_POSTURE.FINDING.NO_DUE_DATE");
+  if (days < 0) return t("SECURITY_POSTURE.FINDING.DAYS_LATE", { days: -days });
+  return t("SECURITY_POSTURE.FINDING.DUE_IN", { days, date: formatDate(f.value.dueDate) });
 });
+
+const SEVERITY_KEYS: Record<string, string> = {
+  Critical: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_CRITICAL",
+  High: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_HIGH",
+  Medium: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_MEDIUM",
+  Low: "SECURITY_POSTURE.FINDING_LIST.SEVERITY_LOW",
+};
+const severityLabel = (severity: string) => (SEVERITY_KEYS[severity] ? t(SEVERITY_KEYS[severity]) : severity);
 
 const evidence = computed(() => Object.entries(details.value?.finding.evidence ?? {}).filter(([k]) => !k.startsWith("advisory.")));
 
 const fixLabel = computed(
-  () => ({ automatic: "Automatic fix", guided: "Guided fix", hosting: "Hosting setting" })[details.value?.control?.remediation.kind ?? "guided"] ?? "Guided fix",
+  () =>
+    ({ automatic: t("SECURITY_POSTURE.FINDING.FIX_AUTOMATIC"), guided: t("SECURITY_POSTURE.FINDING.FIX_GUIDED"), hosting: t("SECURITY_POSTURE.FINDING.FIX_HOSTING") })[details.value?.control?.remediation.kind ?? "guided"] ??
+    t("SECURITY_POSTURE.FINDING.FIX_GUIDED"),
 );
 const fixVariant = computed(() => (details.value?.control?.remediation.kind === "automatic" ? "success" : details.value?.control?.remediation.kind === "hosting" ? "info-dark" : "info"));
 
 const EVENT_LABELS: Record<string, string> = {
-  Opened: "Opened",
-  Regressed: "Regressed",
-  Resolved: "Resolved",
-  Assigned: "Assigned",
-  FixProposed: "Fix requested",
-  FixApplied: "Fix approved and applied",
-  FixFailed: "Fix failed",
-  FixRejected: "Fix rejected",
-  FixRolledBack: "Fix rolled back",
-  VerifyFailed: "Still failing after the fix",
-  RiskAcceptanceRequested: "Risk acceptance requested",
-  RiskAccepted: "Risk accepted",
-  RiskAcceptanceRejected: "Risk acceptance rejected",
-  MarkedFalsePositive: "Marked false positive",
-  Reopened: "Reopened",
-  Imported: "Imported",
+  Opened: "SECURITY_POSTURE.FINDING.EVENT_OPENED",
+  Regressed: "SECURITY_POSTURE.FINDING.EVENT_REGRESSED",
+  Resolved: "SECURITY_POSTURE.FINDING.EVENT_RESOLVED",
+  Assigned: "SECURITY_POSTURE.FINDING.EVENT_ASSIGNED",
+  FixProposed: "SECURITY_POSTURE.FINDING.EVENT_FIX_PROPOSED",
+  FixApplied: "SECURITY_POSTURE.FINDING.EVENT_FIX_APPLIED",
+  FixFailed: "SECURITY_POSTURE.FINDING.EVENT_FIX_FAILED",
+  FixRejected: "SECURITY_POSTURE.FINDING.EVENT_FIX_REJECTED",
+  FixRolledBack: "SECURITY_POSTURE.FINDING.EVENT_FIX_ROLLED_BACK",
+  VerifyFailed: "SECURITY_POSTURE.FINDING.EVENT_VERIFY_FAILED",
+  RiskAcceptanceRequested: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTANCE_REQUESTED",
+  RiskAccepted: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTED",
+  RiskAcceptanceRejected: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTANCE_REJECTED",
+  MarkedFalsePositive: "SECURITY_POSTURE.FINDING.EVENT_MARKED_FALSE_POSITIVE",
+  Reopened: "SECURITY_POSTURE.FINDING.EVENT_REOPENED",
+  Imported: "SECURITY_POSTURE.FINDING.EVENT_IMPORTED",
 };
-const eventLabel = (type: string) => EVENT_LABELS[type] ?? type;
+const eventLabel = (type: string) => (EVENT_LABELS[type] ? t(EVENT_LABELS[type]) : type);
 
 function dotClass(e: FindingEvent) {
   if (e.type === "Regressed" || e.type === "Opened" || e.type === "FixFailed") return "sp-timeline__dot--bad";
@@ -478,7 +489,7 @@ async function submitFix() {
   busy.value = true;
   try {
     const change = await api.proposeFix(f.value.id, reason.value || undefined);
-    await afterChange(`${change.number} sent for approval.`);
+    await afterChange(t("SECURITY_POSTURE.FINDING.SENT_FOR_APPROVAL", { number: change.number }));
   } catch (error) {
     notification.error((error as Error).message);
   } finally {
@@ -490,7 +501,7 @@ async function assignToMe() {
   busy.value = true;
   try {
     await api.assign(f.value.id, { ownerId: user.value?.id, ownerName: user.value?.userName });
-    await afterChange("Assigned to you.");
+    await afterChange(t("SECURITY_POSTURE.FINDING.ASSIGNED_TO_YOU"));
   } catch (error) {
     notification.error((error as Error).message);
   } finally {
@@ -503,7 +514,7 @@ async function assign() {
   busy.value = true;
   try {
     await api.assign(f.value.id, { ownerId: owner?.id, ownerName: owner?.userName, dueDate: dueInput.value ? new Date(dueInput.value).toISOString() : undefined });
-    await afterChange(`Assigned to ${owner?.userName}.`);
+    await afterChange(t("SECURITY_POSTURE.FINDING.ASSIGNED_TO", { user: owner?.userName }));
   } catch (error) {
     notification.error((error as Error).message);
   } finally {
@@ -527,7 +538,7 @@ async function submitRisk() {
       // the end of the chosen day where the person is, so the date shown back is the one they picked
       expiresDate: new Date(`${riskUntil.value}T23:59:00`).toISOString(),
     });
-    await afterChange("Risk acceptance sent for approval.");
+    await afterChange(t("SECURITY_POSTURE.FINDING.RISK_SENT"));
   } catch (error) {
     notification.error((error as Error).message);
   } finally {
@@ -538,7 +549,7 @@ async function submitRisk() {
 async function rollback(id: string) {
   try {
     const c = await api.rollbackChange(id);
-    await afterChange(`${c.number} rolled back.`);
+    await afterChange(t("SECURITY_POSTURE.FINDING.ROLLED_BACK", { number: c.number }));
   } catch (error) {
     notification.error((error as Error).message);
   }
@@ -551,28 +562,28 @@ watch(panel, async (value) => {
 });
 
 const toolbar = computed<IBladeToolbar[]>(() => [
-  { id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load },
+  { id: "refresh", title: t("SECURITY_POSTURE.OVERVIEW.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
   {
     id: "false-positive",
-    title: "False positive",
+    title: t("SECURITY_POSTURE.FINDING.FALSE_POSITIVE"),
     icon: "lucide-circle-slash",
     isVisible: !!details.value?.finding.isOpen && canRemediate.value,
     clickHandler: async () => {
       await api.falsePositive(f.value.id);
-      await afterChange("Marked as a false positive.");
+      await afterChange(t("SECURITY_POSTURE.FINDING.MARKED_FALSE_POSITIVE"));
     },
   },
   {
     id: "reopen",
-    title: "Reopen",
+    title: t("SECURITY_POSTURE.FINDING.REOPEN"),
     icon: "lucide-rotate-ccw",
     isVisible: !!details.value && !details.value.finding.isOpen && canRemediate.value,
     clickHandler: async () => {
       await api.reopen(f.value.id);
-      await afterChange("Reopened.");
+      await afterChange(t("SECURITY_POSTURE.FINDING.REOPENED"));
     },
   },
-  { id: "close", title: "Close", icon: "lucide-x", clickHandler: () => closeSelf() },
+  { id: "close", title: t("SECURITY_POSTURE.FINDING.CLOSE"), icon: "lucide-x", clickHandler: () => closeSelf() },
 ]);
 
 watch(param, load, { immediate: true });

@@ -1,4 +1,5 @@
 import type { FindingState, Severity } from "./api";
+import { locale, t } from "./i18n";
 
 export const CATEGORIES = [
   "IdentityAccess",
@@ -26,44 +27,52 @@ export const CATEGORY_ICONS: Record<string, string> = {
   Hosting: "lucide-server",
 };
 
-export const CATEGORY_LABELS: Record<string, string> = {
-  IdentityAccess: "Identity & access",
-  SessionsTokens: "Sessions & tokens",
-  ApiIntegrations: "API & integrations",
-  AiAgents: "AI agents",
-  DataProtection: "Data protection",
-  ApplicationHardening: "Application hardening",
-  ModulesSupplyChain: "Modules & supply chain",
-  MonitoringAudit: "Monitoring & audit",
-  StorefrontXapi: "Storefront & xAPI",
-  Hosting: "Hosting",
-};
+/** A key → label map whose labels are translated when read, so `LABELS[x] ?? x` follows the UI language. */
+function translatedLabels(keys: Record<string, string>): Record<string, string> {
+  return new Proxy(keys, {
+    get: (target, prop) => (typeof prop === "string" && Object.prototype.hasOwnProperty.call(target, prop) ? t(target[prop]) : undefined),
+  });
+}
 
-export const STATE_LABELS: Record<string, string> = {
-  Open: "Open",
-  InProgress: "In progress",
-  FixProposed: "Fix requested",
-  Fixed: "Fixed, verifying",
-  Resolved: "Resolved",
-  RiskAccepted: "Risk accepted",
-  FalsePositive: "False positive",
-  Regressed: "Regressed",
-  PendingApproval: "Waiting for approval",
-  Pending: "Waiting for approval",
-  Approved: "Approved",
-  Applied: "Applied",
-  Verified: "Verified",
-  Failed: "Failed",
-  Rejected: "Rejected",
-  RolledBack: "Rolled back",
-  Expired: "Expired",
-  Revoked: "Revoked",
-  Staged: "Waiting for review",
-  Active: "Active",
-  Superseded: "Superseded",
-  Dismissed: "Dismissed",
-};
+export const CATEGORY_LABELS: Record<string, string> = translatedLabels({
+  IdentityAccess: "SECURITY_POSTURE.FORMAT.CATEGORY_IDENTITY_ACCESS",
+  SessionsTokens: "SECURITY_POSTURE.FORMAT.CATEGORY_SESSIONS_TOKENS",
+  ApiIntegrations: "SECURITY_POSTURE.FORMAT.CATEGORY_API_INTEGRATIONS",
+  AiAgents: "SECURITY_POSTURE.FORMAT.CATEGORY_AI_AGENTS",
+  DataProtection: "SECURITY_POSTURE.FORMAT.CATEGORY_DATA_PROTECTION",
+  ApplicationHardening: "SECURITY_POSTURE.FORMAT.CATEGORY_APPLICATION_HARDENING",
+  ModulesSupplyChain: "SECURITY_POSTURE.FORMAT.CATEGORY_MODULES_SUPPLY_CHAIN",
+  MonitoringAudit: "SECURITY_POSTURE.FORMAT.CATEGORY_MONITORING_AUDIT",
+  StorefrontXapi: "SECURITY_POSTURE.FORMAT.CATEGORY_STOREFRONT_XAPI",
+  Hosting: "SECURITY_POSTURE.FORMAT.CATEGORY_HOSTING",
+});
 
+export const STATE_LABELS: Record<string, string> = translatedLabels({
+  Open: "SECURITY_POSTURE.FORMAT.STATE_OPEN",
+  InProgress: "SECURITY_POSTURE.FORMAT.STATE_IN_PROGRESS",
+  FixProposed: "SECURITY_POSTURE.FORMAT.STATE_FIX_PROPOSED",
+  Fixed: "SECURITY_POSTURE.FORMAT.STATE_FIXED",
+  Resolved: "SECURITY_POSTURE.FORMAT.STATE_RESOLVED",
+  RiskAccepted: "SECURITY_POSTURE.FORMAT.STATE_RISK_ACCEPTED",
+  FalsePositive: "SECURITY_POSTURE.FORMAT.STATE_FALSE_POSITIVE",
+  Regressed: "SECURITY_POSTURE.FORMAT.STATE_REGRESSED",
+  PendingApproval: "SECURITY_POSTURE.FORMAT.STATE_PENDING_APPROVAL",
+  Pending: "SECURITY_POSTURE.FORMAT.STATE_PENDING",
+  Approved: "SECURITY_POSTURE.FORMAT.STATE_APPROVED",
+  Applied: "SECURITY_POSTURE.FORMAT.STATE_APPLIED",
+  Verified: "SECURITY_POSTURE.FORMAT.STATE_VERIFIED",
+  Failed: "SECURITY_POSTURE.FORMAT.STATE_FAILED",
+  Rejected: "SECURITY_POSTURE.FORMAT.STATE_REJECTED",
+  RolledBack: "SECURITY_POSTURE.FORMAT.STATE_ROLLED_BACK",
+  Expired: "SECURITY_POSTURE.FORMAT.STATE_EXPIRED",
+  Revoked: "SECURITY_POSTURE.FORMAT.STATE_REVOKED",
+  Staged: "SECURITY_POSTURE.FORMAT.STATE_STAGED",
+  Active: "SECURITY_POSTURE.FORMAT.STATE_ACTIVE",
+  Superseded: "SECURITY_POSTURE.FORMAT.STATE_SUPERSEDED",
+  Dismissed: "SECURITY_POSTURE.FORMAT.STATE_DISMISSED",
+});
+
+// Prompts copied into an AI agent; the chip shows the prompt itself, so they stay in English like the agent's tools.
 export const ASK_AGENT_PROMPTS = [
   "Brief me on this week's security posture",
   "Triage my critical findings and propose owners",
@@ -144,22 +153,22 @@ export function daysUntil(date?: string): number | undefined {
 
 export function formatDate(date?: string): string {
   if (!date) return "—";
-  return new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(date).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function formatDateTime(date?: string): string {
   if (!date) return "—";
-  return new Date(date).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(date).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 export function relative(date?: string): string {
   if (!date) return "—";
   const minutes = Math.round((Date.now() - new Date(date).getTime()) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("SECURITY_POSTURE.FORMAT.JUST_NOW");
+  if (minutes < 60) return t("SECURITY_POSTURE.FORMAT.MINUTES_AGO", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} d ago`;
+  if (hours < 24) return t("SECURITY_POSTURE.FORMAT.HOURS_AGO", { count: hours });
+  return t("SECURITY_POSTURE.FORMAT.DAYS_AGO", { count: Math.round(hours / 24) });
 }
 
 export function evidenceLabel(key: string): string {
@@ -172,7 +181,7 @@ export function evidenceLabel(key: string): string {
 
 export function evidenceValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "boolean") return value ? "yes" : "no";
-  if (Array.isArray(value)) return value.length ? value.join(", ") : "none";
+  if (typeof value === "boolean") return value ? t("SECURITY_POSTURE.FORMAT.YES") : t("SECURITY_POSTURE.FORMAT.NO");
+  if (Array.isArray(value)) return value.length ? value.join(", ") : t("SECURITY_POSTURE.FORMAT.NONE");
   return String(value);
 }

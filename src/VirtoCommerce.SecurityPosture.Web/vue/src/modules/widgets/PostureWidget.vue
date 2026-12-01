@@ -1,6 +1,6 @@
 <template>
   <DashboardWidgetCard
-    header="Security posture"
+    :header="t('SECURITY_POSTURE.OVERVIEW.TITLE')"
     icon="lucide-shield-check"
     :loading="loading"
   >
@@ -17,10 +17,10 @@
           :size="96"
         />
         <span class="sp-widget__facts">
-          <span><b class="sp-widget__bad">{{ summary.openBySeverity.Critical ?? 0 }}</b> critical open</span>
-          <span><b class="sp-widget__bad">{{ summary.regressed }}</b> regressed</span>
-          <span><b>{{ summary.pendingChanges + summary.pendingRiskAcceptances }}</b> waiting for approval</span>
-          <span class="sp-widget__link">Open Security posture →</span>
+          <span><b class="sp-widget__bad">{{ summary.openBySeverity.Critical ?? 0 }}</b> {{ t("SECURITY_POSTURE.WIDGET.CRITICAL_OPEN") }}</span>
+          <span><b class="sp-widget__bad">{{ summary.regressed }}</b> {{ t("SECURITY_POSTURE.WIDGET.REGRESSED") }}</span>
+          <span><b>{{ summary.pendingChanges + summary.pendingRiskAcceptances }}</b> {{ t("SECURITY_POSTURE.WIDGET.WAITING") }}</span>
+          <span class="sp-widget__link">{{ t("SECURITY_POSTURE.WIDGET.OPEN") }}</span>
         </span>
       </button>
     </template>
@@ -32,6 +32,7 @@ import { DashboardWidgetCard, useBlade } from "@vc-shell/framework";
 import { onMounted, ref } from "vue";
 import { api, type PostureSummary } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
+import { t } from "../i18n";
 
 const { openBlade } = useBlade();
 const summary = ref<PostureSummary>();

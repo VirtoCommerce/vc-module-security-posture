@@ -1,7 +1,7 @@
 <template>
   <VcBlade
-    title="Compliance"
-    subtitle="Coverage of frameworks and evidence for auditors"
+    :title="t('SECURITY_POSTURE.COMPLIANCE.TITLE')"
+    :subtitle="t('SECURITY_POSTURE.COMPLIANCE.SUBTITLE')"
     :toolbar-items="toolbar"
     :loading="loading"
     width="60%"
@@ -12,25 +12,18 @@
           variant="warning"
           icon="lucide-triangle-alert"
         >
-          Requirement mappings are proposals. Have an assessor verify them before you hand coverage to an auditor as proof.
+          {{ t("SECURITY_POSTURE.COMPLIANCE.MAPPINGS_WARNING") }}
         </VcBanner>
 
-        <div
-          class="sp-filters"
-          role="toolbar"
-          aria-label="Framework"
-        >
-          <button
-            v-for="f in coverage"
-            :key="f.framework"
-            type="button"
-            class="sp-chip"
-            :class="{ 'sp-chip--active': selected === f.framework }"
-            @click="selected = f.framework"
-          >
-            {{ f.title }} · {{ f.passing }}/{{ f.requirements }}
-          </button>
-        </div>
+        <VcSearchBar
+          v-model="bar"
+          class="sp-compliance-search"
+          :fields="fields"
+          :counts="counts"
+          :placeholder="t('SECURITY_POSTURE.COMPLIANCE.SEARCH_PLACEHOLDER')"
+          :result-count="current ? rows.length : undefined"
+          storage-key="sp-compliance"
+        />
 
         <section
           v-if="current"
@@ -43,7 +36,7 @@
               icon="lucide-file-down"
               :loading="creating"
               @click="createEvidence"
-              >Export evidence (last 90 days)</VcButton
+              >{{ t("SECURITY_POSTURE.COMPLIANCE.EXPORT_EVIDENCE") }}</VcButton
             >
           </header>
           <div
@@ -55,7 +48,7 @@
               icon="lucide-circle-check"
               size="s"
             />
-            <span>Evidence pack ready · SHA-256 {{ justCreated.sha256.slice(0, 12) }}…</span>
+            <span>{{ t("SECURITY_POSTURE.COMPLIANCE.PACK_READY", { hash: justCreated.sha256.slice(0, 12) }) }}</span>
             <a
               class="sp-link"
               :href="api.evidenceUrl(justCreated.id, 'json')"
@@ -73,22 +66,30 @@
             >
           </div>
           <div class="sp-coverage" data-tour="coverage">
-            <span class="sp-coverage__item sp-coverage__item--good">{{ current.passing }} passing</span>
-            <span class="sp-coverage__item sp-coverage__item--bad">{{ current.failing }} failing</span>
-            <span class="sp-coverage__item">{{ current.accepted }} accepted</span>
+            <span class="sp-coverage__item sp-coverage__item--good">{{ t("SECURITY_POSTURE.COMPLIANCE.PASSING", { count: current.passing }) }}</span>
+            <span class="sp-coverage__item sp-coverage__item--bad">{{ t("SECURITY_POSTURE.COMPLIANCE.FAILING", { count: current.failing }) }}</span>
+            <span class="sp-coverage__item">{{ t("SECURITY_POSTURE.COMPLIANCE.ACCEPTED", { count: current.accepted }) }}</span>
           </div>
           <div class="sp-scroll">
             <table class="sp-table">
               <thead>
                 <tr>
-                  <th>Requirement</th>
-                  <th>Status</th>
-                  <th>Controls</th>
+                  <th>{{ t("SECURITY_POSTURE.COMPLIANCE.COL_REQUIREMENT") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.COMPLIANCE.COL_STATUS") }}</th>
+                  <th>{{ t("SECURITY_POSTURE.COMPLIANCE.COL_CONTROLS") }}</th>
                 </tr>
               </thead>
               <tbody>
+                <tr v-if="!rows.length">
+                  <td
+                    colspan="3"
+                    class="sp-empty"
+                  >
+                    {{ t("SECURITY_POSTURE.COMPLIANCE.NO_MATCH") }}
+                  </td>
+                </tr>
                 <tr
-                  v-for="item in current.items"
+                  v-for="item in rows"
                   :key="item.ref"
                 >
                   <td>{{ item.ref }}</td>
@@ -114,14 +115,14 @@
 
         <section class="sp-panel" data-tour="evidence">
           <header class="sp-panel__header">
-            <h3>Evidence packs</h3>
-            <span class="sp-note">Hash-chained: the same period gives the same hash.</span>
+            <h3>{{ t("SECURITY_POSTURE.COMPLIANCE.EVIDENCE_PACKS") }}</h3>
+            <span class="sp-note">{{ t("SECURITY_POSTURE.COMPLIANCE.HASH_CHAINED") }}</span>
           </header>
           <p
             v-if="!packs.length"
             class="sp-empty"
           >
-            No evidence pack yet.
+            {{ t("SECURITY_POSTURE.COMPLIANCE.NO_PACKS") }}
           </p>
           <div
             v-for="p in packs"
@@ -132,10 +133,15 @@
               <b>{{ titleOf(p.framework) }}</b>
               <span class="sp-note">{{ formatDate(p.periodFrom) }} – {{ formatDate(p.periodTo) }}</span>
             </div>
-            <span class="sp-note"
-              >{{ p.controlCount }} controls, {{ p.findings }} findings, {{ p.exceptions }} accepted risks · SHA-256 {{ p.sha256.slice(0, 16) }}… · by
-              {{ p.createdBy }}</span
-            >
+            <span class="sp-note">{{
+              t("SECURITY_POSTURE.COMPLIANCE.PACK_SUMMARY", {
+                controls: p.controlCount,
+                findings: p.findings,
+                exceptions: p.exceptions,
+                hash: p.sha256.slice(0, 16),
+                user: p.createdBy,
+              })
+            }}</span>
             <div class="sp-actions">
               <a
                 class="sp-link"
@@ -162,35 +168,86 @@
 
 <script setup lang="ts">
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
-import { computed, onMounted, ref } from "vue";
-import { api, type EvidencePack, type FrameworkCoverage } from "../api";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState } from "@vc-shell/framework/ui";
+import { computed, onMounted, ref, watch } from "vue";
+import { api, type EvidencePack, type FrameworkCoverage, type RequirementCoverage } from "../api";
 import { formatDate } from "../format";
+import { t } from "../i18n";
 
 defineBlade({ url: "/security-compliance", name: "SecurityPostureCompliance", isWorkspace: true, permissions: ["security-posture:read"] });
 
 const { openBlade } = useBlade();
 const { hasAccess } = usePermissions();
 
+const STATUSES: { value: RequirementCoverage["status"]; label: string }[] = [
+  { value: "Passing", label: "SECURITY_POSTURE.COMPLIANCE.STATUS_PASSING" },
+  { value: "Failing", label: "SECURITY_POSTURE.COMPLIANCE.STATUS_FAILING" },
+  { value: "Accepted", label: "SECURITY_POSTURE.COMPLIANCE.STATUS_ACCEPTED" },
+];
+
 const coverage = ref<FrameworkCoverage[]>([]);
 const packs = ref<EvidencePack[]>([]);
 const justCreated = ref<EvidencePack>();
-const selected = ref<string>();
+// framework: the one shown; status and the search filter its requirement rows here, no server call
+const bar = ref<SearchBarState>({ search: "", values: {} });
 const loading = ref(false);
 const creating = ref(false);
+
+const fields = computed<SearchBarField[]>(() => [
+  {
+    id: "framework",
+    label: t("SECURITY_POSTURE.COMPLIANCE.FRAMEWORK"),
+    filter: { options: coverage.value.map((f) => ({ value: f.framework, label: f.title })) },
+  },
+  {
+    id: "status",
+    label: t("SECURITY_POSTURE.COMPLIANCE.COL_STATUS"),
+    filter: { options: STATUSES.map((s) => ({ value: s.value, label: t(s.label) })), multiple: true },
+  },
+]);
+
+const defaultFramework = computed(() => coverage.value.find((f) => f.framework.startsWith("pci"))?.framework ?? coverage.value[0]?.framework);
+const selected = computed(() => {
+  const value = bar.value.values.framework;
+  return typeof value === "string" && coverage.value.some((f) => f.framework === value) ? value : defaultFramework.value;
+});
 
 const canEvidence = computed(() => hasAccess("security-posture:evidence"));
 const current = computed(() => coverage.value.find((f) => f.framework === selected.value));
 const titleOf = (id: string) => coverage.value.find((f) => f.framework === id)?.title ?? id;
 
+const rows = computed(() => {
+  const status = bar.value.values.status;
+  const statuses = Array.isArray(status) ? status.map(String) : [];
+  const search = bar.value.search.trim().toLowerCase();
+  return (current.value?.items ?? []).filter(
+    (item) =>
+      (!statuses.length || statuses.includes(item.status)) &&
+      (!search || item.ref.toLowerCase().includes(search) || item.controlIds.some((id) => id.toLowerCase().includes(search))),
+  );
+});
+
+const counts = computed(() => {
+  const status: Record<string, number> = {};
+  for (const item of current.value?.items ?? []) status[item.status] = (status[item.status] ?? 0) + 1;
+  return { framework: Object.fromEntries(coverage.value.map((f) => [f.framework, f.requirements])), status };
+});
+
+// A framework is always shown: with none chosen (first visit, chip removed, a framework that is gone) the chip
+// comes back on the default one
+watch([defaultFramework, () => bar.value.values.framework], () => {
+  if (defaultFramework.value && bar.value.values.framework !== selected.value) {
+    bar.value = { search: bar.value.search, values: { ...bar.value.values, framework: selected.value } };
+  }
+});
+
 async function load() {
   loading.value = true;
   try {
     coverage.value = await api.coverage();
-    selected.value ??= coverage.value.find((f) => f.framework.startsWith("pci"))?.framework ?? coverage.value[0]?.framework;
     if (canEvidence.value) packs.value = await api.evidence();
   } catch (error) {
-    notification.error(`Couldn't load compliance: ${(error as Error).message}`);
+    notification.error(t("SECURITY_POSTURE.COMPLIANCE.LOAD_FAILED", { error: (error as Error).message }));
   } finally {
     loading.value = false;
   }
@@ -214,7 +271,9 @@ function openControl(controlId: string) {
   openBlade({ name: "SecurityPostureFindings", isWorkspace: true, options: { state: "All", controlId } });
 }
 
-const toolbar: IBladeToolbar[] = [{ id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load }];
+const toolbar = computed<IBladeToolbar[]>(() => [
+  { id: "refresh", title: t("SECURITY_POSTURE.COMPLIANCE.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
+]);
 
 onMounted(load);
 </script>
