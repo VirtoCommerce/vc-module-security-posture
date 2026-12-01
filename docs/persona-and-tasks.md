@@ -45,7 +45,7 @@ Clicks count every click or tap from the Backoffice home (signed in) until the t
 
 ## Test data
 
-The emulator's scenarios (see `docs/emulator.md`) give each task a reproducible starting state on top of the real installation:
+The Lab emulator's scenarios (see [Lab and demo](lab-and-demo.md)) give each task a reproducible starting state on top of the real installation:
 
 | Scenario | Starting state | Exercises |
 |---|---|---|
