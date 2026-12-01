@@ -9,7 +9,7 @@
     <VcContainer>
       <div class="sp-page">
         <div
-          class="sp-filters"
+          class="sp-filters" data-tour="findings-states"
           role="toolbar"
           aria-label="Finding state"
         >
@@ -75,7 +75,7 @@
           </button>
         </div>
 
-        <div class="sp-filters sp-findings-toolbar">
+        <div class="sp-filters sp-findings-toolbar" data-tour="findings-search">
           <VcInput
             v-model="keyword"
             class="sp-findings-toolbar__search"
@@ -95,7 +95,7 @@
           />
         </div>
 
-        <section class="sp-panel">
+        <section class="sp-panel" data-tour="findings-list">
           <FindingList
             v-if="rows.length"
             :items="rows"

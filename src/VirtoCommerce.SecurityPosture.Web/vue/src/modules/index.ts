@@ -1,11 +1,13 @@
 // Security Posture in the Admin Shell: the Security section (overview, findings, approvals, compliance, rules, lab),
 // a Home widget, menu counters and findings in the global search.
 import { defineAppModule, registerDashboardWidget } from "@vc-shell/framework";
-import { markRaw, type App } from "vue";
+import { createApp, markRaw, type App } from "vue";
 import { api, changeListeners } from "./api";
 import * as locales from "./locales";
 import * as blades from "./pages";
 import { startListening } from "./telemetry";
+import DemoTour from "./tour/DemoTour.vue";
+import { setTourNavigator } from "./tour/tour";
 import PostureWidget from "./widgets/PostureWidget.vue";
 
 const appModule = defineAppModule({ blades, locales });
@@ -89,6 +91,14 @@ export default {
     });
 
     const search = app.config.globalProperties.$globalSearch as GlobalSearch | undefined;
+
+    // the demo tour floats over every blade, so it gets its own root on <body>
+    setTourNavigator(search);
+    const tourRoot = document.createElement("div");
+    tourRoot.id = "security-posture-tour";
+    document.body.appendChild(tourRoot);
+    createApp(DemoTour).mount(tourRoot);
+
     search?.registerProvider({
       id: "security-posture-findings",
       title: "SECURITY_POSTURE.SEARCH.FINDINGS",

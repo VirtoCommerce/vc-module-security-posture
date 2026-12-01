@@ -28,7 +28,7 @@
           No assessment yet. Run the first one to see the posture of this installation.
         </VcBanner>
 
-        <section class="sp-hero">
+        <section class="sp-hero" data-tour="hero">
           <ScoreRing
             :score="summary.score"
             :target="summary.target"
@@ -44,7 +44,7 @@
               assessed {{ relative(summary.lastAssessment?.completedDate) }}
               <template v-if="summary.lastAssessment"> ({{ triggerLabel(summary.lastAssessment.trigger) }})</template>
             </p>
-            <div class="sp-kpis">
+            <div class="sp-kpis" data-tour="kpis">
               <button
                 v-for="kpi in kpis"
                 :key="kpi.id"
@@ -61,7 +61,7 @@
         </section>
 
         <div class="sp-columns">
-          <section class="sp-panel">
+          <section class="sp-panel" data-tour="actions">
             <header class="sp-panel__header">
               <h3>Do next</h3>
               <button
@@ -86,7 +86,7 @@
             </p>
           </section>
 
-          <section class="sp-panel">
+          <section class="sp-panel" data-tour="categories">
             <header class="sp-panel__header">
               <h3>By category</h3>
             </header>
@@ -127,7 +127,7 @@
 
         <section
           v-if="summary.frameworks.length"
-          class="sp-panel"
+          class="sp-panel" data-tour="frameworks"
         >
           <header class="sp-panel__header">
             <h3>Compliance</h3>
@@ -160,7 +160,7 @@
           <p class="sp-note">Requirement mappings are proposals, not verified by an assessor.</p>
         </section>
 
-        <section class="sp-panel sp-ask">
+        <section class="sp-panel sp-ask" data-tour="ask">
           <header class="sp-panel__header">
             <h3>Ask your agent</h3>
             <span class="sp-note">Copies the prompt for Claude or another agent connected to /admin/mcp</span>
@@ -211,6 +211,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api, type PostureSummary } from "../api";
 import FindingList from "../components/FindingList.vue";
 import ScoreRing from "../components/ScoreRing.vue";
+import { startTour } from "../tour/tour";
 import { ASK_AGENT_PROMPTS, CATEGORY_ICONS, CATEGORY_LABELS, copyText, daysUntil, formatDate, relative, scoreTone } from "../format";
 
 defineBlade({ url: "/security-posture", name: "SecurityPostureOverview", isWorkspace: true, permissions: ["security-posture:read"] });
@@ -326,6 +327,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
   { id: "history", title: "History", icon: "lucide-history", clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }) },
   { id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load },
+  { id: "tour", title: "Demo tour", icon: "lucide-presentation", clickHandler: () => startTour() },
 ]);
 
 exposeToChildren({ reload: load });

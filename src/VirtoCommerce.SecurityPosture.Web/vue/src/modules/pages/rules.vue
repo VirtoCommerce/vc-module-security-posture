@@ -9,7 +9,7 @@
     <VcContainer>
       <div class="sp-page">
         <div
-          class="sp-filters"
+          class="sp-filters" data-tour="rules-tabs"
           role="tablist"
           aria-label="Rules"
         >
@@ -87,7 +87,7 @@
           </article>
 
           <h3 class="sp-section-title">Active</h3>
-          <div class="sp-cards">
+          <div class="sp-cards" data-tour="rules-active">
             <article
               v-for="v in active"
               :key="v.id"
@@ -199,7 +199,7 @@
           <article
             v-for="s in sources"
             :key="s.id"
-            class="sp-card"
+            class="sp-card" data-tour="source"
           >
             <div class="sp-source__header">
               <h4>{{ s.name }}</h4>

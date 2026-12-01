@@ -11,7 +11,7 @@
         v-if="details"
         class="sp-page"
       >
-        <div class="sp-actions">
+        <div class="sp-actions" data-tour="finding-status">
           <VcStatus :variant="severityVariant(f.severity)">{{ f.severity }}</VcStatus>
           <VcStatus :variant="stateVariant(f.state)">{{ STATE_LABELS[f.state] ?? f.state }}</VcStatus>
           <VcStatus
@@ -38,7 +38,7 @@
         <!-- Primary actions: what the officer most often does next -->
         <div
           v-if="f.isOpen && !panel"
-          class="sp-actions"
+          class="sp-actions" data-tour="finding-actions"
         >
           <VcButton
             v-if="details.canAutoFix && canRemediate"
@@ -189,7 +189,7 @@
           </div>
         </VcCard>
 
-        <section class="sp-panel">
+        <section class="sp-panel" data-tour="finding-why">
           <template v-if="whyItMatters">
             <h3 class="sp-section-title">Why it matters</h3>
             <p class="sp-text">{{ whyItMatters }}</p>
@@ -309,7 +309,7 @@
 
         <section class="sp-panel">
           <h3 class="sp-section-title">History</h3>
-          <ul class="sp-timeline">
+          <ul class="sp-timeline" data-tour="finding-history">
             <li
               v-for="e in details.events"
               :key="e.id"

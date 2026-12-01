@@ -7,7 +7,7 @@
     width="60%"
   >
     <VcContainer>
-      <div class="sp-page">
+      <div class="sp-page" data-tour="approvals-page">
         <VcBanner
           v-if="!canApprove"
           variant="info"
@@ -26,7 +26,7 @@
         <article
           v-for="c in pendingChanges"
           :key="c.id"
-          class="sp-card sp-approval"
+          class="sp-card sp-approval" data-tour="approval"
         >
           <header class="sp-approval__header">
             <div>
@@ -133,7 +133,7 @@
 
         <section
           v-if="recent.length"
-          class="sp-panel"
+          class="sp-panel" data-tour="approvals-recent"
         >
           <h3 class="sp-section-title">Recent decisions</h3>
           <div class="sp-scroll">

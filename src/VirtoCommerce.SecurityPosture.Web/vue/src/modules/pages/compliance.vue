@@ -34,7 +34,7 @@
 
         <section
           v-if="current"
-          class="sp-panel"
+          class="sp-panel" data-tour="framework"
         >
           <header class="sp-panel__header">
             <h3>{{ current.title }}</h3>
@@ -72,7 +72,7 @@
               >SARIF</a
             >
           </div>
-          <div class="sp-coverage">
+          <div class="sp-coverage" data-tour="coverage">
             <span class="sp-coverage__item sp-coverage__item--good">{{ current.passing }} passing</span>
             <span class="sp-coverage__item sp-coverage__item--bad">{{ current.failing }} failing</span>
             <span class="sp-coverage__item">{{ current.accepted }} accepted</span>
@@ -112,7 +112,7 @@
           </div>
         </section>
 
-        <section class="sp-panel">
+        <section class="sp-panel" data-tour="evidence">
           <header class="sp-panel__header">
             <h3>Evidence packs</h3>
             <span class="sp-note">Hash-chained: the same period gives the same hash.</span>

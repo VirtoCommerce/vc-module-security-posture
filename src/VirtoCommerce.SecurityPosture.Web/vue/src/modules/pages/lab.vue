@@ -23,7 +23,7 @@
           </button>
         </VcBanner>
 
-        <section class="sp-panel">
+        <section class="sp-panel" data-tour="lab-scenarios">
           <header class="sp-panel__header">
             <h3>Scenarios</h3>
             <span class="sp-note">Persona: Elena Novak, security officer (approvals: Tomas Berg, platform administrator)</span>
@@ -141,7 +141,7 @@
           </article>
         </section>
 
-        <section class="sp-panel">
+        <section class="sp-panel" data-tour="lab-measured">
           <header class="sp-panel__header">
             <h3>Measured</h3>
             <button
@@ -209,6 +209,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { api, type EmulatorState, type TaskMetric } from "../api";
 import { copyText } from "../format";
 import { currentTask, endTask, recordMcpRun, startTask, type RunningTask } from "../telemetry";
+import { startTour } from "../tour/tour";
 
 defineBlade({ url: "/security-lab", name: "SecurityPostureLab", isWorkspace: true, permissions: ["security-posture:manage"] });
 
@@ -311,7 +312,10 @@ async function recordAgent(taskId: string, tools: string[]) {
   await loadMetrics();
 }
 
-const toolbar: IBladeToolbar[] = [{ id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load }];
+const toolbar: IBladeToolbar[] = [
+  { id: "refresh", title: "Refresh", icon: "lucide-refresh-cw", clickHandler: load },
+  { id: "tour", title: "Demo tour", icon: "lucide-presentation", clickHandler: () => startTour() },
+];
 
 function onTask(event: Event) {
   running.value = (event as CustomEvent<RunningTask | undefined>).detail;

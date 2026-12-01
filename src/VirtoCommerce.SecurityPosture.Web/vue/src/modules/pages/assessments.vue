@@ -52,7 +52,7 @@
         </section>
 
         <section class="sp-panel">
-          <div class="sp-scroll">
+          <div class="sp-scroll" data-tour="history">
             <table class="sp-table sp-table--stack">
               <thead>
                 <tr>
