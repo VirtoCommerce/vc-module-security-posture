@@ -58,4 +58,9 @@ i1 was the visual pass in the Admin Shell at 1440 px, in a narrow blade, at 375 
 
 R3 checked the agent path as `elena.novak`: the four prompts answer in 10–31 ms, `activate_rule_pack` with `dryRun` shows the version change, and without it the call waits for an approver (`pending_approval`). No change was needed.
 
-26 defects were found and fixed across the three releases; the list and the trade-offs are in the report (artifact "Security Posture R1 test run", now covering releases 1–3).
+### Second iterations
+
+- R2-i2, the approver at 375 px: Recent decisions now stack as cards (State and Decided by were cut off), and a version that changes no rule says so.
+- R3-i2, the five agent tasks after all fixes: all pass, 76–417 ms per task.
+
+28 defects were found and fixed over seven iterations (R1-i0..i2, R2-i1..i2, R3-i1..i2); the list and the trade-offs are in the report (artifact "Security Posture R1 test run", covering releases 1–3).
