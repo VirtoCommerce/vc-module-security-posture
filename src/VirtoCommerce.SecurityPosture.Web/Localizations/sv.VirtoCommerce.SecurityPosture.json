@@ -1,0 +1,66 @@
+{
+  "permissions": {
+    "security-posture:access": "Öppna avsnittet Säkerhet",
+    "security-posture:read": "Visa säkerhetsläge, fynd, efterlevnad och regler",
+    "security-posture:assess": "Köra en bedömning",
+    "security-posture:remediate": "Begära åtgärder och tilldela fynd",
+    "security-posture:approve": "Godkänna eller avvisa åtgärder och riskacceptanser",
+    "security-posture:accept-risk": "Begära en riskacceptans",
+    "security-posture:evidence": "Skapa och exportera efterlevnadsbevis",
+    "security-posture:manage": "Hantera regelkällor, regelpaket, profilen och Labbet"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture är på",
+        "description": "Slår på eller av automatiska bedömningar: vid uppstart, enligt schema, efter plattformsändringar och via ändringsbevakningen. Manuella bedömningar och Säkerhetsskärmarna förblir tillgängliga."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Schemalagd bedömning",
+          "description": "Bedömer installationen enligt schema, utöver bedömningar efter ändringar."
+        },
+        "Cron": {
+          "title": "Bedömningsschema (cron)",
+          "description": "När den schemalagda bedömningen körs, som ett cron-uttryck i UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervall för ändringsbevakning (minuter)",
+          "description": "Hur ofta inställningar, användare och API-nycklar jämförs med den senaste bedömningen för att upptäcka ändringar."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Målpoäng",
+        "description": "Den poäng installationen bör nå; visas i översikten och i veckosammanfattningen."
+      },
+      "RetentionDays": {
+        "title": "Behåll historik (dagar)",
+        "description": "Bedömningar och tidtagningar från Labbet som är äldre än detta tas bort (minst 30 dagar). Fynd och deras historik behålls för granskningar."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Kontrollera regelkällor",
+            "description": "Kontrollerar regelkällor och sårbarhetskällor enligt schema efter nya regelversioner och säkerhetsmeddelanden."
+          },
+          "Cron": {
+            "title": "Schema för kontroll av regelkällor (cron)",
+            "description": "När regelkällor och sårbarhetskällor kontrolleras, som ett cron-uttryck i UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Labbemulator",
+          "description": "Låter administratörer försätta modulen i emulerade scenarier för tester och demonstrationer. Håll den avstängd i produktion."
+        },
+        "ActiveScenario": {
+          "title": "Aktivt emulatorscenario",
+          "description": "Scenariot som Säkerhetsskärmarna visar i stället för verkliga fakta; tomt när inget scenario körs."
+        }
+      }
+    }
+  }
+}

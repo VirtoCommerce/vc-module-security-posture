@@ -1,0 +1,66 @@
+{
+  "permissions": {
+    "security-posture:access": "打开安全部分",
+    "security-posture:read": "查看安全态势、发现项、合规和规则",
+    "security-posture:assess": "运行评估",
+    "security-posture:remediate": "请求修复并指派发现项",
+    "security-posture:approve": "批准或拒绝修复和风险接受",
+    "security-posture:accept-risk": "请求风险接受",
+    "security-posture:evidence": "创建和导出合规证据",
+    "security-posture:manage": "管理规则来源、规则包、配置文件和实验室"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "启用 Security Posture",
+        "description": "开启或关闭自动评估：启动时、按计划、平台变更后以及变更监视触发的评估。手动评估和安全界面仍然可用。"
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "计划评估",
+          "description": "除变更后的评估外，还按计划评估此安装。"
+        },
+        "Cron": {
+          "title": "评估计划（cron）",
+          "description": "计划评估的运行时间，以 UTC 的 cron 表达式表示。"
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "变更监视间隔（分钟）",
+          "description": "将设置、用户和 API 密钥与上次评估进行比较以捕获变更的频率。"
+        }
+      },
+      "ScoreTarget": {
+        "title": "目标评分",
+        "description": "此安装应达到的评分；显示在概览和每周简报中。"
+      },
+      "RetentionDays": {
+        "title": "历史保留时间（天）",
+        "description": "早于此时间的评估和实验室计时记录将被删除（至少 30 天）。发现项及其历史将保留以供审计。"
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "检查规则来源",
+            "description": "按计划检查规则来源和漏洞来源，获取新的规则版本和公告。"
+          },
+          "Cron": {
+            "title": "规则来源检查计划（cron）",
+            "description": "检查规则来源和漏洞来源的时间，以 UTC 的 cron 表达式表示。"
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "实验室模拟器",
+          "description": "允许管理员将模块置于模拟场景中，用于测试和演示。生产环境中请保持关闭。"
+        },
+        "ActiveScenario": {
+          "title": "活动模拟器场景",
+          "description": "安全界面显示的场景（代替真实事实）；未运行场景时为空。"
+        }
+      }
+    }
+  }
+}

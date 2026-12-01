@@ -1,0 +1,66 @@
+{
+  "permissions": {
+    "security-posture:access": "セキュリティセクションを開く",
+    "security-posture:read": "セキュリティ態勢、検出事項、コンプライアンス、ルールを表示",
+    "security-posture:assess": "評価を実行",
+    "security-posture:remediate": "修正をリクエストし、検出事項を割り当てる",
+    "security-posture:approve": "修正とリスク受容を承認または却下",
+    "security-posture:accept-risk": "リスク受容をリクエスト",
+    "security-posture:evidence": "コンプライアンスのエビデンスを作成およびエクスポート",
+    "security-posture:manage": "ルールソース、ルールパック、プロファイル、ラボを管理"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture を有効にする",
+        "description": "起動時、スケジュール、プラットフォームの変更後、変更監視による自動評価のオン/オフを切り替えます。手動評価とセキュリティ画面は引き続き利用できます。"
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "スケジュール評価",
+          "description": "変更後の評価に加えて、スケジュールに従ってインストールを評価します。"
+        },
+        "Cron": {
+          "title": "評価スケジュール（cron）",
+          "description": "スケジュール評価の実行タイミングを UTC の cron 式で指定します。"
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "変更監視の間隔（分）",
+          "description": "設定、ユーザー、API キーを前回の評価と比較して変更を検出する頻度です。"
+        }
+      },
+      "ScoreTarget": {
+        "title": "目標スコア",
+        "description": "インストールが到達すべきスコアです。概要と週次ブリーフに表示されます。"
+      },
+      "RetentionDays": {
+        "title": "履歴の保持期間（日）",
+        "description": "これより古い評価とラボの計測記録は削除されます（最低 30 日）。検出事項とその履歴は監査のために保持されます。"
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "ルールソースを確認",
+            "description": "ルールソースと脆弱性ソースをスケジュールに従って確認し、新しいルールバージョンとアドバイザリを取得します。"
+          },
+          "Cron": {
+            "title": "ルールソース確認スケジュール（cron）",
+            "description": "ルールソースと脆弱性ソースを確認するタイミングを UTC の cron 式で指定します。"
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "ラボエミュレーター",
+          "description": "管理者がテストやデモのためにモジュールをエミュレートされたシナリオに切り替えられるようにします。本番環境ではオフにしてください。"
+        },
+        "ActiveScenario": {
+          "title": "有効なエミュレーターシナリオ",
+          "description": "セキュリティ画面が実際のファクトの代わりに表示するシナリオです。シナリオが実行されていない場合は空です。"
+        }
+      }
+    }
+  }
+}

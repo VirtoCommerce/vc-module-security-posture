@@ -1,0 +1,66 @@
+{
+  "permissions": {
+    "security-posture:access": "Åpne Sikkerhet-delen",
+    "security-posture:read": "Vise sikkerhetsstatus, funn, samsvar og regler",
+    "security-posture:assess": "Kjøre en vurdering",
+    "security-posture:remediate": "Be om utbedringer og tildele funn",
+    "security-posture:approve": "Godkjenne eller avvise utbedringer og risikoaksepter",
+    "security-posture:accept-risk": "Be om risikoaksept",
+    "security-posture:evidence": "Opprette og eksportere samsvarsdokumentasjon",
+    "security-posture:manage": "Administrere regelkilder, regelpakker, profilen og Lab"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture er på",
+        "description": "Slår automatiske vurderinger på eller av: ved oppstart, etter tidsplan, etter endringer i plattformen og via endringsovervåkingen. Manuelle vurderinger og Sikkerhet-skjermene er fortsatt tilgjengelige."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Planlagt vurdering",
+          "description": "Vurderer installasjonen etter en tidsplan, i tillegg til vurderinger etter endringer."
+        },
+        "Cron": {
+          "title": "Tidsplan for vurdering (cron)",
+          "description": "Når den planlagte vurderingen kjøres, som et cron-uttrykk i UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervall for endringsovervåking (minutter)",
+          "description": "Hvor ofte innstillinger, brukere og API-nøkler sammenlignes med siste vurdering for å fange opp endringer."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Målpoengsum",
+        "description": "Poengsummen installasjonen bør nå; vises på oversikten og i den ukentlige oppsummeringen."
+      },
+      "RetentionDays": {
+        "title": "Behold historikk (dager)",
+        "description": "Vurderinger og tidtakingsdata fra Lab som er eldre enn dette, fjernes (minst 30 dager). Funn og historikken deres beholdes for revisjoner."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Sjekk regelkilder",
+            "description": "Sjekker regelkilder og sårbarhetskilder etter en tidsplan for nye regelversjoner og sikkerhetsvarsler."
+          },
+          "Cron": {
+            "title": "Tidsplan for sjekk av regelkilder (cron)",
+            "description": "Når regelkilder og sårbarhetskilder sjekkes, som et cron-uttrykk i UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab-emulator",
+          "description": "Lar administratorer sette modulen i emulerte scenarioer for tester og demoer. Hold den av i produksjon."
+        },
+        "ActiveScenario": {
+          "title": "Aktivt emulatorscenario",
+          "description": "Scenarioet som Sikkerhet-skjermene viser i stedet for faktiske data; tomt når ingen scenario kjører."
+        }
+      }
+    }
+  }
+}
