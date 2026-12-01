@@ -76,10 +76,10 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
     public async Task<object> CollectAsync(CancellationToken cancellationToken)
     {
         var identity = services.GetRequiredService<IOptions<IdentityOptions>>().Value;
-        var passwordExtended = services.GetService<IOptions<PasswordOptionsExtended>>()?.Value ?? new PasswordOptionsExtended();
-        var userExtended = services.GetService<IOptions<UserOptionsExtended>>()?.Value ?? new UserOptionsExtended();
-        var lockoutExtended = services.GetService<IOptions<LockoutOptionsExtended>>()?.Value ?? new LockoutOptionsExtended();
-        var passwordLogin = services.GetService<IOptions<PasswordLoginOptions>>()?.Value ?? new PasswordLoginOptions();
+        var passwordExtended = OptionsOrDefault<PasswordOptionsExtended>();
+        var userExtended = OptionsOrDefault<UserOptionsExtended>();
+        var lockoutExtended = OptionsOrDefault<LockoutOptionsExtended>();
+        var passwordLogin = OptionsOrDefault<PasswordLoginOptions>();
 
         using var scope = services.CreateScope();
         var userSearch = scope.ServiceProvider.GetRequiredService<IUserSearchService>();
@@ -100,6 +100,8 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
 
         return BuildFacts(identity, passwordExtended, userExtended, lockoutExtended, passwordLogin, counts);
     }
+
+    private T OptionsOrDefault<T>() where T : class, new() => services.GetService<IOptions<T>>()?.Value ?? new T();
 
     private static Dictionary<string, object> BuildFacts(IdentityOptions identity, PasswordOptionsExtended passwordExtended, UserOptionsExtended userExtended,
         LockoutOptionsExtended lockoutExtended, PasswordLoginOptions passwordLogin, UserCounts counts)

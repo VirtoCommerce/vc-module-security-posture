@@ -154,14 +154,7 @@ public class CelRuleEvaluator : IRuleEvaluator
 
     internal static IList<Asset> GetAssets(Control control, IDictionary<string, object> facts)
     {
-        var area = control.AppliesTo.Asset switch
-        {
-            "store" => "stores",
-            "apiKey" => "apiKeys",
-            "oauthApp" => "oauthApps",
-            "package" => "packages",
-            _ => null,
-        };
+        var area = AssetArea(control.AppliesTo.Asset);
         if (area is null)
         {
             return [new Asset("installation", "Installation", null)];
@@ -183,6 +176,16 @@ public class CelRuleEvaluator : IRuleEvaluator
         }
         return assets;
     }
+
+    // the facts area that lists the assets of a kind; null for the installation itself
+    private static string AssetArea(string asset) => asset switch
+    {
+        "store" => "stores",
+        "apiKey" => "apiKeys",
+        "oauthApp" => "oauthApps",
+        "package" => "packages",
+        _ => null,
+    };
 
     private static string AssetKey(IDictionary<string, object> item)
     {

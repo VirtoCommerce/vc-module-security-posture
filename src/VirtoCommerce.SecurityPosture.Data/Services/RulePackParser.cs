@@ -104,14 +104,7 @@ public static class RulePackParser
         control.Check ??= new ControlCheck();
         control.Remediation ??= new ControlRemediation();
         control.Parameters = Normalize(control.Parameters);
-        if (!_allowedAssets.Contains(control.AppliesTo.Asset ?? "installation"))
-        {
-            throw new InvalidOperationException($"Control {control.Id}: asset '{control.AppliesTo.Asset}' is not supported.");
-        }
-        if (control.Check.Kind != "advisory" && string.IsNullOrWhiteSpace(control.Check.Cel))
-        {
-            throw new InvalidOperationException($"Control {control.Id} has no check.cel.");
-        }
+        ValidateScopeAndCheck(control);
         var action = control.Remediation.Action;
         if (action is not null && !_allowedActions.Contains(action.Type))
         {
@@ -123,6 +116,18 @@ public static class RulePackParser
         }
         control.PackId = metadata.Id;
         control.PackVersion = metadata.Version;
+    }
+
+    private static void ValidateScopeAndCheck(Control control)
+    {
+        if (!_allowedAssets.Contains(control.AppliesTo.Asset ?? "installation"))
+        {
+            throw new InvalidOperationException($"Control {control.Id}: asset '{control.AppliesTo.Asset}' is not supported.");
+        }
+        if (control.Check.Kind != "advisory" && string.IsNullOrWhiteSpace(control.Check.Cel))
+        {
+            throw new InvalidOperationException($"Control {control.Id} has no check.cel.");
+        }
     }
 
     public static string Sha256(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
