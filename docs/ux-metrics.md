@@ -72,4 +72,10 @@ R3 checked the agent path as `elena.novak`: the four prompts answer in 10–31 m
 - History: showed "0 assessments" because the change watch filled it with skipped runs; skipped runs are no longer stored or listed, and the table becomes cards in a narrow blade. A failed load now shows an error with Try again.
 - Lab and History in dark on desktop, as the administrator: scenario cards, task steps, the active-scenario banner, the comparison panel and the status pills all stay readable. No change was needed.
 
+### Final pass (all screens, desktop and 375 px, after the platform ran for a few hours)
+
+- History had 221 runs, almost all "change" runs with the same outcome: the indexing job changes a platform setting on every run, and each change led to a new assessment. A change run whose controls all end the same as the last stored run is no longer stored, and setting events within 30 seconds cause one check, not one per setting.
+- History on a phone: a long user name split the word "change"; the trigger and the user now wrap as one line.
+- During the shared database's connection outage, Findings showed "No open findings here" for a moment; it was the outage (the active scenario couldn't be read), not a state change. Stopping the five old test platforms cut the database connections from about 87 to 8.
+
 36 defects were found and fixed over ten iterations (R1-i0..i3, R2-i1..i3, R3-i1..i3); the list and the trade-offs are in the report (artifact "Security Posture R1 test run", covering releases 1–3).

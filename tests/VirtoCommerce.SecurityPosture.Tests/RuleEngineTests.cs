@@ -171,6 +171,21 @@ public class RuleEngineTests
     }
 
     [Fact]
+    public void ChangeRun_WithTheSameOutcomes_HasTheSameSignature()
+    {
+        CheckResult R(string id, string key, CheckOutcome outcome, string detail) =>
+            new() { ControlId = id, AssetType = "installation", AssetKey = key, Outcome = outcome, Detail = detail };
+
+        var previous = new[] { R("VC-IAM-001", "installation", CheckOutcome.Pass, "a"), R("VC-APP-003", "installation", CheckOutcome.Fail, "b") };
+        // other order and other details (evidence values no control decides on): nothing changed
+        var same = new[] { R("VC-APP-003", "installation", CheckOutcome.Fail, "c"), R("VC-IAM-001", "installation", CheckOutcome.Pass, "d") };
+        var regressed = new[] { R("VC-IAM-001", "installation", CheckOutcome.Fail, "a"), R("VC-APP-003", "installation", CheckOutcome.Fail, "b") };
+
+        Assert.Equal(AssessmentService.OutcomeSignature(previous), AssessmentService.OutcomeSignature(same));
+        Assert.NotEqual(AssessmentService.OutcomeSignature(previous), AssessmentService.OutcomeSignature(regressed));
+    }
+
+    [Fact]
     public void BrokenExpression_IsAnErrorNotAPass()
     {
         var evaluator = new CelRuleEvaluator();

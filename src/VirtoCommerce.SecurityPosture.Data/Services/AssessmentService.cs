@@ -126,6 +126,29 @@ public class AssessmentService(
             }
 
             ScoreCalculator.Apply(assessment, controls, profile);
+
+            // Platform jobs change settings all the time (the indexing job does so on every run) and the facts can differ in values
+            // no control looks at. A change run that gives every control the same outcome as the last stored run tells nobody
+            // anything: it is not stored. The last run takes the new facts hash, so the change watch doesn't ask again.
+            if (trigger == AssessmentTriggers.Change)
+            {
+                var previous = await db.Assessments
+                    .Where(x => x.ScenarioId == scenarioId && (x.State == nameof(AssessmentState.Completed) || x.State == nameof(AssessmentState.CompletedWithErrors)))
+                    .OrderByDescending(x => x.CreatedDate).FirstOrDefaultAsync(cancellationToken);
+                var awaitingVerification = await db.Findings.AnyAsync(x => x.ScenarioId == scenarioId && x.State == nameof(FindingState.Fixed), cancellationToken);
+                if (previous is not null && !awaitingVerification && previous.Score == assessment.Score &&
+                    OutcomeSignature(previous.ToModel(new Assessment()).Results) == OutcomeSignature(assessment.Results))
+                {
+                    previous.FactsHash = assessment.FactsHash;
+                    await db.SaveChangesAsync(cancellationToken);
+                    assessment.Id = previous.Id;
+                    assessment.State = AssessmentState.Skipped;
+                    assessment.CompletedDate = clock.UtcNow;
+                    assessment.Error = $"No control changed outcome since {previous.Id}.";
+                    return assessment;
+                }
+            }
+
             await UpsertFindingsAsync(assessment, controls, profile, advisories, scenarioId, userName);
             assessment.State = assessment.Errors > 0 ? AssessmentState.CompletedWithErrors : AssessmentState.Completed;
         }
@@ -276,6 +299,12 @@ public class AssessmentService(
             await eventPublisher.Publish(new FindingStateChangedEvent(finding, from));
         }
     }
+
+    /// <summary>What each control concluded for each asset, in a stable order: two runs with the same signature changed nothing.</summary>
+    internal static string OutcomeSignature(IEnumerable<CheckResult> results) =>
+        string.Join(";", results
+            .Select(r => $"{r.ControlId}|{r.AssetType}|{r.AssetKey}|{r.Outcome}")
+            .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
 
     internal static int SlaDays(Profile profile, Severity severity) =>
         profile.SlaDays.TryGetValue(severity.ToString(), out var days) ? days : severity switch

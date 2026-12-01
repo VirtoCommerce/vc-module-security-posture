@@ -91,8 +91,15 @@ public class PostureChangeHandler(IServiceScopeFactory scopeFactory, ILogger<Pos
 
     public Task Handle(UserChangedEvent message) => RunAsync();
 
+    // A job can change a dozen settings in one go; one check covers the burst, and the change watch catches anything later.
+    private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(30);
+    private static long _lastRunTicks;
+
     private async Task RunAsync()
     {
+        var now = DateTime.UtcNow.Ticks;
+        var last = Interlocked.Read(ref _lastRunTicks);
+        if (now - last < Quiet.Ticks || Interlocked.CompareExchange(ref _lastRunTicks, now, last) != last) return;
         try
         {
             using var scope = scopeFactory.CreateScope();

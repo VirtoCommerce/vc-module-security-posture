@@ -70,7 +70,9 @@
                   :key="a.id"
                 >
                   <td data-label="When">{{ formatDateTime(a.createdDate) }}</td>
-                  <td data-label="Trigger">{{ a.trigger }} <span class="sp-note">by {{ a.createdBy }}</span></td>
+                  <td data-label="Trigger">
+                    <span>{{ a.trigger }} <span class="sp-note">by {{ a.createdBy }}</span></span>
+                  </td>
                   <td
                     data-label="Score"
                     class="num"
