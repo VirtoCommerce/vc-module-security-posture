@@ -1,0 +1,400 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Modularity;
+using VirtoCommerce.Platform.Core.Security;
+using VirtoCommerce.Platform.Core.Security.Search;
+using VirtoCommerce.Platform.Core.Security.SignInLog;
+using VirtoCommerce.Platform.Core.Settings;
+using VirtoCommerce.SecurityPosture.Core.Services;
+
+namespace VirtoCommerce.SecurityPosture.Data.Facts;
+
+/// <summary>Environment, version and host filtering.</summary>
+public class InstallationFactProvider(IWebHostEnvironment environment, IConfiguration configuration) : IFactProvider
+{
+    public string Area => "installation";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<object>(new Dictionary<string, object>
+        {
+            ["environment"] = environment.EnvironmentName,
+            ["platformVersion"] = PlatformVersion.CurrentVersion.ToString(),
+            ["allowedHosts"] = configuration["AllowedHosts"] ?? "*",
+            ["forwardedHeaders"] = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED"), "true", StringComparison.OrdinalIgnoreCase),
+        });
+    }
+}
+
+/// <summary>An allowlist of configuration values. Secrets are never read.</summary>
+public class ConfigurationFactProvider(IConfiguration configuration) : IFactProvider
+{
+    public string Area => "configuration";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        bool Bool(string key, bool fallback) => bool.TryParse(configuration[key], out var b) ? b : fallback;
+        long Long(string key, long fallback) => long.TryParse(configuration[key], out var l) ? l : fallback;
+
+        return Task.FromResult<object>(new Dictionary<string, object>
+        {
+            ["swaggerEnabled"] = Bool("VirtoCommerce:Swagger:Enable", true),
+            ["graphQLPlaygroundEnabled"] = Bool("VirtoCommerce:GraphQLPlayground:Enable", true),
+            ["crudMaxResultWindow"] = Long("Crud:MaxResultWindow", int.MaxValue),
+            ["refreshProbingFolderOnStart"] = Bool("VirtoCommerce:RefreshProbingFolderOnStart", true),
+            ["allowInsecureHttp"] = Bool("VirtoCommerce:AllowInsecureHttp", false),
+            ["demoCredentialsSet"] = !string.IsNullOrEmpty(configuration["VirtoCommerce:DemoCredentials"]),
+            ["privateKeyPasswordIsDefault"] = configuration["Auth:PrivateKeyPassword"] == "virto",
+            ["redisConfigured"] = !string.IsNullOrEmpty(configuration.GetConnectionString("RedisConnectionString")),
+        });
+    }
+}
+
+/// <summary>Password, lockout, seeded admin, administrators, inactive accounts.</summary>
+public class IdentityFactProvider(IServiceProvider services) : IFactProvider
+{
+    public string Area => "identity";
+
+    public async Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var identity = services.GetRequiredService<IOptions<IdentityOptions>>().Value;
+        var passwordExtended = services.GetService<IOptions<PasswordOptionsExtended>>()?.Value ?? new PasswordOptionsExtended();
+        var userExtended = services.GetService<IOptions<UserOptionsExtended>>()?.Value ?? new UserOptionsExtended();
+        var lockoutExtended = services.GetService<IOptions<LockoutOptionsExtended>>()?.Value ?? new LockoutOptionsExtended();
+        var passwordLogin = services.GetService<IOptions<PasswordLoginOptions>>()?.Value ?? new PasswordLoginOptions();
+
+        using var scope = services.CreateScope();
+        var userSearch = scope.ServiceProvider.GetRequiredService<IUserSearchService>();
+
+        var administrators = 0;
+        var total = 0;
+        var inactive90 = 0;
+        var managers = 0;
+        var lockoutDisabled = 0;
+        var seededExists = false;
+        var seededChanged = false;
+        var now = DateTime.UtcNow;
+        const int take = 500;
+        for (var skip = 0; skip < 20_000; skip += take)
+        {
+            var page = await userSearch.SearchUsersAsync(new UserSearchCriteria { Skip = skip, Take = take });
+            foreach (var user in page.Results)
+            {
+                total++;
+                var isBackoffice = user.IsAdministrator || user.UserType is "Administrator" or "Manager";
+                if (user.IsAdministrator) administrators++;
+                if (isBackoffice) managers++;
+                if (isBackoffice && !user.LockoutEnabled) lockoutDisabled++;
+                if (isBackoffice && user.LastLoginDate.HasValue && (now - user.LastLoginDate.Value).TotalDays > 90) inactive90++;
+                if (string.Equals(user.UserName, "admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    seededExists = user.LockoutEnd is null || user.LockoutEnd < DateTimeOffset.UtcNow;
+                    seededChanged = user.LastPasswordChangedDate.HasValue && !user.PasswordExpired;
+                }
+            }
+            if (page.Results.Count < take) break;
+        }
+
+        return new Dictionary<string, object>
+        {
+            ["passwordLoginEnabled"] = passwordLogin.Enabled,
+            ["password"] = new Dictionary<string, object>
+            {
+                ["requiredLength"] = (long)identity.Password.RequiredLength,
+                ["requireDigit"] = identity.Password.RequireDigit,
+                ["requireNonAlphanumeric"] = identity.Password.RequireNonAlphanumeric,
+                ["history"] = (long)(passwordExtended.PasswordHistory ?? 0),
+                ["maxAgeDays"] = (long)(userExtended.MaxPasswordAge?.TotalDays ?? 0),
+            },
+            ["lockout"] = new Dictionary<string, object>
+            {
+                ["maxFailedAttempts"] = (long)identity.Lockout.MaxFailedAccessAttempts,
+                ["durationMinutes"] = (long)identity.Lockout.DefaultLockoutTimeSpan.TotalMinutes,
+                ["autoLockInactive"] = lockoutExtended.AutoAccountsLockoutJobEnabled,
+                ["inactiveDays"] = (long)lockoutExtended.LockoutMaximumDaysFromLastLogin,
+            },
+            ["seededAdmin"] = new Dictionary<string, object> { ["exists"] = seededExists, ["passwordChanged"] = seededChanged },
+            ["administratorCount"] = (long)administrators,
+            ["backofficeUsers"] = (long)managers,
+            ["backofficeLockoutDisabled"] = (long)lockoutDisabled,
+            ["inactiveBackofficeUsers90"] = (long)inactive90,
+            ["users"] = (long)total,
+        };
+    }
+}
+
+/// <summary>Back-office session and token lifetimes.</summary>
+public class SessionFactProvider(IOptions<AuthorizationOptions> authorization) : IFactProvider
+{
+    public string Area => "sessions";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var o = authorization.Value;
+        return Task.FromResult<object>(new Dictionary<string, object>
+        {
+            ["cookieIdleMinutes"] = (long)o.CookieExpireTimeSpan.TotalMinutes,
+            ["slidingExpiration"] = o.CookieSlidingExpiration,
+            ["accessTokenMinutes"] = (long)o.AccessTokenLifeTime.TotalMinutes,
+            ["refreshTokenDays"] = (long)o.RefreshTokenLifeTime.TotalDays,
+            ["persistentTokenValidation"] = o.EnablePersistentStorageTokenValidation,
+        });
+    }
+}
+
+/// <summary>Global platform settings, except secret ones (only "is set" is recorded for them).</summary>
+public class SettingsFactProvider(ISettingsManager settingsManager) : IFactProvider
+{
+    public string Area => "settings";
+
+    public async Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var global = new Dictionary<string, object>();
+        var secretsSet = new Dictionary<string, object>();
+        foreach (var descriptor in settingsManager.AllRegisteredSettings)
+        {
+            if (descriptor.IsDictionary)
+            {
+                continue;
+            }
+            try
+            {
+                var setting = await settingsManager.GetObjectSettingAsync(descriptor.Name);
+                var value = setting.Value ?? setting.DefaultValue;
+                if (descriptor.ValueType == SettingValueType.SecureString)
+                {
+                    secretsSet[descriptor.Name] = value is string s && s.Length > 0;
+                    continue;
+                }
+                global[descriptor.Name] = value switch
+                {
+                    int i => (long)i,
+                    decimal d => (double)d,
+                    DateTime dt => dt.ToString("O"),
+                    _ => value,
+                };
+            }
+            catch
+            {
+                // a setting that can't be read is left out
+            }
+        }
+        return new Dictionary<string, object> { ["global"] = global, ["secretsSet"] = secretsSet };
+    }
+}
+
+/// <summary>Installed modules and the NuGet packages they ship.</summary>
+public class ModuleFactProvider(IModuleService moduleService) : IFactProvider
+{
+    public string Area => "modules";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var modules = moduleService.GetInstalledModules()
+            .GroupBy(m => m.Id).ToDictionary(g => g.Key, g => (object)g.First().Version.ToString());
+        return Task.FromResult<object>(modules);
+    }
+}
+
+public class PackageFactProvider(IModuleService moduleService) : IFactProvider
+{
+    public string Area => "packages";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var packages = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var module in moduleService.GetInstalledModules())
+        {
+            var version = module.Version.ToString();
+            // the module's own assemblies are published as NuGet packages with the module's version
+            foreach (var suffix in new[] { "Core", "Data" })
+            {
+                var name = $"{module.Id}.{suffix}";
+                packages.TryAdd(name, new() { ["name"] = name, ["version"] = version, ["module"] = module.Id });
+            }
+            if (string.IsNullOrEmpty(module.FullPhysicalPath))
+            {
+                continue;
+            }
+            var bin = Path.Combine(module.FullPhysicalPath, "bin");
+            if (!Directory.Exists(bin))
+            {
+                continue;
+            }
+            foreach (var depsFile in Directory.EnumerateFiles(bin, "*.deps.json"))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(depsFile));
+                    if (!doc.RootElement.TryGetProperty("libraries", out var libraries)) continue;
+                    foreach (var lib in libraries.EnumerateObject())
+                    {
+                        var type = lib.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
+                        var parts = lib.Name.Split('/');
+                        if (parts.Length != 2) continue;
+                        var isProject = type == "project";
+                        if (type != "package" && !isProject) continue;
+                        var packageVersion = isProject ? version : parts[1];
+                        packages.TryAdd(parts[0], new() { ["name"] = parts[0], ["version"] = packageVersion, ["module"] = module.Id });
+                    }
+                }
+                catch
+                {
+                    // unreadable deps.json: skip
+                }
+            }
+        }
+        return Task.FromResult<object>(packages.Values.Cast<object>().ToList());
+    }
+}
+
+/// <summary>API keys: age, last use, owner.</summary>
+public class ApiKeyFactProvider(IServiceProvider services) : IFactProvider
+{
+    public string Area => "apiKeys";
+
+    public async Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        using var scope = services.CreateScope();
+        var search = scope.ServiceProvider.GetRequiredService<IUserApiKeySearchService>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var signInLog = scope.ServiceProvider.GetService<IUserSignInLogSearchService>();
+        var keys = await search.SearchAsync(new UserApiKeySearchCriteria { Take = 1000 });
+        var now = DateTime.UtcNow;
+        var result = new List<object>();
+        foreach (var key in keys.Results.Where(k => k.IsActive))
+        {
+            var owner = key.UserId is null ? null : await userManager.FindByIdAsync(key.UserId);
+            long? lastUseDays = null;
+            if (signInLog is not null && key.UserId is not null)
+            {
+                var last = await signInLog.SearchAsync(new UserSignInLogSearchCriteria { UserId = key.UserId, Succeeded = true, SignInTypes = ["ApiKey"], Take = 1 });
+                var lastEntry = last.Results.FirstOrDefault();
+                if (lastEntry is not null) lastUseDays = (long)(now - lastEntry.CreatedDate).TotalDays;
+            }
+            var ageDays = (long)(now - key.CreatedDate).TotalDays;
+            result.Add(new Dictionary<string, object>
+            {
+                ["id"] = key.Id,
+                ["name"] = $"{key.UserName ?? owner?.UserName} key",
+                ["userName"] = key.UserName ?? owner?.UserName,
+                ["ageDays"] = ageDays,
+                ["daysSinceLastUse"] = lastUseDays ?? ageDays,
+                ["ownerIsAdministrator"] = owner?.IsAdministrator ?? false,
+            });
+        }
+        return result;
+    }
+}
+
+/// <summary>Sign-in activity of the last 7 days.</summary>
+public class SignInFactProvider(IServiceProvider services) : IFactProvider
+{
+    public string Area => "signIns";
+
+    public async Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        using var scope = services.CreateScope();
+        var search = scope.ServiceProvider.GetService<IUserSignInLogSearchService>();
+        if (search is null)
+        {
+            return new Dictionary<string, object> { ["available"] = false };
+        }
+        var failed = await search.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = false, Take = 0 });
+        var succeeded = await search.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = true, Take = 0 });
+        return new Dictionary<string, object>
+        {
+            ["available"] = true,
+            ["failed"] = (long)failed.TotalCount,
+            ["succeeded"] = (long)succeeded.TotalCount,
+        };
+    }
+}
+
+/// <summary>Self-probe of public endpoints on the installation's own address.</summary>
+public class EndpointFactProvider(IServer server, IConfiguration configuration, IHttpClientFactory httpClientFactory) : IFactProvider
+{
+    public string Area => "endpoints";
+
+    public async Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var baseUrl = configuration["SecurityPosture:SelfUrl"]
+            ?? server.Features.Get<IServerAddressesFeature>()?.Addresses.FirstOrDefault()?.Replace("://+", "://localhost").Replace("://*", "://localhost").Replace("://[::]", "://localhost").Replace("://0.0.0.0", "://localhost");
+        var result = new Dictionary<string, object>();
+        foreach (var (name, path) in new[] { ("docs", "/docs/index.html"), ("graphQLPlayground", "/ui/playground"), ("health", "/health") })
+        {
+            result[name] = await ProbeAsync(baseUrl, path, cancellationToken);
+        }
+        return result;
+    }
+
+    private async Task<object> ProbeAsync(string baseUrl, string path, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(baseUrl))
+        {
+            return new Dictionary<string, object> { ["status"] = 0L, ["probed"] = false };
+        }
+        try
+        {
+            using var client = httpClientFactory.CreateClient("SecurityPosture.Probe");
+            client.Timeout = TimeSpan.FromSeconds(5);
+            using var response = await client.GetAsync(baseUrl.TrimEnd('/') + path, cancellationToken);
+            return new Dictionary<string, object> { ["status"] = (long)(int)response.StatusCode, ["probed"] = true };
+        }
+        catch
+        {
+            return new Dictionary<string, object> { ["status"] = 0L, ["probed"] = false };
+        }
+    }
+}
+
+/// <summary>OAuth self-registration and data protection, from configuration.</summary>
+public class OAuthFactProvider(IConfiguration configuration) : IFactProvider
+{
+    public string Area => "oauth";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        var cimd = configuration.GetSection("Authorization:ClientRegistration:ClientIdMetadataDocuments");
+        var hosts = cimd.GetSection("AllowedHosts").GetChildren().Select(c => (object)c.Value).Where(v => v is not null).ToList();
+        return Task.FromResult<object>(new Dictionary<string, object>
+        {
+            ["clientIdMetadataDocuments"] = new Dictionary<string, object>
+            {
+                ["enabled"] = !bool.TryParse(cimd["Enabled"], out var e) || e,
+                ["allowedHosts"] = hosts,
+            },
+            ["dynamicRegistration"] = bool.TryParse(configuration["Authorization:ClientRegistration:DynamicRegistration:Enabled"], out var d) && d,
+        });
+    }
+}
+
+/// <summary>Data protection capabilities of this platform version.</summary>
+public class DataFactProvider(IConfiguration configuration) : IFactProvider
+{
+    public string Area => "data";
+
+    public Task<object> CollectAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult<object>(new Dictionary<string, object>
+        {
+            // SecureString settings are stored as plain text up to platform 3.1107.
+            ["secureSettingsEncrypted"] = false,
+            ["dataProtectionKeysShared"] = !string.IsNullOrEmpty(configuration.GetConnectionString("RedisConnectionString")),
+        });
+    }
+}

@@ -22,4 +22,7 @@
     <ProjectReference Include="..\..\src\VirtoCommerce.SecurityPosture.Data\VirtoCommerce.SecurityPosture.Data.csproj" />
     <ProjectReference Include="..\..\src\VirtoCommerce.SecurityPosture.Web\VirtoCommerce.SecurityPosture.Web.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\rules\**\*.*" Exclude="..\..\rules\tools\**" LinkBase="rules" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

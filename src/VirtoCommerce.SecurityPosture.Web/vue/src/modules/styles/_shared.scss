@@ -1,0 +1,635 @@
+// Shared layout of the Security Posture screens. Colors come from the Admin Shell tokens, so light, dark and branded
+// themes follow without changes here.
+
+.sp-overview,
+.sp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 24px;
+
+  // On narrow screens the blade toolbar becomes a floating button; keep the last rows clear of it.
+  @media (max-width: 1023px) {
+    padding-bottom: 96px;
+  }
+}
+
+.sp-hero {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 20px;
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-default, #ebebeb);
+  border-radius: 12px;
+
+  @container (max-width: 600px) {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+
+    padding: 14px;
+    gap: 12px;
+
+    .sp-ring {
+      align-self: center;
+      zoom: 0.75;
+    }
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__headline {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    flex-wrap: wrap;
+
+    @container (max-width: 600px) {
+      justify-content: center;
+    }
+  }
+
+  &__delta {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--fg-strong, #171717);
+
+    &.up {
+      color: var(--color-success-600, #357a50);
+    }
+
+    &.down {
+      color: var(--color-danger-600, #ed2020);
+    }
+  }
+
+  &__target {
+    font-size: 13px;
+    color: var(--fg-2, #737373);
+  }
+
+  &__line {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fg-2, #737373);
+  }
+}
+
+.sp-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+
+  @container (max-width: 760px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  // Phones: three compact tiles per row, so "Do next" starts on the first screen.
+  @container (max-width: 480px) {
+    gap: 6px;
+
+    [dir] & .sp-kpi {
+      padding: 8px;
+      min-height: 0;
+    }
+
+    [dir] & .sp-kpi__value {
+      font-size: 18px;
+    }
+
+    [dir] & .sp-kpi__label {
+      font-size: 11px;
+    }
+  }
+}
+
+[dir] .sp-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default, #ebebeb);
+  background: var(--bg-subtle, #fafafa);
+  cursor: pointer;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+
+  &:hover {
+    border-color: var(--border-strong, #d4d4d4);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #319ed4);
+    outline-offset: 2px;
+  }
+
+  &__value {
+    font-size: 22px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  &__label {
+    font-size: 12px;
+    color: var(--fg-2, #737373);
+  }
+
+  &--danger &__value {
+    color: var(--color-danger-600, #ed2020);
+  }
+
+  &--warn &__value {
+    color: var(--color-warning-700, #b5751a);
+  }
+
+  &--info &__value {
+    color: var(--color-primary-600, #2a86b5);
+  }
+
+  &--zero &__value {
+    color: var(--fg-3, #a3a3a3);
+  }
+}
+
+// The blade, not the window, decides: with the menu and a child blade open, a wide window still gives a narrow blade.
+.sp-overview {
+  container-type: inline-size;
+}
+
+.sp-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+
+  @container (max-width: 860px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sp-panel {
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-default, #ebebeb);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+
+    h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--fg-strong, #171717);
+    }
+  }
+}
+
+[dir] .sp-link {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-link, #319ed4);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.sp-empty {
+  margin: 8px 0;
+  color: var(--fg-2, #737373);
+  font-size: 13px;
+}
+
+.sp-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fg-2, #737373);
+}
+
+.sp-cats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[dir] .sp-cat {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 72px 28px 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border-default, #ebebeb);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-1, #404040);
+  cursor: pointer;
+  text-align: start;
+  min-height: 40px;
+
+  &:hover {
+    background: var(--bg-subtle, #fafafa);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #319ed4);
+    outline-offset: -2px;
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__bar {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--color-neutral-200, #ebebeb);
+    overflow: hidden;
+    display: block;
+
+    i {
+      display: block;
+      height: 100%;
+      border-radius: 4px;
+    }
+  }
+
+  &__fill--good {
+    background: var(--color-success-500, #449463);
+  }
+
+  &__fill--warn {
+    background: var(--color-warning-500, #f0ad4e);
+  }
+
+  &__fill--bad {
+    background: var(--color-danger-500, #ff4a4a);
+  }
+
+  &__score {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  &__open {
+    font-size: 12px;
+    color: var(--color-danger-600, #ed2020);
+    text-align: end;
+
+    &--zero {
+      color: var(--color-success-600, #357a50);
+    }
+  }
+}
+
+.sp-frameworks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-framework {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(80px, 2fr) 48px;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+
+  &__title {
+    font-weight: 600;
+  }
+
+  &__count {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-2, #737373);
+  }
+}
+
+.sp-ask__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[dir] .sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default, #ebebeb);
+  background: var(--bg-subtle, #fafafa);
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-1, #404040);
+  cursor: pointer;
+  min-height: 36px;
+
+  &:hover {
+    border-color: var(--color-primary-400, #5db4dc);
+  }
+
+  &--active {
+    background: var(--color-primary-500, #319ed4);
+    border-color: var(--color-primary-500, #319ed4);
+    color: var(--fg-on-primary, #fff);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #319ed4);
+    outline-offset: 2px;
+  }
+}
+
+.sp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+
+  // Phones: one swipeable row per filter group instead of three or four wrapped rows above the list.
+  &[role="toolbar"] {
+    @media (max-width: 640px) {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-inline: -16px;
+      padding-inline: 16px;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      > * {
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+    }
+  }
+}
+
+.sp-section-title {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-2, #737373);
+}
+
+.sp-kv {
+  display: grid;
+  grid-template-columns: minmax(120px, 40%) minmax(0, 1fr);
+  gap: 6px 14px;
+  font-size: 13px;
+  margin: 0;
+
+  dt {
+    color: var(--fg-2, #737373);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Phones: the label above its value, both full width.
+  @media (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+
+    dd {
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+  }
+}
+
+.sp-diff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+
+  &__from,
+  &__to {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  &__from {
+    background: var(--color-danger-50, #fff1f1);
+    color: var(--color-danger-700, #b71414);
+    text-decoration: line-through;
+  }
+
+  &__to {
+    background: var(--color-success-50, #ecf6f0);
+    color: var(--color-success-700, #265b3b);
+  }
+}
+
+.sp-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  li {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  &__dot {
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    border-radius: 50%;
+    background: var(--color-primary-500, #319ed4);
+
+    &--agent {
+      background: var(--color-secondary-500, #5983a8);
+    }
+
+    &--system {
+      background: var(--color-neutral-400, #a3a3a3);
+    }
+
+    &--bad {
+      background: var(--color-danger-500, #ff4a4a);
+    }
+
+    &--good {
+      background: var(--color-success-500, #449463);
+    }
+  }
+
+  &__meta {
+    color: var(--fg-2, #737373);
+    font-size: 12px;
+  }
+}
+
+.sp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  background: var(--bg-muted, #f5f5f5);
+  border: 1px solid var(--border-default, #ebebeb);
+  border-radius: 8px;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+}
+
+.sp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    text-align: start;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--border-default, #ebebeb);
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 12px;
+    color: var(--fg-2, #737373);
+    font-weight: 600;
+  }
+
+  td.num {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+}
+
+.sp-scroll {
+  overflow-x: auto;
+}
+
+.sp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.sp-card {
+  background: var(--bg-surface, #fff);
+  border: 1px solid var(--border-default, #ebebeb);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+
+  &--active {
+    border-color: var(--color-primary-500, #319ed4);
+    box-shadow: 0 0 0 1px var(--color-primary-500, #319ed4);
+  }
+
+  h4 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--fg-strong, #171717);
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--fg-2, #737373);
+  }
+}
+
+.sp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+// Phones: a table of a few columns becomes one small card per row, each value with its column name.
+.sp-table--stack {
+  @media (max-width: 480px) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      gap: 4px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-default, #ebebeb);
+    }
+
+    td {
+      display: flex;
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      min-width: 0;
+      overflow-wrap: anywhere;
+
+      &::before {
+        content: attr(data-label);
+        flex: 0 0 88px;
+        color: var(--fg-2, #737373);
+      }
+    }
+  }
+}

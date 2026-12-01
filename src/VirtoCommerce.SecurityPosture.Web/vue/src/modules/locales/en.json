@@ -1,0 +1,21 @@
+{
+  "SECURITY_POSTURE": {
+    "MENU": {
+      "SECTION": "Security",
+      "OVERVIEW": "Security posture",
+      "FINDINGS": "Findings",
+      "APPROVALS": "Approvals",
+      "COMPLIANCE": "Compliance",
+      "RULES": "Rules",
+      "LAB": "Lab",
+      "COUNTER_FINDINGS": "{count} critical or regressed findings",
+      "COUNTER_APPROVALS": "{count} waiting for approval"
+    },
+    "SEARCH": {
+      "FINDINGS": "Security findings"
+    },
+    "WIDGET": {
+      "TITLE": "Security posture"
+    }
+  }
+}

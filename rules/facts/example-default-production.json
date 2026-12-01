@@ -1,0 +1,159 @@
+{
+  "$comment": "Example fact snapshot of a Production installation running the appsettings.json defaults. Made-up values for testing rules; not taken from a real installation.",
+  "factsSchema": "1.0",
+  "takenAt": "2026-12-01T09:00:00Z",
+  "installation": {
+    "environment": "Production",
+    "platformVersion": "3.1108.0",
+    "allowedHosts": "*"
+  },
+  "configuration": {
+    "swaggerEnabled": true,
+    "graphQLPlaygroundEnabled": true,
+    "crudMaxResultWindow": 2147483647,
+    "refreshProbingFolderOnStart": true,
+    "demoCredentialsSet": true,
+    "privateKeyPasswordIsDefault": true
+  },
+  "endpoints": {
+    "docs": {
+      "status": 200
+    }
+  },
+  "identity": {
+    "passwordLoginEnabled": true,
+    "password": {
+      "requiredLength": 8,
+      "requireDigit": false,
+      "history": 0,
+      "requireNonAlphanumeric": false,
+      "maxAgeDays": 0
+    },
+    "lockout": {
+      "maxFailedAttempts": 5,
+      "durationMinutes": 15,
+      "autoLockInactive": false,
+      "inactiveDays": 0
+    },
+    "seededAdmin": {
+      "exists": true,
+      "passwordChanged": false
+    },
+    "administratorCount": 7,
+    "backofficeUsers": 12,
+    "backofficeLockoutDisabled": 2,
+    "inactiveBackofficeUsers90": 3,
+    "users": 40
+  },
+  "sessions": {
+    "cookieIdleMinutes": 60,
+    "slidingExpiration": true
+  },
+  "settings": {
+    "global": {
+      "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 30,
+      "MultiFactorAuthentication.Enabled": false
+    }
+  },
+  "modules": {
+    "VirtoCommerce.MFA": "3.1007.0",
+    "VirtoCommerce.MCP": "3.1010.0",
+    "VirtoCommerce.Catalog": "3.1006.0",
+    "VirtoCommerce.Store": "3.1008.0"
+  },
+  "packages": [
+    {
+      "name": "VirtoCommerce.CatalogModule.Core",
+      "version": "3.1006.0",
+      "module": "VirtoCommerce.Catalog"
+    },
+    {
+      "name": "SixLabors.ImageSharp",
+      "version": "3.1.5",
+      "module": "VirtoCommerce.Catalog"
+    }
+  ],
+  "stores": [
+    {
+      "id": "b2b-store",
+      "settings": {
+        "MultiFactorAuthentication.StoreMode": "UseGlobal"
+      }
+    },
+    {
+      "id": "B2B-EU",
+      "settings": {
+        "MultiFactorAuthentication.StoreMode": "AdminManaged"
+      }
+    }
+  ],
+  "apiKeys": [
+    {
+      "id": "key-erp",
+      "ageDays": 420,
+      "daysSinceLastUse": 1,
+      "ownerIsAdministrator": true
+    },
+    {
+      "id": "key-pim",
+      "ageDays": 60,
+      "daysSinceLastUse": 2,
+      "ownerIsAdministrator": false
+    },
+    {
+      "id": "key-old",
+      "ageDays": 700,
+      "daysSinceLastUse": 210,
+      "ownerIsAdministrator": false
+    }
+  ],
+  "oauthApps": [
+    {
+      "id": "erp-sync",
+      "grantTypes": [
+        "client_credentials"
+      ],
+      "isAdministrator": true
+    },
+    {
+      "id": "claude-code",
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "isAdministrator": false
+    }
+  ],
+  "oauth": {
+    "clientIdMetadataDocuments": {
+      "enabled": true,
+      "allowedHosts": []
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "search_products",
+        "readOnly": true,
+        "requiresApproval": false,
+        "enabled": true
+      },
+      {
+        "name": "update_price",
+        "readOnly": false,
+        "requiresApproval": true,
+        "enabled": true
+      },
+      {
+        "name": "delete_promotion",
+        "readOnly": false,
+        "requiresApproval": false,
+        "enabled": true
+      }
+    ]
+  },
+  "data": {
+    "secureSettingsEncrypted": false,
+    "dataProtectionKeysShared": false
+  }
+}

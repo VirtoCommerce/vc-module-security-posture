@@ -4,13 +4,18 @@
   <version>3.1000.0</version>
   <version-tag></version-tag>
 
-  <platformVersion>3.1007.29</platformVersion>
+  <platformVersion>3.1107.0</platformVersion>
   <dependencies>
-    <!--<dependency id="VirtoCommerce.Core" version="3.1012.0" />-->
+    <!-- Optional: stores' settings are checked when the Store module is installed. -->
+    <dependency id="VirtoCommerce.Store" version="3.1015.0" optional="true" />
+    <!-- Optional: with the MCP module installed, the Security Posture toolset is served on its admin scope (/admin/mcp). -->
+    <dependency id="VirtoCommerce.MCP" version="3.1004.0" optional="true" />
+    <!-- Optional: the Backoffice screens are an Admin Shell plugin. -->
+    <dependency id="VirtoCommerce.AdminShell" version="3.1101.0" optional="true" />
   </dependencies>
 
-  <title>Virto Commerce Security Posture</title>
-  <description>Virto Commerce Security Posture</description>
+  <title>Security Posture</title>
+  <description>Finds and fixes security misconfigurations in a Virto Commerce installation, with evidence for PCI DSS and security audits.</description>
 
   <authors>
     <author>Oleg Zhuk</author>
@@ -19,7 +24,7 @@
     <owner>Virto Commerce</owner>
   </owners>
 
-  <projectUrl>https://github.com/Virto Commerce/vc-module-security-posture</projectUrl>
+  <projectUrl>https://github.com/VirtoCommerce/vc-module-security-posture</projectUrl>
   <iconUrl>Modules/$(VirtoCommerce.SecurityPosture)/Content/logo.png</iconUrl>
   <requireLicenseAcceptance>false</requireLicenseAcceptance>
 
@@ -28,6 +33,6 @@
 
   <releaseNotes>First version.</releaseNotes>
   <copyright>Copyright © 2026 Virto Commerce. All rights reserved</copyright>
-  <tags>extension module</tags>
+  <tags>security compliance pci-dss mcp</tags>
   <useFullTypeNameInSwagger>false</useFullTypeNameInSwagger>
 </module>

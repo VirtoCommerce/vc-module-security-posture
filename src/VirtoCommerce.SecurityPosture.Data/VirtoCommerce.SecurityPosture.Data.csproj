@@ -4,9 +4,23 @@
     <SonarQubeTestProject>false</SonarQubeTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="VirtoCommerce.Platform.Data" Version="3.1007.29" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Celly" Version="1.2.1" />
+    <PackageReference Include="VirtoCommerce.Platform.Data" Version="3.1107.0" />
+    <PackageReference Include="VirtoCommerce.Platform.Security" Version="3.1107.0" />
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The built-in rule pack is a copy of rules/packs/vc-best-practices.yaml; the emulator's scenarios. -->
+    <EmbeddedResource Include="Rules\vc-best-practices.yaml" />
+    <EmbeddedResource Include="Emulator\scenarios.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Core\VirtoCommerce.SecurityPosture.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="VirtoCommerce.SecurityPosture.Tests" />
   </ItemGroup>
 </Project>

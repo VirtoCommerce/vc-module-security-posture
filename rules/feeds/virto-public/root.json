@@ -1,0 +1,43 @@
+{
+  "signed": {
+    "_type": "root",
+    "version": 1,
+    "expires": "2027-12-01T06:37:07Z",
+    "keys": {
+      "44374b8b481466d3": {
+        "keytype": "ecdsa",
+        "scheme": "ecdsa-sha2-nistp256",
+        "keyval": {
+          "public": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEolXFHsQNqySK689l2sJsrDClMx+e\n5FV2KGvecwCnJ395W+bx4B3U9rWXJ3VAQ6AWYVpxgt2K4H8D35H99LSg9g==\n-----END PUBLIC KEY-----\n"
+        }
+      }
+    },
+    "roles": {
+      "root": {
+        "keyids": [
+          "44374b8b481466d3"
+        ],
+        "threshold": 1
+      },
+      "targets": {
+        "keyids": [
+          "44374b8b481466d3"
+        ],
+        "threshold": 1
+      },
+      "snapshot": {
+        "keyids": [
+          "44374b8b481466d3"
+        ],
+        "threshold": 1
+      },
+      "timestamp": {
+        "keyids": [
+          "44374b8b481466d3"
+        ],
+        "threshold": 1
+      }
+    },
+    "$comment": "DEV KEY ONLY. Production feeds use separate offline root and online timestamp keys."
+  }
+}

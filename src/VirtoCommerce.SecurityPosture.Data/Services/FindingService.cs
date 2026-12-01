@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.SecurityPosture.Core.Events;
+using VirtoCommerce.SecurityPosture.Core.Models;
+using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Models;
+using VirtoCommerce.SecurityPosture.Data.Repositories;
+
+namespace VirtoCommerce.SecurityPosture.Data.Services;
+
+public class FindingService(
+    SecurityPostureDbContext db,
+    IControlRegistry controlRegistry,
+    IEmulatorService emulator,
+    IProfileService profileService,
+    IEventPublisher eventPublisher,
+    ISecurityPostureClock clock) : IFindingService
+{
+    private static readonly string[] _openStates =
+    [
+        nameof(FindingState.Open), nameof(FindingState.InProgress), nameof(FindingState.FixProposed),
+        nameof(FindingState.Fixed), nameof(FindingState.Regressed),
+    ];
+
+    public async Task<GenericSearchResult<Finding>> SearchAsync(FindingSearchCriteria criteria)
+    {
+        var scenarioId = criteria.ScenarioId ?? await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
+        var query = db.Findings.AsNoTracking().Where(x => x.ScenarioId == scenarioId);
+        if (criteria.OnlyOpen == true) query = query.Where(x => _openStates.Contains(x.State));
+        if (criteria.States is { Count: > 0 })
+        {
+            var states = criteria.States.Select(s => s.ToString()).ToList();
+            query = query.Where(x => states.Contains(x.State));
+        }
+        if (criteria.Severities is { Count: > 0 })
+        {
+            var severities = criteria.Severities.Select(s => (int)s).ToList();
+            query = query.Where(x => severities.Contains(x.Severity));
+        }
+        if (criteria.Categories is { Count: > 0 }) query = query.Where(x => criteria.Categories.Contains(x.Category));
+        if (!string.IsNullOrEmpty(criteria.ControlId)) query = query.Where(x => x.ControlId == criteria.ControlId);
+        if (!string.IsNullOrEmpty(criteria.OwnerId)) query = query.Where(x => x.OwnerId == criteria.OwnerId);
+        if (!string.IsNullOrEmpty(criteria.AssetType)) query = query.Where(x => x.AssetType == criteria.AssetType);
+        if (!string.IsNullOrEmpty(criteria.Framework)) query = query.Where(x => x.FrameworksJson.Contains(criteria.Framework));
+        if (criteria.PastDue == true)
+        {
+            var now = clock.UtcNow;
+            query = query.Where(x => _openStates.Contains(x.State) && x.DueDate < now);
+        }
+        if (!string.IsNullOrEmpty(criteria.Keyword))
+        {
+            var k = criteria.Keyword.ToLower();
+            query = query.Where(x => x.Title.ToLower().Contains(k) || x.ControlId.ToLower().Contains(k) || x.AssetName.ToLower().Contains(k));
+        }
+
+        var total = await query.CountAsync();
+        // Most urgent first: open before closed, regressed and critical first, then due date.
+        var ordered = criteria.Sort switch
+        {
+            "lastSeenDate:desc" => query.OrderByDescending(x => x.LastSeenDate),
+            "dueDate" => query.OrderBy(x => x.DueDate),
+            _ => query
+                .OrderBy(x => x.State == nameof(FindingState.Resolved) || x.State == nameof(FindingState.FalsePositive) || x.State == nameof(FindingState.RiskAccepted))
+                .ThenByDescending(x => x.State == nameof(FindingState.Regressed))
+                .ThenByDescending(x => x.Severity)
+                .ThenBy(x => x.DueDate),
+        };
+        var entities = await ordered.Skip(criteria.Skip).Take(criteria.Take).ToListAsync();
+        return new GenericSearchResult<Finding> { TotalCount = total, Results = entities.Select(e => e.ToModel(new Finding())).ToList() };
+    }
+
+    public async Task<FindingDetails> GetDetailsAsync(string id)
+    {
+        var entity = await db.Findings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (entity is null) return null;
+        var finding = entity.ToModel(new Finding());
+        var control = await controlRegistry.GetControlAsync(finding.ControlId);
+        var events = await db.FindingEvents.AsNoTracking().Where(x => x.FindingId == id).OrderByDescending(x => x.CreatedDate).ToListAsync();
+        var changes = await db.ChangeRequests.AsNoTracking().Where(x => x.FindingId == id).OrderByDescending(x => x.CreatedDate).ToListAsync();
+        var risks = await db.RiskAcceptances.AsNoTracking().Where(x => x.FindingId == id).OrderByDescending(x => x.CreatedDate).ToListAsync();
+        var advisories = finding.AdvisoryIds.Count == 0 ? [] : await db.Advisories.AsNoTracking().Where(x => finding.AdvisoryIds.Contains(x.Id)).ToListAsync();
+        var profile = await profileService.GetDefaultAsync();
+        return new FindingDetails
+        {
+            Finding = finding,
+            Control = control,
+            Events = events.Select(e => e.ToModel()).ToList(),
+            Changes = changes.Select(c => c.ToModel()).ToList(),
+            RiskAcceptances = risks.Select(r => r.ToModel()).ToList(),
+            Advisories = advisories.Select(a => a.ToModel()).ToList(),
+            Points = control is null ? ScoreCalculator.Points(finding.Severity) : ScoreCalculator.Points(ScoreCalculator.EffectiveSeverity(control, profile)),
+            CanAutoFix = finding.IsOpen && control?.Remediation?.GetKind() == RemediationKind.Automatic && control.Remediation.Action is not null
+                && finding.State != FindingState.FixProposed,
+        };
+    }
+
+    public async Task<Finding> AssignAsync(string id, AssignRequest request, string actor, ActorType actorType, string client = null)
+    {
+        var entity = await db.Findings.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Finding not found.");
+        var from = Enum.Parse<FindingState>(entity.State);
+        entity.OwnerId = request.OwnerId;
+        entity.OwnerName = request.OwnerName ?? request.OwnerId;
+        if (request.DueDate.HasValue) entity.DueDate = request.DueDate;
+        if (from is FindingState.Open or FindingState.Regressed) entity.State = nameof(FindingState.InProgress);
+        entity.ModifiedBy = actor;
+        entity.ModifiedDate = clock.UtcNow;
+        db.FindingEvents.Add(new FindingEventEntity
+        {
+            Id = Guid.NewGuid().ToString("N"), FindingId = id, Type = "Assigned", FromState = from.ToString(), ToState = entity.State,
+            Actor = actor, ActorType = actorType.ToString(), Client = client,
+            Comment = $"Owner: {entity.OwnerName}" + (request.DueDate.HasValue ? $", due {request.DueDate:yyyy-MM-dd}" : "") + (string.IsNullOrEmpty(request.Comment) ? "" : $". {request.Comment}"),
+            CreatedDate = clock.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        var model = entity.ToModel(new Finding());
+        await eventPublisher.Publish(new FindingStateChangedEvent(model, from));
+        return model;
+    }
+
+    public Task<Finding> MarkFalsePositiveAsync(string id, string comment, string actor) =>
+        SetStateAsync(id, FindingState.FalsePositive, "MarkedFalsePositive", comment, actor);
+
+    public Task<Finding> ReopenAsync(string id, string comment, string actor) =>
+        SetStateAsync(id, FindingState.Open, "Reopened", comment, actor);
+
+    private async Task<Finding> SetStateAsync(string id, FindingState to, string type, string comment, string actor)
+    {
+        var entity = await db.Findings.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Finding not found.");
+        var from = Enum.Parse<FindingState>(entity.State);
+        entity.State = to.ToString();
+        entity.ModifiedBy = actor;
+        entity.ModifiedDate = clock.UtcNow;
+        db.FindingEvents.Add(new FindingEventEntity
+        {
+            Id = Guid.NewGuid().ToString("N"), FindingId = id, Type = type, FromState = from.ToString(), ToState = to.ToString(),
+            Actor = actor, ActorType = nameof(ActorType.User), Comment = comment, CreatedDate = clock.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        var model = entity.ToModel(new Finding());
+        await eventPublisher.Publish(new FindingStateChangedEvent(model, from));
+        return model;
+    }
+
+    public async Task AddEventAsync(FindingEvent findingEvent)
+    {
+        findingEvent.Id ??= Guid.NewGuid().ToString("N");
+        findingEvent.CreatedDate = clock.UtcNow;
+        db.FindingEvents.Add(FindingEventEntity.FromModel(findingEvent));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Imports findings from earlier reviews, keyed by ExternalKey; importing twice changes nothing.</summary>
+    public async Task<int> ImportAsync(IList<Finding> findings, string actor)
+    {
+        var now = clock.UtcNow;
+        var count = 0;
+        var profile = await profileService.GetDefaultAsync();
+        foreach (var f in findings.Where(f => !string.IsNullOrEmpty(f.ExternalKey)))
+        {
+            var fingerprint = $"import|{f.ExternalKey}";
+            if (await db.Findings.AnyAsync(x => x.Fingerprint == fingerprint && x.ScenarioId == "")) continue;
+            var model = new Finding
+            {
+                Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = f.ControlId ?? "IMPORTED",
+                Title = f.Title, Category = f.Category ?? ControlCategories.ApplicationHardening, Severity = f.Severity == 0 ? Severity.High : f.Severity,
+                AssetType = f.AssetType ?? "installation", AssetKey = f.AssetKey ?? f.ExternalKey, AssetName = f.AssetName ?? "Installation",
+                State = f.State == default ? FindingState.Open : f.State, FirstSeenDate = f.FirstSeenDate == default ? now : f.FirstSeenDate,
+                LastSeenDate = now, DueDate = f.DueDate ?? now.AddDays(AssessmentService.SlaDays(profile, f.Severity == 0 ? Severity.High : f.Severity)),
+                RemediationKind = RemediationKind.Guided, Detail = f.Detail, ExternalKey = f.ExternalKey, ExternalUrl = f.ExternalUrl,
+                ResolvedDate = f.State == FindingState.Resolved ? now : null, ScenarioId = "", CreatedBy = actor, CreatedDate = now,
+            };
+            db.Findings.Add(new FindingEntity().FromModel(model, new PrimaryKeyResolvingMap()));
+            db.FindingEvents.Add(new FindingEventEntity
+            {
+                Id = Guid.NewGuid().ToString("N"), FindingId = model.Id, Type = "Imported", ToState = model.State.ToString(), Actor = actor,
+                ActorType = nameof(ActorType.User), Comment = $"Imported from {f.ExternalKey}" + (f.ExternalUrl is null ? "" : $" ({f.ExternalUrl})"),
+                CreatedDate = now,
+            });
+            count++;
+        }
+        await db.SaveChangesAsync();
+        return count;
+    }
+}

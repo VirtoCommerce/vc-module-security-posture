@@ -1,0 +1,409 @@
+# VC Rule Pack: Virto Commerce best practices for a production installation.
+# Example content for design review. Control ids, severities and framework references are proposals;
+# framework references must be verified before any customer-facing export.
+apiVersion: securityposture.virtocommerce.com/v1
+kind: RulePack
+metadata:
+  id: vc-best-practices
+  version: 2026.12.3
+  publisher: Virto Commerce
+  title: Virto Commerce best practices
+  requires:
+    module: ">=1.0.0"
+    factsSchema: "1.x"
+controls:
+
+  # Application hardening
+  - id: VC-APP-003
+    title: Swagger UI is off in Production
+    description: "Swagger lists every API route and its parameters. In Production it gives an attacker a ready map of the Backoffice API."
+    category: ApplicationHardening
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "2.2.4" }
+      - { framework: owasp-asvs-5.0, ref: "V13" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration, endpoints]
+      cel: >-
+        configuration.swaggerEnabled == false &&
+        endpoints.docs.status != 200
+    remediation:
+      kind: hosting
+      guidance: Set VirtoCommerce__Swagger__Enable=false (the platform's appsettings.Production.json does this once vc-platform#3186 ships) and restart.
+
+  - id: VC-APP-004
+    title: GraphQL Playground is off in Production
+    description: "The GraphQL Playground lets anyone explore and run xAPI queries from a browser, which makes probing the storefront API trivial."
+    category: ApplicationHardening
+    severity: medium
+    frameworks:
+      - { framework: owasp-asvs-5.0, ref: "V13" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: configuration.graphQLPlaygroundEnabled == false
+    remediation:
+      kind: hosting
+      guidance: Set VirtoCommerce__GraphQLPlayground__Enable=false and restart.
+
+  - id: VC-APP-010
+    title: Search result window is limited
+    description: "A large search window lets one request page through the whole catalog or customer base, which is used for scraping and slows Elasticsearch for everyone."
+    category: ApplicationHardening
+    severity: low
+    frameworks:
+      - { framework: owasp-api-2023, ref: "API4" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: configuration.crudMaxResultWindow <= 10000
+    remediation:
+      kind: hosting
+      guidance: Set Crud__MaxResultWindow=10000 after testing exports and integrations.
+
+  # Identity and access
+  - id: VC-IAM-001
+    title: Passwords have at least 12 characters with letters and digits
+    description: "Short or simple passwords fall to guessing and credential-stuffing; length matters more than symbols."
+    category: IdentityAccess
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.3.6" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [identity]
+      cel: >-
+        identity.password.requiredLength >= 12 &&
+        identity.password.requireDigit
+    remediation:
+      kind: hosting
+      guidance: Set IdentityOptions__Password__RequiredLength=12 and IdentityOptions__Password__RequireDigit=true.
+
+  - id: VC-IAM-002
+    title: A new password can't repeat the last 4
+    description: "Without a history, people rotate between two passwords, so a leaked old password keeps working."
+    category: IdentityAccess
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.3.7" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [identity]
+      cel: identity.password.history >= 4
+    remediation:
+      kind: hosting
+      guidance: Set IdentityOptions__Password__PasswordHistory=4.
+
+  - id: VC-IAM-003
+    title: Accounts lock for at least 30 minutes after at most 10 failed attempts
+    description: "Lockout slows down online guessing. Without it an attacker can try passwords against Backoffice accounts without limit."
+    category: IdentityAccess
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.3.4" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [identity]
+      cel: >-
+        identity.lockout.maxFailedAttempts <= 10 &&
+        identity.lockout.durationMinutes >= 30
+    remediation:
+      kind: hosting
+      guidance: Set IdentityOptions__Lockout__DefaultLockoutTimeSpan=0:30:0.
+
+  - id: VC-IAM-004
+    title: The seeded admin account doesn't keep its known password
+    description: "The seeded admin account and its default password are documented publicly; it's the first credential every attacker tries."
+    category: IdentityAccess
+    severity: critical
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "2.2.2" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [identity]
+      cel: >-
+        !identity.seededAdmin.exists ||
+        identity.seededAdmin.passwordChanged
+    remediation:
+      kind: guided
+      guidance: Sign in as admin and change the password, or create named administrators and lock the admin account.
+
+  - id: VC-IAM-005
+    title: Few users have the Administrator flag
+    description: "Administrators bypass every permission check. Each extra one is another account whose compromise means full control."
+    category: IdentityAccess
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "7.2.2" }
+    appliesTo: { asset: installation }
+    parameters: { maxAdministrators: 5 }
+    check:
+      facts: [identity]
+      cel: identity.administratorCount <= params.maxAdministrators
+    remediation:
+      kind: guided
+      guidance: Give people roles with the permissions they need instead of the Administrator flag.
+
+  - id: VC-MFA-001
+    title: Backoffice sign-in requires a second factor
+    description: "A second factor stops most account takeovers that start with a phished or reused password."
+    category: IdentityAccess
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.4.1" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [modules, settings, identity]
+      cel: >-
+        identity.passwordLoginEnabled == false ||
+        ("VirtoCommerce.MFA" in modules &&
+         settings.global["MultiFactorAuthentication.Enabled"] == true)
+    remediation:
+      kind: automatic
+      requiresModule: VirtoCommerce.MFA
+      action: { type: setSetting, name: MultiFactorAuthentication.Enabled, value: true }
+      risk: Administrators without a real email address can't sign in. Recovery is MultiFactorAuthentication__DisableEnforcement=true.
+
+  - id: VC-MFA-002
+    title: Each store asks organization admins for a second factor
+    description: "Organization admins can add users and place orders for the company; a second factor protects B2B accounts from takeover."
+    category: IdentityAccess
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.4.2" }
+    appliesTo: { asset: store, whenModule: VirtoCommerce.MFA }
+    check:
+      facts: [stores]
+      cel: item.settings["MultiFactorAuthentication.StoreMode"] in ["Enabled", "AdminManaged", "CustomerChoice"]
+    remediation:
+      kind: automatic
+      action: { type: setObjectSetting, objectType: Store, name: MultiFactorAuthentication.StoreMode, value: AdminManaged }
+
+  - id: VC-IAM-006
+    title: Every Backoffice account can be locked out
+    description: "An account with lockout disabled can be attacked with unlimited password guesses."
+    category: IdentityAccess
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.3.4" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [identity]
+      cel: identity.backofficeLockoutDisabled == 0
+    remediation:
+      kind: guided
+      guidance: Turn lockout on for these accounts; an account without lockout can be brute-forced and can't use MFA.
+
+  - id: VC-IAM-008
+    title: Backoffice accounts unused for 90 days are disabled
+    description: "Accounts of people who left or changed roles keep their access and are rarely watched; disabling them removes an easy way in."
+    category: IdentityAccess
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.2.6" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [identity]
+      cel: identity.inactiveBackofficeUsers90 == 0 || identity.lockout.autoLockInactive
+    remediation:
+      kind: guided
+      guidance: Lock or delete the inactive accounts, or turn on IdentityOptions__Lockout__AutoAccountsLockoutJobEnabled with LockoutMaximumDaysFromLastLogin=90 for B2B installations.
+
+  - id: VC-IAM-009
+    title: No demo credentials are published on the sign-in page
+    description: "Demo credentials shown on the sign-in page give anyone a working account."
+    category: IdentityAccess
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "2.2.2" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: '!configuration.demoCredentialsSet'
+    remediation:
+      kind: hosting
+      guidance: Remove VirtoCommerce:DemoCredentials from the configuration.
+
+  # Sessions and tokens
+  - id: VC-SES-001
+    title: Backoffice session ends after 15 minutes without activity
+    description: "A Backoffice left open on a shared or lost device stays signed in; a short idle timeout limits that window."
+    category: SessionsTokens
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.2.8" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [sessions]
+      cel: sessions.cookieIdleMinutes <= 15 && sessions.slidingExpiration
+    remediation:
+      kind: hosting
+      guidance: Set Authorization__CookieExpireTimeSpan=00:15:00.
+
+  # API and integrations
+  - id: VC-API-001
+    title: API keys are rotated and in use
+    description: "Old or unused API keys are often copied into scripts and tickets. Rotating them and removing idle ones limits the damage of a leak."
+    category: ApiIntegrations
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.6.3" }
+    appliesTo: { asset: apiKey }
+    parameters: { maxAgeDays: 365, maxIdleDays: 90 }
+    check:
+      facts: [apiKeys]
+      cel: item.ageDays <= params.maxAgeDays && item.daysSinceLastUse <= params.maxIdleDays
+    remediation:
+      kind: automatic
+      action: { type: deactivateApiKey }
+      risk: An integration that still uses the key stops working.
+
+  - id: VC-API-002
+    title: No OAuth application gets Administrator rights through client_credentials
+    description: "A client_credentials application acts without a person; with Administrator rights a leaked secret gives full control with no sign-in or second factor."
+    category: ApiIntegrations
+    severity: critical
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "7.2.5" }
+    appliesTo: { asset: oauthApp }
+    check:
+      facts: [oauthApps]
+      cel: '!("client_credentials" in item.grantTypes && item.isAdministrator)'
+    remediation:
+      kind: guided
+      guidance: Give the application a user with the permissions it needs, or switch it to authorization_code with PKCE.
+
+  # AI agents
+  - id: VC-AI-001
+    title: Self-registered AI clients are limited to known hosts
+    description: "Dynamic client registration lets any AI client register itself; limiting redirect hosts stops a malicious client from receiving tokens."
+    category: AiAgents
+    severity: high
+    frameworks:
+      - { framework: owasp-asvs-5.0, ref: "V10" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [oauth]
+      cel: >-
+        !oauth.clientIdMetadataDocuments.enabled ||
+        size(oauth.clientIdMetadataDocuments.allowedHosts) > 0
+    remediation:
+      kind: hosting
+      guidance: List the agent hosts you allow, for example Authorization__ClientRegistration__ClientIdMetadataDocuments__AllowedHosts__0=claude.ai.
+
+  - id: VC-AI-002
+    title: Every MCP tool that changes data needs approval
+    description: "An agent can be talked into calling a tool by text it reads (prompt injection). Approval keeps a person in the loop for every change."
+    category: AiAgents
+    severity: high
+    appliesTo: { asset: installation, whenModule: VirtoCommerce.MCP }
+    check:
+      facts: [mcp]
+      cel: mcp.tools.all(t, t.readOnly || t.requiresApproval || !t.enabled)
+    remediation:
+      kind: guided
+      guidance: Turn the tool off in Agent activity, or ask its module owner to mark it with McpRequiresApproval.
+
+  # Data protection
+  - id: VC-DATA-001
+    title: Secret settings are encrypted at rest
+    description: "Secret settings such as payment and SMTP passwords are readable by anyone with database access unless they're encrypted."
+    category: DataProtection
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "3.5.1" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [data]
+      cel: data.secureSettingsEncrypted
+    remediation:
+      kind: guided
+      guidance: Needs a platform version that encrypts SecureString settings.
+
+  - id: VC-DATA-002
+    title: The token signing key doesn't use the default password
+    description: "The default signing key password is public. With it an attacker who gets the key file can sign their own tokens."
+    category: DataProtection
+    severity: high
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "3.6.1" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: '!configuration.privateKeyPasswordIsDefault'
+    remediation:
+      kind: hosting
+      guidance: Set Auth__PrivateKeyPassword from a secret store; the default password is public.
+
+  - id: VC-DATA-003
+    title: Data protection keys are shared and kept outside the app folder
+    description: "When each instance keeps its own data protection keys, cookies and encrypted values break on scale-out, and keys in the app folder are lost or copied with it."
+    category: DataProtection
+    severity: low
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [data]
+      cel: data.dataProtectionKeysShared
+    remediation:
+      kind: hosting
+      guidance: Configure Redis (ConnectionStrings__RedisConnectionString) so every instance uses the same persisted keys.
+
+  # Monitoring and audit
+  - id: VC-AUD-001
+    title: Sign-in log is kept for 12 months
+    description: "Investigations and PCI DSS need at least 12 months of sign-in history; shorter retention deletes the evidence."
+    category: MonitoringAudit
+    severity: medium
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "10.5.1" }
+    appliesTo: { asset: installation }
+    check:
+      facts: [settings]
+      cel: settings.global["VirtoCommerce.Platform.Security.SignInLogRetentionDays"] >= 365
+    remediation:
+      kind: automatic
+      action: { type: setSetting, name: VirtoCommerce.Platform.Security.SignInLogRetentionDays, value: 365 }
+
+  # Modules and supply chain
+  - id: VC-SC-001
+    title: No installed module or package has a known vulnerability
+    description: "Known vulnerabilities in installed modules and libraries are the most common way in; attackers scan for them within days of publication."
+    category: ModulesSupplyChain
+    severity: from-advisory
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "6.3.3" }
+    appliesTo: { asset: package }
+    check:
+      kind: advisory           # evaluated by the advisory matcher against OSV records, not by CEL
+      sources: [osv, virto-public]
+    remediation:
+      kind: guided
+      guidance: Update to the fixed version named in the advisory.
+
+  - id: VC-SC-002
+    title: Modules can't be installed from the Backoffice in Production
+    description: "Installing modules from the Backoffice lets anyone with that permission run new code on the server."
+    category: ModulesSupplyChain
+    severity: medium
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: configuration.refreshProbingFolderOnStart == false
+    remediation:
+      kind: hosting
+      guidance: Deploy modules through CI with vc-build and set VirtoCommerce__RefreshProbingFolderOnStart=false.
+
+  # Hosting (attested)
+  - id: VC-HOST-001
+    title: Allowed hosts are set
+    description: "Without allowed hosts, a forged Host header can poison links in emails, such as password reset links."
+    category: Hosting
+    severity: high
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [installation]
+      cel: installation.allowedHosts != "*" && installation.allowedHosts != ""
+    remediation:
+      kind: hosting
+      guidance: Set AllowedHosts to the platform's host names, or filter the Host header at the proxy. Virto Cloud sets it.

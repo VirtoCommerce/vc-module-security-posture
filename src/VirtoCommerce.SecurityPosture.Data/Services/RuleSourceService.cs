@@ -1,0 +1,444 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.SecurityPosture.Core.Events;
+using VirtoCommerce.SecurityPosture.Core.Models;
+using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Models;
+using VirtoCommerce.SecurityPosture.Data.Repositories;
+using VirtoCommerce.SecurityPosture.Data.Sources;
+
+namespace VirtoCommerce.SecurityPosture.Data.Services;
+
+public class RuleSourceService(
+    SecurityPostureDbContext db,
+    IControlRegistry controlRegistry,
+    IDataProtectionProvider dataProtection,
+    IServiceProvider services,
+    IEventPublisher eventPublisher,
+    ISecurityPostureClock clock,
+    ILogger<RuleSourceService> logger) : IRuleSourceService
+{
+    public const string BuiltinSourceId = "builtin";
+    public const string CustomSourceId = "custom";
+    public const string CustomPackId = "custom-rules";
+    private const string ProtectorPurpose = "VirtoCommerce.SecurityPosture.RuleSourceToken";
+
+    private IDataProtector Protector => dataProtection.CreateProtector(ProtectorPurpose);
+
+    public async Task<IList<RuleSource>> GetSourcesAsync()
+    {
+        var items = await db.RuleSources.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Name).ToListAsync();
+        return items.Select(x => x.ToModel()).ToList();
+    }
+
+    public async Task<RuleSource> SaveSourceAsync(RuleSource source, string actor)
+    {
+        if (string.IsNullOrWhiteSpace(source.Name)) throw new InvalidOperationException("Give the source a name.");
+        if (source.Kind is RuleSourceKind.Builtin) throw new InvalidOperationException("The built-in source can't be changed.");
+        if (source.Kind is RuleSourceKind.GitHubRepository && (source.Location?.Split('/').Length != 2))
+        {
+            throw new InvalidOperationException("For a GitHub repository, give the location as owner/repository, for example VirtoCommerce/security-posture-rules.");
+        }
+        var entity = source.Id is null ? null : await db.RuleSources.FirstOrDefaultAsync(x => x.Id == source.Id);
+        if (entity is null)
+        {
+            entity = new RuleSourceEntity { Id = source.Id ?? Guid.NewGuid().ToString("N"), CreatedBy = actor, CreatedDate = clock.UtcNow };
+            db.RuleSources.Add(entity);
+        }
+        else if (entity.IsSystem && entity.Kind == nameof(RuleSourceKind.Builtin))
+        {
+            throw new InvalidOperationException("The built-in source can't be changed.");
+        }
+        entity.Name = source.Name.Trim();
+        entity.Kind = source.Kind.ToString();
+        entity.Location = source.Location?.Trim();
+        entity.Path = source.Path?.Trim();
+        entity.Ref = string.IsNullOrWhiteSpace(source.Ref) ? null : source.Ref.Trim();
+        entity.Enabled = source.Enabled;
+        entity.AutoActivate = source.AutoActivate;
+        entity.Priority = source.Priority;
+        if (source.Token is not null)
+        {
+            entity.ProtectedToken = source.Token.Length == 0 ? null : Protector.Protect(source.Token);
+        }
+        entity.ModifiedBy = actor;
+        entity.ModifiedDate = clock.UtcNow;
+        await db.SaveChangesAsync();
+        return entity.ToModel();
+    }
+
+    public async Task DeleteSourceAsync(string id)
+    {
+        var entity = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Source not found.");
+        if (entity.IsSystem) throw new InvalidOperationException("A system source can be turned off but not deleted.");
+        var versions = await db.RulePackVersions.Where(x => x.SourceId == id).ToListAsync();
+        db.RulePackVersions.RemoveRange(versions);
+        db.Advisories.RemoveRange(await db.Advisories.Where(x => x.SourceId == id).ToListAsync());
+        db.RuleSources.Remove(entity);
+        await db.SaveChangesAsync();
+        controlRegistry.Invalidate();
+    }
+
+    public async Task EnsureBuiltinAsync()
+    {
+        var source = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == BuiltinSourceId);
+        if (source is null)
+        {
+            db.RuleSources.Add(new RuleSourceEntity
+            {
+                Id = BuiltinSourceId, Name = "Virto best practices (built in)", Kind = nameof(RuleSourceKind.Builtin), Enabled = true,
+                IsSystem = true, Priority = 100, CreatedBy = "Security Posture", CreatedDate = clock.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+        if (!await db.RuleSources.AnyAsync(x => x.Id == CustomSourceId))
+        {
+            db.RuleSources.Add(new RuleSourceEntity
+            {
+                Id = CustomSourceId, Name = "Custom rules", Kind = nameof(RuleSourceKind.LocalFolder), Location = null, Enabled = true,
+                IsSystem = true, Priority = 200, CreatedBy = "Security Posture", CreatedDate = clock.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+        await CheckAsync(BuiltinSourceId);
+    }
+
+    public async Task CheckAllAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var id in await db.RuleSources.AsNoTracking().Where(x => x.Enabled && x.Id != CustomSourceId).Select(x => x.Id).ToListAsync(cancellationToken))
+        {
+            await CheckAsync(id, cancellationToken);
+        }
+    }
+
+    public async Task<RuleSource> CheckAsync(string sourceId, CancellationToken cancellationToken = default)
+    {
+        var entity = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == sourceId, cancellationToken) ?? throw new InvalidOperationException("Source not found.");
+        var source = entity.ToModel();
+        var token = string.IsNullOrEmpty(entity.ProtectedToken) ? null : Protector.Unprotect(entity.ProtectedToken);
+        var messages = new List<string>();
+        try
+        {
+            var reader = services.GetRequiredService<SourceReader>();
+            var content = await reader.ReadAsync(source, token, cancellationToken);
+            foreach (var pack in content.Packs)
+            {
+                messages.Add(await StageAsync(source, pack.Content, pack.Name, cancellationToken));
+            }
+            if (content.Advisories.Count > 0 || source.Kind is RuleSourceKind.Osv or RuleSourceKind.GitHubAdvisories)
+            {
+                await UpsertAdvisoriesAsync(source.Id, content.Advisories, replace: source.Kind is RuleSourceKind.Osv or RuleSourceKind.GitHubAdvisories);
+                messages.Add($"{content.Advisories.Count} advisories.");
+            }
+            if (content.ExploitedCves.Count > 0)
+            {
+                var marked = await MarkExploitedAsync(content.ExploitedCves);
+                messages.Add($"{content.ExploitedCves.Count} exploited vulnerabilities known; {marked} advisories marked exploited.");
+            }
+            if (content.Packs.Count == 0 && content.Advisories.Count == 0 && content.ExploitedCves.Count == 0)
+            {
+                messages.Add("Nothing new.");
+            }
+            entity.LastCheckSucceeded = true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Security Posture: source {Source} check failed", source.Name);
+            messages.Add(ex.Message);
+            entity.LastCheckSucceeded = false;
+        }
+        entity.LastCheckedDate = clock.UtcNow;
+        var status = string.Join(" ", messages.Where(m => !string.IsNullOrEmpty(m)));
+        entity.LastStatus = status.Length > 2000 ? status[..2000] : status;
+        await db.SaveChangesAsync(cancellationToken);
+        return entity.ToModel();
+    }
+
+    private async Task<string> StageAsync(RuleSource source, string content, string name, CancellationToken cancellationToken)
+    {
+        ParsedRulePack pack;
+        try
+        {
+            pack = RulePackParser.Parse(content);
+        }
+        catch (Exception ex)
+        {
+            return $"{name} rejected: {ex.Message}";
+        }
+        var known = await db.RulePackVersions.FirstOrDefaultAsync(x => x.PackId == pack.Id && x.Version == pack.Version && x.SourceId == source.Id, cancellationToken);
+        if (known is not null)
+        {
+            if (known.Sha256 != pack.Sha256 && known.State != nameof(RulePackState.Rejected))
+            {
+                return $"{pack.Id} {pack.Version} changed without a new version number and was ignored; publish it as a new version.";
+            }
+            return string.Empty;
+        }
+        var active = await db.RulePackVersions.AsNoTracking().FirstOrDefaultAsync(x => x.PackId == pack.Id && x.State == nameof(RulePackState.Active), cancellationToken);
+        var entity = new RulePackVersionEntity
+        {
+            Id = Guid.NewGuid().ToString("N"), SourceId = source.Id, SourceName = source.Name, PackId = pack.Id, Version = pack.Version,
+            Title = pack.Title, Publisher = pack.Publisher, Sha256 = pack.Sha256, ControlCount = pack.Controls.Count, Content = content,
+            CreatedBy = "Security Posture", CreatedDate = clock.UtcNow,
+        };
+        if (active is not null && RulePackParser.CompareVersions(pack.Version, active.Version) <= 0)
+        {
+            entity.State = nameof(RulePackState.Rejected);
+            entity.RejectReason = $"Version {pack.Version} is not newer than the active {active.Version}.";
+            db.RulePackVersions.Add(entity);
+            await db.SaveChangesAsync(cancellationToken);
+            return $"{pack.Id} {pack.Version} rejected: not newer than {active.Version}.";
+        }
+        entity.State = nameof(RulePackState.Staged);
+        entity.DiffJson = Json.Write(await ComputeDiffAsync(pack, active, cancellationToken));
+        // A reviewer only sees the newest waiting version of a pack: older staged versions of it are superseded.
+        var older = await db.RulePackVersions.Where(x => x.PackId == pack.Id && x.State == nameof(RulePackState.Staged)).ToListAsync(cancellationToken);
+        foreach (var previous in older.Where(x => RulePackParser.CompareVersions(x.Version, pack.Version) < 0))
+        {
+            previous.State = nameof(RulePackState.Superseded);
+            previous.RejectReason = $"Replaced by {pack.Version} before anyone activated it.";
+        }
+        db.RulePackVersions.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+        if (source.Kind == RuleSourceKind.Builtin || (source.AutoActivate && source.Id != CustomSourceId))
+        {
+            await ActivateAsync(entity.Id, "Security Posture");
+            return $"{pack.Id} {pack.Version} activated.";
+        }
+        return $"{pack.Id} {pack.Version} staged for review.";
+    }
+
+    /// <summary>The parts of a control that differ between two pack versions, in words a reviewer reads.</summary>
+    internal static IList<string> ChangedParts(Control before, Control after)
+    {
+        var parts = new List<string>();
+        void Compare(string name, object a, object b)
+        {
+            if (Json.Write(a) != Json.Write(b)) parts.Add(name);
+        }
+        Compare("title", before.Title, after.Title);
+        Compare("description", before.Description, after.Description);
+        Compare("severity", before.Severity, after.Severity);
+        Compare("category", before.Category, after.Category);
+        Compare("check", before.Check, after.Check);
+        Compare("parameters", before.Parameters, after.Parameters);
+        Compare("scope", before.AppliesTo, after.AppliesTo);
+        Compare("fix", before.Remediation, after.Remediation);
+        Compare("framework mapping", before.Frameworks, after.Frameworks);
+        return parts;
+    }
+
+    private async Task<PackDiff> ComputeDiffAsync(ParsedRulePack pack, RulePackVersionEntity active, CancellationToken cancellationToken)
+    {
+        var diff = new PackDiff { PreviousVersion = active?.Version };
+        var oldControls = active is null ? new List<Control>() : RulePackParser.Parse(active.Content).Controls.ToList();
+        var oldMap = oldControls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var newMap = pack.Controls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        diff.Added = newMap.Keys.Except(oldMap.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+        diff.Removed = oldMap.Keys.Except(newMap.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+        // Compare what the rule says, not the pack stamp every control carries (its pack version always differs).
+        foreach (var id in newMap.Keys.Intersect(oldMap.Keys, StringComparer.OrdinalIgnoreCase))
+        {
+            var parts = ChangedParts(oldMap[id], newMap[id]);
+            if (parts.Count == 0) continue;
+            diff.Changed.Add(id);
+            diff.ChangeNotes.Add($"{id}: {string.Join(", ", parts)}");
+        }
+
+        try
+        {
+            // Dry run of both versions on the current facts.
+            var collector = services.GetRequiredService<IFactCollector>();
+            var evaluator = services.GetRequiredService<IRuleEvaluator>();
+            var emulator = services.GetRequiredService<IEmulatorService>();
+            var profile = await services.GetRequiredService<IProfileService>().GetDefaultAsync();
+            var facts = await collector.CollectAsync(await emulator.GetActiveScenarioIdAsync(), cancellationToken);
+            var all = await controlRegistry.GetActiveControlsAsync();
+            var current = all.ToList();
+            var proposed = all.Where(c => !string.Equals(c.PackId, pack.Id, StringComparison.OrdinalIgnoreCase)).Concat(pack.Controls).ToList();
+            var (scoreBefore, failingBefore) = DryRun(current, facts, evaluator, profile);
+            var (scoreAfter, failingAfter) = DryRun(proposed, facts, evaluator, profile);
+            diff.ScoreBefore = scoreBefore;
+            diff.ScoreAfter = scoreAfter;
+            diff.FindingsToOpen = failingAfter.Except(failingBefore).Count();
+            diff.FindingsToClose = failingBefore.Except(failingAfter).Count();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Security Posture: dry run of pack {Pack} failed", pack.Id);
+        }
+        return diff;
+    }
+
+    private static (int Score, HashSet<string> Failing) DryRun(IList<Control> controls, IDictionary<string, object> facts, IRuleEvaluator evaluator, Profile profile)
+    {
+        var assessment = new Assessment();
+        foreach (var control in controls.Where(c => c.Check.Kind != "advisory"))
+        {
+            foreach (var r in evaluator.Evaluate(control, facts, profile.Overrides.FirstOrDefault(o => o.ControlId == control.Id)))
+            {
+                assessment.Results.Add(r);
+            }
+        }
+        ScoreCalculator.Apply(assessment, controls, profile);
+        return (assessment.Score, assessment.Results.Where(r => r.Outcome == CheckOutcome.Fail).Select(r => $"{r.ControlId}|{r.AssetKey}").ToHashSet());
+    }
+
+    public async Task<IList<RulePackVersion>> GetPackVersionsAsync(bool includeContent = false)
+    {
+        var items = await db.RulePackVersions.AsNoTracking().OrderBy(x => x.State == nameof(RulePackState.Staged) ? 0 : x.State == nameof(RulePackState.Active) ? 1 : 2)
+            .ThenByDescending(x => x.CreatedDate).Take(200).ToListAsync();
+        return items.Select(x => x.ToModel(includeContent)).ToList();
+    }
+
+    public async Task<RulePackVersion> GetPackVersionAsync(string id) =>
+        (await db.RulePackVersions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id))?.ToModel(true);
+
+    public async Task<RulePackVersion> ActivateAsync(string versionId, string actor)
+    {
+        var version = await db.RulePackVersions.FirstOrDefaultAsync(x => x.Id == versionId) ?? throw new InvalidOperationException("Pack version not found.");
+        if (version.State is not (nameof(RulePackState.Staged) or nameof(RulePackState.Superseded)))
+        {
+            throw new InvalidOperationException($"{version.PackId} {version.Version} is {version.State}; only a staged or superseded version can be activated.");
+        }
+        if (version.SourceId == CustomSourceId && string.Equals(version.CreatedBy, actor, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("You wrote this custom rule; another person must activate it.");
+        }
+        foreach (var previous in await db.RulePackVersions.Where(x => x.PackId == version.PackId && x.State == nameof(RulePackState.Active)).ToListAsync())
+        {
+            previous.State = nameof(RulePackState.Superseded);
+        }
+        // Waiting versions that are not newer than the one activated can no longer be activated: stop offering them.
+        var waiting = await db.RulePackVersions.Where(x => x.PackId == version.PackId && x.State == nameof(RulePackState.Staged) && x.Id != version.Id).ToListAsync();
+        foreach (var stale in waiting.Where(x => RulePackParser.CompareVersions(x.Version, version.Version) <= 0))
+        {
+            stale.State = nameof(RulePackState.Superseded);
+            stale.RejectReason = $"{version.Version} was activated instead.";
+        }
+        version.State = nameof(RulePackState.Active);
+        version.ActivatedBy = actor;
+        version.ActivatedDate = clock.UtcNow;
+        await db.SaveChangesAsync();
+        controlRegistry.Invalidate();
+        var model = version.ToModel(false);
+        await eventPublisher.Publish(new RulePackActivatedEvent(model));
+        return model;
+    }
+
+    public async Task<RulePackVersion> DismissAsync(string versionId, string actor, string reason)
+    {
+        var version = await db.RulePackVersions.FirstOrDefaultAsync(x => x.Id == versionId) ?? throw new InvalidOperationException("Pack version not found.");
+        if (version.State != nameof(RulePackState.Staged)) throw new InvalidOperationException("Only a staged version can be dismissed.");
+        version.State = nameof(RulePackState.Dismissed);
+        version.RejectReason = reason;
+        version.ModifiedBy = actor;
+        version.ModifiedDate = clock.UtcNow;
+        await db.SaveChangesAsync();
+        return version.ToModel(false);
+    }
+
+    /// <summary>Custom rules live in one organization pack; each save stages a new version that another person activates.</summary>
+    public async Task<RulePackVersion> SaveCustomRuleAsync(Control control, string actor)
+    {
+        if (string.IsNullOrWhiteSpace(control.Id) || !control.Id.StartsWith("CUSTOM-", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("A custom rule id starts with CUSTOM-, for example CUSTOM-001.");
+        }
+        var evaluator = services.GetRequiredService<IRuleEvaluator>();
+        var test = evaluator.Test(control.Check.Cel, new Dictionary<string, object>(), null);
+        if (!test.Valid && test.Error?.Contains("compile", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            throw new InvalidOperationException("The CEL expression doesn't compile: " + test.Error);
+        }
+        var latest = await db.RulePackVersions.AsNoTracking().Where(x => x.PackId == CustomPackId)
+            .OrderByDescending(x => x.CreatedDate).FirstOrDefaultAsync();
+        var controls = latest is null ? new List<Control>() : RulePackParser.Parse(latest.Content).Controls.ToList();
+        controls.RemoveAll(c => string.Equals(c.Id, control.Id, StringComparison.OrdinalIgnoreCase));
+        control.Remediation ??= new ControlRemediation { Kind = "guided" };
+        control.AppliesTo ??= new ControlScope();
+        controls.Add(control);
+        var version = latest is null ? "1.0.0" : BumpPatch(latest.Version);
+        var content = CustomPackWriter.Write(CustomPackId, version, "Custom rules", actor, controls);
+        var source = (await db.RuleSources.AsNoTracking().FirstAsync(x => x.Id == CustomSourceId)).ToModel();
+        await StageAsync(source, content, CustomPackId, CancellationToken.None);
+        var staged = await db.RulePackVersions.FirstAsync(x => x.PackId == CustomPackId && x.Version == version);
+        staged.CreatedBy = actor;
+        await db.SaveChangesAsync();
+        return staged.ToModel(false);
+    }
+
+    private static string BumpPatch(string version)
+    {
+        var parts = version.Split('.');
+        if (parts.Length == 3 && int.TryParse(parts[2], out var p)) return $"{parts[0]}.{parts[1]}.{p + 1}";
+        return version + ".1";
+    }
+
+    public async Task<IList<Advisory>> GetAdvisoriesAsync() =>
+        (await db.Advisories.AsNoTracking().OrderByDescending(x => x.Severity).ThenBy(x => x.Id).Take(500).ToListAsync()).Select(x => x.ToModel()).ToList();
+
+    private async Task UpsertAdvisoriesAsync(string sourceId, IList<Advisory> advisories, bool replace)
+    {
+        if (replace)
+        {
+            db.Advisories.RemoveRange(await db.Advisories.Where(x => x.SourceId == sourceId).ToListAsync());
+            await db.SaveChangesAsync();
+        }
+        foreach (var advisory in advisories.GroupBy(a => (a.Id, a.PackageName)).Select(g => g.First()))
+        {
+            var key = $"{advisory.Id}|{advisory.PackageName}";
+            var id = key.Length > 128 ? key[..128] : key;
+            var existing = await db.Advisories.FirstOrDefaultAsync(x => x.Id == id);
+            advisory.SourceId = sourceId;
+            if (existing is null)
+            {
+                var entity = AdvisoryEntity.FromModel(advisory);
+                entity.Id = id;
+                db.Advisories.Add(entity);
+            }
+            else
+            {
+                existing.Summary = advisory.Summary; existing.Severity = (int)advisory.Severity; existing.Fixed = advisory.Fixed;
+                existing.Introduced = advisory.Introduced; existing.AliasesJson = Json.Write(advisory.Aliases); existing.Url = advisory.Url;
+            }
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<int> MarkExploitedAsync(ISet<string> cves)
+    {
+        var count = 0;
+        foreach (var advisory in await db.Advisories.ToListAsync())
+        {
+            var aliases = Json.Read<List<string>>(advisory.AliasesJson);
+            var exploited = aliases.Any(cves.Contains);
+            if (exploited != advisory.Exploited)
+            {
+                advisory.Exploited = exploited;
+            }
+            if (exploited) count++;
+        }
+        await db.SaveChangesAsync();
+        return count;
+    }
+
+    internal static string ReadEmbedded(string name)
+    {
+        var assembly = Assembly.GetExecutingAssembly();
+        var resource = assembly.GetManifestResourceNames().First(n => n.EndsWith(name, StringComparison.OrdinalIgnoreCase));
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+}

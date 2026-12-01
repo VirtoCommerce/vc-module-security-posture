@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.Platform.Core.Security;
+using VirtoCommerce.Platform.Core.Settings;
+using VirtoCommerce.SecurityPosture.Core.Events;
+using VirtoCommerce.SecurityPosture.Core.Models;
+using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Models;
+using VirtoCommerce.SecurityPosture.Data.Repositories;
+
+namespace VirtoCommerce.SecurityPosture.Data.Services;
+
+/// <summary>Fixes with four-eyes approval: preview, approve, apply with a precondition, verify, roll back.</summary>
+public class ChangeRequestService(
+    SecurityPostureDbContext db,
+    IControlRegistry controlRegistry,
+    IServiceProvider services,
+    ISettingsManager settingsManager,
+    IEmulatorService emulator,
+    IEventPublisher eventPublisher,
+    ISecurityPostureClock clock) : IChangeRequestService
+{
+    public async Task<ChangeRequest> PreviewAsync(string findingId)
+    {
+        var finding = (await db.Findings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == findingId))?.ToModel(new Finding())
+            ?? throw new InvalidOperationException("Finding not found.");
+        var control = await controlRegistry.GetControlAsync(finding.ControlId)
+            ?? throw new InvalidOperationException($"Control {finding.ControlId} is not active.");
+        var action = control.Remediation?.Action;
+        if (control.Remediation?.GetKind() != RemediationKind.Automatic || action is null)
+        {
+            throw new InvalidOperationException("This finding has no automatic fix; follow the guidance instead.");
+        }
+        var change = new ChangeRequest
+        {
+            FindingId = finding.Id, ControlId = control.Id, Title = control.Title, ActionType = action.Type, Risk = control.Remediation.Risk,
+            ScoreGain = ScoreCalculator.Points(finding.Severity), State = ChangeState.PendingApproval,
+        };
+        var simulated = !string.IsNullOrEmpty(finding.ScenarioId);
+        switch (action.Type)
+        {
+            case "setSetting":
+                change.TargetName = action.Name;
+                change.BeforeValue = simulated ? EmulatedValue(finding, action.Name) : await ReadSettingAsync(action.Name, null, null);
+                change.AfterValue = Convert.ToString(action.Value);
+                change.BlastRadius = "Global setting: applies to every user and store.";
+                break;
+            case "setObjectSetting":
+                change.TargetName = action.Name;
+                change.TargetObjectType = action.ObjectType;
+                change.TargetObjectId = finding.AssetKey;
+                change.BeforeValue = simulated ? EmulatedValue(finding, action.Name) : await ReadSettingAsync(action.Name, action.ObjectType, finding.AssetKey);
+                change.AfterValue = Convert.ToString(action.Value);
+                change.BlastRadius = $"{action.ObjectType} {finding.AssetName} only.";
+                break;
+            case "deactivateApiKey":
+                change.TargetName = "API key";
+                change.TargetObjectType = "ApiKey";
+                change.TargetObjectId = finding.AssetKey;
+                change.BeforeValue = "Active";
+                change.AfterValue = "Inactive";
+                change.BlastRadius = $"Integrations that use {finding.AssetName} stop working until they get a new key.";
+                break;
+            case "lockUser":
+                change.TargetName = "User";
+                change.TargetObjectType = "User";
+                change.TargetObjectId = finding.AssetKey;
+                change.BeforeValue = "Can sign in";
+                change.AfterValue = "Locked";
+                change.BlastRadius = $"{finding.AssetName} can't sign in until unlocked.";
+                break;
+            default:
+                throw new InvalidOperationException($"Action {action.Type} is not supported.");
+        }
+        return change;
+    }
+
+    public async Task<ChangeRequest> ProposeAsync(ChangeProposal proposal, string requester, string via)
+    {
+        var pending = await db.ChangeRequests.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.FindingId == proposal.FindingId && x.State == nameof(ChangeState.PendingApproval));
+        if (pending is not null)
+        {
+            return pending.ToModel();
+        }
+        var change = await PreviewAsync(proposal.FindingId);
+        var now = clock.UtcNow;
+        change.Id = Guid.NewGuid().ToString("N");
+        change.Number = $"CR-{(await db.ChangeRequests.CountAsync()) + 1:0000}";
+        change.RequestedBy = requester;
+        change.RequestedVia = via ?? "Backoffice";
+        change.Reason = proposal.Reason;
+        change.IdempotencyKey = $"{proposal.FindingId}|{change.ActionType}|{change.AfterValue}";
+        change.CreatedBy = requester;
+        change.CreatedDate = now;
+        db.ChangeRequests.Add(new ChangeRequestEntity().FromModel(change));
+
+        var finding = await db.Findings.FirstAsync(x => x.Id == proposal.FindingId);
+        var from = finding.State;
+        finding.State = nameof(FindingState.FixProposed);
+        AddEvent(finding.Id, "FixProposed", from, finding.State, requester, via, $"{change.Number}: {change.TargetName} {change.BeforeValue} → {change.AfterValue}");
+        await db.SaveChangesAsync();
+        await eventPublisher.Publish(new ChangeRequestStateChangedEvent(change));
+        return change;
+    }
+
+    public async Task<ChangeRequest> ApproveAsync(string id, string approver, string comment)
+    {
+        var entity = await db.ChangeRequests.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Change request not found.");
+        if (entity.State != nameof(ChangeState.PendingApproval))
+        {
+            throw new InvalidOperationException($"{entity.Number} is {entity.State}; only a pending change can be approved.");
+        }
+        if (string.Equals(entity.RequestedBy, approver, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"{entity.Number} was requested by you; another person must approve it.");
+        }
+        var finding = await db.Findings.FirstAsync(x => x.Id == entity.FindingId);
+        var now = clock.UtcNow;
+        entity.ApprovedBy = approver;
+        entity.DecidedDate = now;
+        entity.ModifiedBy = approver;
+        entity.ModifiedDate = now;
+
+        try
+        {
+            if (!string.IsNullOrEmpty(finding.ScenarioId))
+            {
+                emulator.MarkFixed(finding.ScenarioId, finding.ControlId, finding.AssetKey);
+            }
+            else
+            {
+                await ApplyAsync(entity);
+            }
+            entity.State = nameof(ChangeState.Applied);
+            entity.AppliedDate = now;
+            var from = finding.State;
+            finding.State = nameof(FindingState.Fixed);
+            AddEvent(finding.Id, "FixApplied", from, finding.State, approver, null, $"{entity.Number} approved and applied." + (string.IsNullOrEmpty(comment) ? "" : " " + comment));
+        }
+        catch (Exception ex)
+        {
+            entity.State = nameof(ChangeState.Failed);
+            entity.Error = ex.Message;
+            AddEvent(finding.Id, "FixFailed", finding.State, finding.State, approver, null, $"{entity.Number} failed: {ex.Message}");
+        }
+        await db.SaveChangesAsync();
+
+        if (entity.State == nameof(ChangeState.Applied))
+        {
+            // Verify with a targeted re-check (a full assessment is cheap enough and keeps one code path).
+            var assessments = services.GetRequiredService<IAssessmentService>();
+            await assessments.RunAsync(AssessmentTriggers.Change, $"change:{entity.Id}", approver);
+            var refreshed = await db.Findings.AsNoTracking().FirstAsync(x => x.Id == entity.FindingId);
+            if (refreshed.State == nameof(FindingState.Resolved))
+            {
+                entity.State = nameof(ChangeState.Verified);
+                await db.SaveChangesAsync();
+            }
+        }
+        var model = entity.ToModel();
+        await eventPublisher.Publish(new ChangeRequestStateChangedEvent(model));
+        return model;
+    }
+
+    public async Task<ChangeRequest> RejectAsync(string id, string approver, string comment)
+    {
+        var entity = await db.ChangeRequests.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Change request not found.");
+        if (entity.State != nameof(ChangeState.PendingApproval))
+        {
+            throw new InvalidOperationException($"{entity.Number} is {entity.State}; only a pending change can be rejected.");
+        }
+        entity.State = nameof(ChangeState.Rejected);
+        entity.ApprovedBy = approver;
+        entity.DecidedDate = clock.UtcNow;
+        entity.Reason = string.IsNullOrEmpty(comment) ? entity.Reason : comment;
+        var finding = await db.Findings.FirstAsync(x => x.Id == entity.FindingId);
+        if (finding.State == nameof(FindingState.FixProposed))
+        {
+            finding.State = nameof(FindingState.InProgress);
+        }
+        AddEvent(finding.Id, "FixRejected", nameof(FindingState.FixProposed), finding.State, approver, null, $"{entity.Number} rejected" + (string.IsNullOrEmpty(comment) ? "." : $": {comment}"));
+        await db.SaveChangesAsync();
+        var model = entity.ToModel();
+        await eventPublisher.Publish(new ChangeRequestStateChangedEvent(model));
+        return model;
+    }
+
+    public async Task<ChangeRequest> RollbackAsync(string id, string actor)
+    {
+        var entity = await db.ChangeRequests.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Change request not found.");
+        if (entity.State is not (nameof(ChangeState.Applied) or nameof(ChangeState.Verified)))
+        {
+            throw new InvalidOperationException($"{entity.Number} is {entity.State}; only an applied change can be rolled back.");
+        }
+        var finding = await db.Findings.FirstAsync(x => x.Id == entity.FindingId);
+        if (!string.IsNullOrEmpty(finding.ScenarioId))
+        {
+            emulator.UnmarkFixed(finding.ScenarioId, finding.ControlId, finding.AssetKey);
+        }
+        else
+        {
+            await RevertAsync(entity);
+        }
+        entity.State = nameof(ChangeState.RolledBack);
+        entity.ModifiedBy = actor;
+        entity.ModifiedDate = clock.UtcNow;
+        AddEvent(finding.Id, "FixRolledBack", finding.State, finding.State, actor, null, $"{entity.Number} rolled back to {entity.BeforeValue}.");
+        await db.SaveChangesAsync();
+        await services.GetRequiredService<IAssessmentService>().RunAsync(AssessmentTriggers.Change, $"rollback:{entity.Id}", actor);
+        var model = entity.ToModel();
+        await eventPublisher.Publish(new ChangeRequestStateChangedEvent(model));
+        return model;
+    }
+
+    public async Task<ChangeRequest> GetAsync(string id) => (await db.ChangeRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id))?.ToModel();
+
+    public async Task<GenericSearchResult<ChangeRequest>> SearchAsync(ChangeRequestSearchCriteria criteria)
+    {
+        var query = db.ChangeRequests.AsNoTracking();
+        if (criteria.States is { Count: > 0 })
+        {
+            var states = criteria.States.Select(s => s.ToString()).ToList();
+            query = query.Where(x => states.Contains(x.State));
+        }
+        if (!string.IsNullOrEmpty(criteria.FindingId)) query = query.Where(x => x.FindingId == criteria.FindingId);
+        var total = await query.CountAsync();
+        var items = await query.OrderBy(x => x.State == nameof(ChangeState.PendingApproval) ? 0 : 1).ThenByDescending(x => x.CreatedDate)
+            .Skip(criteria.Skip).Take(criteria.Take).ToListAsync();
+        return new GenericSearchResult<ChangeRequest> { TotalCount = total, Results = items.Select(x => x.ToModel()).ToList() };
+    }
+
+    /// <summary>The value the emulated facts give the setting, taken from the finding's evidence.</summary>
+    private static string EmulatedValue(Finding finding, string settingName)
+    {
+        var match = finding.Evidence?.FirstOrDefault(kv => kv.Key.EndsWith("." + settingName, StringComparison.OrdinalIgnoreCase));
+        return match?.Value is { } value ? Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) : "(emulated)";
+    }
+
+    private async Task<string> ReadSettingAsync(string name, string objectType, string objectId)
+    {
+        var setting = objectType is null
+            ? await settingsManager.GetObjectSettingAsync(name)
+            : await settingsManager.GetObjectSettingAsync(name, objectType, objectId);
+        return Convert.ToString(setting.Value ?? setting.DefaultValue);
+    }
+
+    private async Task ApplyAsync(ChangeRequestEntity change)
+    {
+        switch (change.ActionType)
+        {
+            case "setSetting":
+            case "setObjectSetting":
+                {
+                    var current = await ReadSettingAsync(change.TargetName, change.TargetObjectType, change.TargetObjectId);
+                    if (!string.Equals(current, change.BeforeValue, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException($"{change.TargetName} changed to '{current}' after the request; nothing was overwritten. Request the fix again.");
+                    }
+                    await WriteSettingAsync(change.TargetName, change.TargetObjectType, change.TargetObjectId, change.AfterValue);
+                    break;
+                }
+            case "deactivateApiKey":
+                await SetApiKeyActiveAsync(change.TargetObjectId, false);
+                break;
+            case "lockUser":
+                {
+                    using var scope = services.CreateScope();
+                    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+                    var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
+                    await userManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+                    break;
+                }
+            default:
+                throw new InvalidOperationException($"Action {change.ActionType} is not supported.");
+        }
+    }
+
+    private async Task RevertAsync(ChangeRequestEntity change)
+    {
+        switch (change.ActionType)
+        {
+            case "setSetting":
+            case "setObjectSetting":
+                await WriteSettingAsync(change.TargetName, change.TargetObjectType, change.TargetObjectId, change.BeforeValue);
+                break;
+            case "deactivateApiKey":
+                await SetApiKeyActiveAsync(change.TargetObjectId, true);
+                break;
+            case "lockUser":
+                {
+                    using var scope = services.CreateScope();
+                    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+                    var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
+                    await userManager.SetLockoutEndDateAsync(user, null);
+                    break;
+                }
+        }
+    }
+
+    private async Task WriteSettingAsync(string name, string objectType, string objectId, string value)
+    {
+        var setting = objectType is null
+            ? await settingsManager.GetObjectSettingAsync(name)
+            : await settingsManager.GetObjectSettingAsync(name, objectType, objectId);
+        setting.Value = setting.ValueType switch
+        {
+            SettingValueType.Boolean => bool.Parse(value),
+            SettingValueType.Integer or SettingValueType.PositiveInteger => int.Parse(value),
+            SettingValueType.Decimal => decimal.Parse(value),
+            _ => value,
+        };
+        await settingsManager.SaveObjectSettingsAsync([setting]);
+    }
+
+    private async Task SetApiKeyActiveAsync(string id, bool active)
+    {
+        using var scope = services.CreateScope();
+        var keys = scope.ServiceProvider.GetRequiredService<IUserApiKeyService>();
+        var key = await keys.GetApiKeyByIdAsync(id) ?? throw new InvalidOperationException("API key not found.");
+        key.IsActive = active;
+        await keys.SaveApiKeysAsync([key]);
+    }
+
+    private void AddEvent(string findingId, string type, string from, string to, string actor, string via, string comment)
+    {
+        db.FindingEvents.Add(new FindingEventEntity
+        {
+            Id = Guid.NewGuid().ToString("N"), FindingId = findingId, Type = type, FromState = from, ToState = to, Actor = actor,
+            ActorType = via?.StartsWith("MCP", StringComparison.OrdinalIgnoreCase) == true ? nameof(ActorType.Agent) : nameof(ActorType.User),
+            Client = via, Comment = comment, CreatedDate = clock.UtcNow,
+        });
+    }
+}

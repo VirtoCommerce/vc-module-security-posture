@@ -1,0 +1,111 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using VirtoCommerce.Platform.Core.Events;
+using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.Platform.Core.Security.Events;
+using VirtoCommerce.Platform.Core.Settings;
+using VirtoCommerce.Platform.Core.Settings.Events;
+using VirtoCommerce.SecurityPosture.Core;
+using VirtoCommerce.SecurityPosture.Core.Models;
+using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Repositories;
+
+namespace VirtoCommerce.SecurityPosture.Data.Jobs;
+
+public class ScheduledAssessmentPayload { }
+public class ChangeWatchPayload { }
+public class FeedCheckPayload { }
+public class MaintenancePayload { }
+
+/// <summary>Daily assessment of the default profile.</summary>
+public class ScheduledAssessmentJob(IAssessmentService assessments, ISettingsManager settings) : IBackgroundJobHandler<ScheduledAssessmentPayload>
+{
+    public async Task Execute(ScheduledAssessmentPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
+    {
+        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
+        await assessments.RunAsync(AssessmentTriggers.Schedule, $"schedule:{DateTime.UtcNow:yyyy-MM-dd}", "Security Posture", cancellationToken);
+    }
+}
+
+/// <summary>Collects facts every few minutes and assesses only when they changed: catches changes the platform publishes no event for
+/// (roles, API keys, OAuth apps, modules, configuration after a deployment).</summary>
+public class ChangeWatchJob(
+    IFactCollector collector,
+    IAssessmentService assessments,
+    IEmulatorService emulator,
+    SecurityPostureDbContext db,
+    ISettingsManager settings,
+    ILogger<ChangeWatchJob> logger) : IBackgroundJobHandler<ChangeWatchPayload>
+{
+    public async Task Execute(ChangeWatchPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
+    {
+        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
+        var scenarioId = await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
+        var facts = await collector.CollectAsync(scenarioId, cancellationToken);
+        var hash = collector.Hash(facts);
+        var last = await db.Assessments.AsNoTracking().Where(x => x.ScenarioId == scenarioId && x.FactsHash != null)
+            .OrderByDescending(x => x.CreatedDate).Select(x => x.FactsHash).FirstOrDefaultAsync(cancellationToken);
+        if (last == hash) return;
+        logger.LogInformation("Security Posture: installation facts changed, assessing");
+        await assessments.RunAsync(AssessmentTriggers.Change, $"facts:{hash}", "Security Posture", cancellationToken);
+    }
+}
+
+public class FeedCheckJob(IRuleSourceService sources, ISettingsManager settings) : IBackgroundJobHandler<FeedCheckPayload>
+{
+    public async Task Execute(FeedCheckPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
+    {
+        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.Rules.FeedCheckEnabled)) return;
+        await sources.CheckAllAsync(cancellationToken);
+    }
+}
+
+/// <summary>Expires risk acceptances and stale change requests; trims history past retention.</summary>
+public class MaintenanceJob(IRiskAcceptanceService risks, SecurityPostureDbContext db, ISettingsManager settings) : IBackgroundJobHandler<MaintenancePayload>
+{
+    public async Task Execute(MaintenancePayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
+    {
+        await risks.ExpireDueAsync();
+        var days = await settings.GetValueAsync<int>(ModuleConstants.Settings.General.RetentionDays);
+        var cutoff = DateTime.UtcNow.AddDays(-Math.Max(days, 30));
+        await db.Assessments.Where(x => x.CreatedDate < cutoff).ExecuteDeleteAsync(cancellationToken);
+        await db.UxEvents.Where(x => x.CreatedDate < cutoff).ExecuteDeleteAsync(cancellationToken);
+    }
+}
+
+/// <summary>Platform events that can change the posture: assess again (the facts hash makes repeated runs cheap no-ops).</summary>
+public class PostureChangeHandler(IServiceScopeFactory scopeFactory, ILogger<PostureChangeHandler> logger)
+    : IEventHandler<ObjectSettingChangedEvent>, IEventHandler<UserChangedEvent>
+{
+    public Task Handle(ObjectSettingChangedEvent message)
+    {
+        // The module's own settings (emulator, schedules) don't change the posture.
+        var relevant = message.ChangedEntries.Any(e => !(e.NewEntry?.Name ?? e.OldEntry?.Name ?? "").StartsWith("SecurityPosture.", StringComparison.OrdinalIgnoreCase));
+        return relevant ? RunAsync() : Task.CompletedTask;
+    }
+
+    public Task Handle(UserChangedEvent message) => RunAsync();
+
+    private async Task RunAsync()
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var emulator = scope.ServiceProvider.GetRequiredService<IEmulatorService>();
+            var collector = scope.ServiceProvider.GetRequiredService<IFactCollector>();
+            var assessments = scope.ServiceProvider.GetRequiredService<IAssessmentService>();
+            var scenarioId = await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
+            var hash = collector.Hash(await collector.CollectAsync(scenarioId, CancellationToken.None));
+            await assessments.RunAsync(AssessmentTriggers.Change, $"facts:{hash}", "Security Posture");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Security Posture: re-assessment after a platform change failed");
+        }
+    }
+}
