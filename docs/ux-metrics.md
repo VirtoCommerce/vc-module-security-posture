@@ -79,3 +79,14 @@ R3 checked the agent path as `elena.novak`: the four prompts answer in 10–31 m
 - During the shared database's connection outage, Findings showed "No open findings here" for a moment; it was the outage (the active scenario couldn't be read), not a state change. Stopping the five old test platforms cut the database connections from about 87 to 8.
 
 36 defects were found and fixed over ten iterations (R1-i0..i3, R2-i1..i3, R3-i1..i3); the list and the trade-offs are in the report (artifact "Security Posture R1 test run", covering releases 1–3).
+
+### Demo tour (in-app, for partner demos)
+
+Overview and Lab have **Demo tour**: 17 steps over the live screens (overview, findings, a finding, approvals, compliance, rules and the GitHub source, history, the MCP agent, Lab). Checked on platform-net10 at desktop width and at 375 px:
+
+- The Admin Shell's button reset removed the tour buttons' fill and padding; the selectors now have two classes.
+- A tall anchor (the findings list) pushed the caption over it; the spotlight is cut to leave room for the caption, and tall anchors scroll to the top.
+- On a phone the anchor was scrolled to the middle of the screen, under the bottom sheet; it now scrolls into the part above the sheet, and the sheet moves to the top for anchors at the end of a page.
+- With nothing waiting for approval the step had no anchor; it falls back to the Approvals screen. The GitHub step highlighted the last source instead of the GitHub one.
+
+The GitHub source on platform-net10 reaches GitHub and reports `rules/index.json was not found ... on dev` until the `rules/` folder is published.

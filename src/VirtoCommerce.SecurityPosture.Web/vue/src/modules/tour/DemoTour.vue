@@ -16,7 +16,7 @@
     <section
       ref="card"
       class="sp-tour__card"
-      :class="{ 'sp-tour__card--sheet': sheet }"
+      :class="{ 'sp-tour__card--sheet': sheet, 'sp-tour__card--top': sheetOnTop }"
       :style="cardStyle"
       role="dialog"
       aria-live="polite"
@@ -97,7 +97,7 @@ const GAP = 14;
 let frame = 0;
 function track() {
   if (tour.active) {
-    const el = tour.searching ? undefined : findAnchor(step.value.target);
+    const el = tour.searching ? undefined : findAnchor(step.value.target) ?? (step.value.fallback ? findAnchor(step.value.fallback) : undefined);
     const r = el?.getBoundingClientRect();
     const old = tour.rect;
     if (!r) tour.rect = undefined;
@@ -107,12 +107,24 @@ function track() {
   frame = requestAnimationFrame(track);
 }
 
+// on a phone the sheet moves to the top when the anchor sits at the end of the page and can't scroll above it
+const sheetOnTop = computed(() => {
+  const r = tour.rect;
+  const h = cardSize.value.h + GAP + PAD;
+  return sheet.value && !!r && r.top > viewport.value.h - h && r.top > h;
+});
+
 // the visible part of the anchor, so a tall list doesn't push the spotlight off screen
 const visible = computed(() => {
   const r = tour.rect;
   if (!r) return undefined;
-  const bottomLimit = sheet.value ? viewport.value.h - cardSize.value.h - GAP : viewport.value.h;
-  const top = Math.max(r.top, 4);
+  const top = Math.max(r.top, sheetOnTop.value ? cardSize.value.h + GAP + 2 * PAD : 4);
+  // leave room for the caption: under the sheet on a phone, below the spotlight on a desktop
+  const bottomLimit = sheetOnTop.value
+    ? viewport.value.h
+    : sheet.value
+      ? viewport.value.h - cardSize.value.h - GAP
+      : Math.max(top + 120, viewport.value.h - cardSize.value.h - 2 * GAP - PAD);
   const bottom = Math.min(r.bottom, bottomLimit - 4);
   if (bottom - top < 24) return { left: r.left, top, width: r.width, height: Math.max(24, r.height) };
   return { left: r.left, top, width: r.width, height: bottom - top };
@@ -236,6 +248,11 @@ onBeforeUnmount(() => {
       border-radius: 16px;
       transition: none;
     }
+
+    &--top {
+      top: calc(8px + env(safe-area-inset-top));
+      bottom: auto;
+    }
   }
 
   &__head {
@@ -251,7 +268,8 @@ onBeforeUnmount(() => {
     color: var(--sp-tour-accent);
   }
 
-  &__close {
+  // two classes: the Admin Shell's `[dir] button` reset outranks a single class
+  & &__close {
     width: 32px;
     height: 32px;
     margin: -6px -8px 0 0;
@@ -310,7 +328,7 @@ onBeforeUnmount(() => {
     justify-content: flex-end;
   }
 
-  &__btn {
+  & &__btn {
     min-height: 36px;
     padding: 0 14px;
     border: 1px solid var(--sp-tour-border);

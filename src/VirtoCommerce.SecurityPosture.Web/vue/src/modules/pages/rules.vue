@@ -199,7 +199,8 @@
           <article
             v-for="s in sources"
             :key="s.id"
-            class="sp-card" data-tour="source"
+            class="sp-card"
+            :data-tour="s.kind === 'GitHubRepository' ? 'source-github' : 'source'"
           >
             <div class="sp-source__header">
               <h4>{{ s.name }}</h4>

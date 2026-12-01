@@ -13,6 +13,8 @@ type View = "overview" | "findings" | "finding" | "approvals" | "compliance" | "
 export interface TourStep {
   view: View;
   target: string;
+  /** shown when the target isn't there, e.g. nothing waits for approval */
+  fallback?: string;
   title: string;
   text: string;
   /** run after the screen opened, before the anchor is looked up */
@@ -91,6 +93,7 @@ export const STEPS: TourStep[] = [
   {
     view: "approvals",
     target: "approval",
+    fallback: "approvals-page",
     title: "Four-eyes approval",
     text: "Fixes and risk acceptances wait for a second person. The requester can't approve their own change; the approver sees the exact before and after.",
   },
@@ -115,7 +118,8 @@ export const STEPS: TourStep[] = [
   },
   {
     view: "rules",
-    target: "source",
+    target: "source-github",
+    fallback: "source",
     title: "Connected to GitHub",
     text: "Rule packs come from a GitHub repository, and GitHub Advisories, OSV and CISA KEV flag vulnerable module versions. Your own repository works the same way.",
     prepare: () => clickTab("Sources"),
@@ -174,13 +178,33 @@ async function open(view: View) {
   currentView = view;
 }
 
-/** the last visible match: with several blades open, the newest one is on the right */
+/** the first visible match: in a list (approvals, sources) the top item */
 export function findAnchor(name: string): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   });
-  return all[all.length - 1];
+  return all[0];
+}
+
+function scrollParent(el: HTMLElement): HTMLElement | undefined {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return undefined;
+}
+
+/** scrolls the anchor into the part of the screen the caption leaves free: above the bottom sheet on a phone;
+ *  a tall anchor starts at the top so its heading stays visible */
+function reveal(el: HTMLElement) {
+  const box = scrollParent(el);
+  const r = el.getBoundingClientRect();
+  const top = (box?.getBoundingClientRect().top ?? 0) + 12;
+  const bottom = window.innerWidth < 640 ? window.innerHeight - 260 : window.innerHeight - 24;
+  const free = bottom - top;
+  const wanted = r.height > free ? top : top + (free - r.height) / 2;
+  (box ?? document.scrollingElement ?? document.documentElement).scrollBy({ top: r.top - wanted, behavior: "smooth" });
 }
 
 export async function showStep(index: number) {
@@ -201,9 +225,10 @@ export async function showStep(index: number) {
       step.prepare();
       prepared = true;
     }
-    const el = findAnchor(step.target);
+    // the fallback counts only after a short wait, so a slow list still gets its own anchor
+    const el = findAnchor(step.target) ?? (step.fallback && Date.now() - started > 1500 ? findAnchor(step.fallback) : undefined);
     if (el) {
-      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      reveal(el);
       await new Promise((r) => setTimeout(r, 450));
       break;
     }
