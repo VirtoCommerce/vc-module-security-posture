@@ -240,13 +240,15 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
     {
         var baseUrl = string.IsNullOrEmpty(source.Location) ? "https://api.osv.dev" : source.Location.TrimEnd('/');
         var installed = await InstalledPackagesAsync(cancellationToken);
+        // shipped versions that don't run are asked about too: they run if the load order changes
+        var versions = await InstalledVersionsAsync(cancellationToken);
         using var client = Client(null);
         var ids = new HashSet<string>();
-        foreach (var batch in installed.Chunk(500))
+        foreach (var batch in versions.Chunk(500))
         {
             var body = JsonSerializer.Serialize(new
             {
-                queries = batch.Select(p => new { package = new { name = p.Key, ecosystem = "NuGet" }, version = p.Value }),
+                queries = batch.Select(p => new { package = new { name = p.Name, ecosystem = "NuGet" }, version = p.Version }),
             });
             using var response = await client.PostAsync(baseUrl + "/v1/querybatch", new StringContent(body, Encoding.UTF8, "application/json"), cancellationToken);
             response.EnsureSuccessStatusCode();
@@ -330,12 +332,21 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         }
     }
 
-    private async Task<IDictionary<string, string>> InstalledPackagesAsync(CancellationToken cancellationToken)
+    private async Task<IDictionary<string, string>> InstalledPackagesAsync(CancellationToken cancellationToken) =>
+        (await InstalledVersionsAsync(cancellationToken))
+            .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Version, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Every package version on disk: the one that runs first, then other versions modules ship.</summary>
+    private async Task<IList<(string Name, string Version)>> InstalledVersionsAsync(CancellationToken cancellationToken)
     {
         var list = (IList<object>)FactJson.Normalize(new { p = await packages.CollectAsync(cancellationToken) })["p"];
-        return list.OfType<IDictionary<string, object>>()
-            .GroupBy(p => p["name"].ToString(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First()["version"].ToString(), StringComparer.OrdinalIgnoreCase);
+        return list.OfType<IDictionary<string, object>>().SelectMany(p =>
+        {
+            var name = p["name"].ToString();
+            var others = p.TryGetValue("otherVersions", out var o) && o is IList<object> l ? l.OfType<IDictionary<string, object>>().Select(x => x["version"]?.ToString()) : [];
+            return new[] { p["version"]?.ToString() }.Concat(others).Where(v => !string.IsNullOrEmpty(v)).Distinct().Select(v => (name, v));
+        }).ToList();
     }
 
     private HttpClient Client(string token)

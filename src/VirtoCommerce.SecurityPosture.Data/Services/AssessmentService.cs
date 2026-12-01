@@ -441,36 +441,40 @@ public static class AdvisoryMatcher
     {
         var results = new List<CheckResult>();
         if (!facts.TryGetValue("packages", out var p) || p is not IList<object> packages) return results;
+        List<Advisory> Hits(string name, string version) => advisories.Where(a => string.Equals(a.PackageName, name, StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrEmpty(a.Introduced) || a.Introduced == "0" || RulePackParser.CompareVersions(version, a.Introduced) >= 0)
+            && (string.IsNullOrEmpty(a.Fixed) || RulePackParser.CompareVersions(version, a.Fixed) < 0)).ToList();
+
         foreach (var package in packages.OfType<IDictionary<string, object>>())
         {
             var name = package.TryGetValue("name", out var n) ? n?.ToString() : null;
             var version = package.TryGetValue("version", out var v) ? v?.ToString() : null;
             if (name is null || version is null) continue;
-            var hits = advisories.Where(a => string.Equals(a.PackageName, name, StringComparison.OrdinalIgnoreCase)
-                && (string.IsNullOrEmpty(a.Introduced) || a.Introduced == "0" || RulePackParser.CompareVersions(version, a.Introduced) >= 0)
-                && (string.IsNullOrEmpty(a.Fixed) || RulePackParser.CompareVersions(version, a.Fixed) < 0)).ToList();
-            // Report only vulnerable packages and the module-level packages, so the result list stays readable.
-            if (hits.Count == 0) continue;
-            var worst = hits.Max(h => h.Severity);
-            results.Add(new CheckResult
+            var owner = package.TryGetValue("module", out var mod) ? mod?.ToString() : null;
+            var source = package.TryGetValue("source", out var src) ? src?.ToString() : null;
+            var others = package.TryGetValue("otherVersions", out var o) && o is IList<object> list ? list.OfType<IDictionary<string, object>>().ToList() : [];
+            var othersText = others.Count == 0 ? null : string.Join(", ", others.Select(x => $"{x["version"]} ({x["module"]})"));
+
+            // Report only vulnerable packages, so the result list stays readable.
+            var hits = Hits(name, version);
+            if (hits.Count > 0)
             {
-                ControlId = control.Id,
-                AssetType = "package",
-                AssetKey = name,
-                AssetName = $"{name} {version}",
-                Outcome = CheckOutcome.Fail,
-                Detail = string.Join("; ", hits.Select(h => $"{h.Id}: {h.Summary} (fixed in {h.Fixed ?? "no fixed version"})")),
-                Evidence = new Dictionary<string, object>
-                {
-                    ["package"] = name,
-                    ["installedVersion"] = version,
-                    ["fixedIn"] = hits.Select(h => h.Fixed).Where(f => f is not null).OrderByDescending(f => f, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault(),
-                    ["advisory.ids"] = string.Join(", ", hits.Select(h => h.Id)),
-                    ["advisory.severity"] = worst.ToString(),
-                    ["advisory.exploited"] = hits.Any(h => h.Exploited),
-                    ["module"] = package.TryGetValue("module", out var mod) ? mod : null,
-                },
-            });
+                results.Add(Fail(control, name, $"{name} {version}", version, owner, source, othersText, hits, hits.Max(h => h.Severity),
+                    string.Join("; ", hits.Select(h => $"{h.Id}: {h.Summary} (fixed in {h.Fixed ?? "no fixed version"})"))));
+                continue;
+            }
+            // a vulnerable copy that a module ships but doesn't run: low, it only runs if the load order changes
+            foreach (var shipped in others)
+            {
+                var shippedVersion = shipped["version"]?.ToString();
+                var shippedHits = shippedVersion is null ? [] : Hits(name, shippedVersion);
+                if (shippedHits.Count == 0) continue;
+                var shippedBy = shipped["module"]?.ToString();
+                var rest = others.Where(x => x != shipped).Select(x => $"{x["version"]} ({x["module"]})").ToList();
+                results.Add(Fail(control, name, $"{name} {shippedVersion} shipped by {shippedBy}", shippedVersion, shippedBy, "shipped", rest.Count == 0 ? $"{version} runs" : $"{version} runs; also {string.Join(", ", rest)}", shippedHits, Severity.Low,
+                    $"{shippedBy} ships {name} {shippedVersion}, which has {string.Join(", ", shippedHits.Select(h => h.Id))}; {version} is the version that runs now. Update the module, or remove its copy."));
+                break;
+            }
         }
         if (results.Count == 0)
         {
@@ -482,4 +486,29 @@ public static class AdvisoryMatcher
         }
         return results;
     }
+
+    private static CheckResult Fail(Control control, string name, string assetName, string version, string owner, string source, string othersText,
+        List<Advisory> hits, Severity severity, string detail) => new()
+    {
+        ControlId = control.Id,
+        AssetType = "package",
+        AssetKey = name,
+        AssetName = assetName,
+        Outcome = CheckOutcome.Fail,
+        Detail = detail,
+        Evidence = new Dictionary<string, object>
+        {
+            ["package"] = name,
+            ["installedVersion"] = version,
+            ["fixedIn"] = hits.Select(h => h.Fixed).Where(f => f is not null).OrderByDescending(f => f, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault(),
+            ["advisory.ids"] = string.Join(", ", hits.Select(h => h.Id)),
+            ["advisory.severity"] = severity.ToString(),
+            ["advisory.exploited"] = hits.Any(h => h.Exploited),
+            // the module that brought this version, or platform / runtime
+            ["module"] = owner,
+            // loaded: runs in the process; deps or file: shipped, not loaded yet; shipped: an older copy next to the one that runs
+            ["foundIn"] = source,
+            ["otherShippedVersions"] = othersText,
+        },
+    };
 }

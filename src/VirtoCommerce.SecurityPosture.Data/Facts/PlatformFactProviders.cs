@@ -210,55 +210,49 @@ public class ModuleFactProvider(IModuleService moduleService) : IFactProvider
     }
 }
 
+/// <summary>
+/// Every library the platform runs with, as NuGet package name and version: the assemblies loaded in this process,
+/// the .NET and ASP.NET runtime, then what the platform's and the modules' deps.json files list.
+/// </summary>
 public class PackageFactProvider(IModuleService moduleService) : IFactProvider
 {
     public string Area => "packages";
 
     public Task<object> CollectAsync(CancellationToken cancellationToken)
     {
-        var packages = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var module in moduleService.GetInstalledModules())
+        var installed = moduleService.GetInstalledModules().ToList();
+        var folders = installed.Where(m => !string.IsNullOrEmpty(m.FullPhysicalPath)).Select(m => (m.Id, Path: Path.GetFullPath(m.FullPhysicalPath))).ToList();
+        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        var packages = new PackageList();
+
+        // what actually runs comes first, so its version wins over what deps.json files list
+        PackageScan.AddLoaded(packages, assemblies, PackageScan.RuntimeDirectory, AppContext.BaseDirectory, folders);
+        PackageScan.AddRuntime(packages, assemblies);
+        foreach (var depsFile in Directory.EnumerateFiles(AppContext.BaseDirectory, "*.deps.json"))
+        {
+            PackageScan.AddDeps(packages, depsFile, "platform", null);
+        }
+        foreach (var module in installed)
         {
             var version = module.Version.ToString();
             // the module's own assemblies are published as NuGet packages with the module's version
             foreach (var suffix in new[] { "Core", "Data" })
             {
-                var name = $"{module.Id}.{suffix}";
-                packages.TryAdd(name, new() { ["name"] = name, ["version"] = version, ["module"] = module.Id });
+                packages.Add($"{module.Id}.{suffix}", version, module.Id, "module");
             }
-            if (string.IsNullOrEmpty(module.FullPhysicalPath))
-            {
-                continue;
-            }
-            var bin = Path.Combine(module.FullPhysicalPath, "bin");
-            if (!Directory.Exists(bin))
+            var bin = string.IsNullOrEmpty(module.FullPhysicalPath) ? null : Path.Combine(module.FullPhysicalPath, "bin");
+            if (bin is null || !Directory.Exists(bin))
             {
                 continue;
             }
             foreach (var depsFile in Directory.EnumerateFiles(bin, "*.deps.json"))
             {
-                try
-                {
-                    using var doc = JsonDocument.Parse(File.ReadAllText(depsFile));
-                    if (!doc.RootElement.TryGetProperty("libraries", out var libraries)) continue;
-                    foreach (var lib in libraries.EnumerateObject())
-                    {
-                        var type = lib.Value.TryGetProperty("type", out var t) ? t.GetString() : null;
-                        var parts = lib.Name.Split('/');
-                        if (parts.Length != 2) continue;
-                        var isProject = type == "project";
-                        if (type != "package" && !isProject) continue;
-                        var packageVersion = isProject ? version : parts[1];
-                        packages.TryAdd(parts[0], new() { ["name"] = parts[0], ["version"] = packageVersion, ["module"] = module.Id });
-                    }
-                }
-                catch
-                {
-                    // unreadable deps.json: skip
-                }
+                PackageScan.AddDeps(packages, depsFile, module.Id, version);
             }
+            // a module packaged without deps.json still ships its libraries
+            PackageScan.AddFiles(packages, bin, module.Id);
         }
-        return Task.FromResult<object>(packages.Values.Cast<object>().ToList());
+        return Task.FromResult<object>(packages.ToFacts());
     }
 }
 
