@@ -19,11 +19,11 @@
           <span class="sp-findings__title">{{ item.title }}</span>
           <span class="sp-findings__meta">
             <span>{{ item.asset }}</span>
-            <span v-if="item.owner">· {{ item.owner }}</span>
+            <span v-if="item.owner">{{ item.owner }}</span>
             <span
               v-if="item.due"
               :class="{ 'sp-findings__late': item.pastDue }"
-              >· {{ item.pastDue ? "late" : "due" }} {{ item.due }}</span
+              >{{ item.pastDue ? "late" : "due" }} {{ item.due }}</span
             >
           </span>
         </span>
@@ -148,6 +148,11 @@ defineEmits<{ (e: "open", id: string): void }>();
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+
+    // the separator ends the item before it, so a wrapped line never starts with a dot
+    > span:not(:last-child)::after {
+      content: " ·";
+    }
   }
 
   &__late {

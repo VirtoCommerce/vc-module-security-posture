@@ -61,7 +61,8 @@ public class AssessmentService(
                     StartedDate = now, CompletedDate = now, Score = done.Score, CreatedBy = userName, CreatedDate = now,
                     Error = $"Already assessed by {done.Id}.",
                 };
-                await SaveNewAsync(skipped);
+                // Not stored: the change watch asks every few minutes, and a row that says "nothing changed" fills the
+                // table without telling anyone anything. The caller still learns the run was skipped.
                 return skipped;
             }
         }
@@ -312,6 +313,7 @@ public class AssessmentService(
         var scenarioId = criteria.ScenarioId ?? await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
         var query = db.Assessments.AsNoTracking().Where(x => x.ScenarioId == scenarioId);
         if (!string.IsNullOrEmpty(criteria.Trigger)) query = query.Where(x => x.Trigger == criteria.Trigger);
+        if (!criteria.IncludeSkipped) query = query.Where(x => x.State != nameof(AssessmentState.Skipped));
         var total = await query.CountAsync();
         var items = await query.OrderByDescending(x => x.CreatedDate).Skip(criteria.Skip).Take(criteria.Take)
             .Select(x => new AssessmentEntity

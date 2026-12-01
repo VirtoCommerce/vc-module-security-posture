@@ -63,4 +63,12 @@ R3 checked the agent path as `elena.novak`: the four prompts answer in 10–31 m
 - R2-i2, the approver at 375 px: Recent decisions now stack as cards (State and Decided by were cut off), and a version that changes no rule says so.
 - R3-i2, the five agent tasks after all fixes: all pass, 76–417 ms per task.
 
-28 defects were found and fixed over seven iterations (R1-i0..i2, R2-i1..i2, R3-i1..i2); the list and the trade-offs are in the report (artifact "Security Posture R1 test run", covering releases 1–3).
+### Third iteration (all releases): every screen in dark at 375 px as Tomas, Lab and History on desktop
+
+- Overview: the emulator banner told Tomas to stop the scenario in the Lab he can't open; it now says an administrator can.
+- Compliance: Export evidence showed disabled for people without the evidence permission; it is hidden for them. Control ids no longer break across lines.
+- Findings: a wrapped detail line started with a dot; separators now end the item before them.
+- Lab: three task steps named screens that changed (Changes → Approvals, and two categories).
+- History: showed "0 assessments" because the change watch filled it with skipped runs; skipped runs are no longer stored or listed, and the table becomes cards in a narrow blade. A failed load now shows an error with Try again.
+
+36 defects were found and fixed over ten iterations (R1-i0..i3, R2-i1..i3, R3-i1..i3); the list and the trade-offs are in the report (artifact "Security Posture R1 test run", covering releases 1–3).

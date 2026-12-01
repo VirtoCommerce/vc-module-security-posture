@@ -3,6 +3,7 @@
 
 .sp-overview,
 .sp-page {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -603,9 +604,9 @@
   gap: 12px;
 }
 
-// Phones: a table of a few columns becomes one small card per row, each value with its column name.
+// Narrow blades and phones: a table of a few columns becomes one small card per row, each value with its column name.
 .sp-table--stack {
-  @media (max-width: 480px) {
+  @container (max-width: 520px) {
     thead {
       display: none;
     }
@@ -624,6 +625,7 @@
       border: 0;
       min-width: 0;
       overflow-wrap: anywhere;
+      text-align: start;
 
       &::before {
         content: attr(data-label);

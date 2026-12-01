@@ -39,9 +39,9 @@
           <header class="sp-panel__header">
             <h3>{{ current.title }}</h3>
             <VcButton
+              v-if="canEvidence"
               icon="lucide-file-down"
               :loading="creating"
-              :disabled="!canEvidence"
               @click="createEvidence"
               >Export evidence (last 90 days)</VcButton
             >
@@ -254,6 +254,7 @@ onMounted(load);
 }
 
 [dir] .sp-control-link {
+  white-space: nowrap;
   margin-inline-end: 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;

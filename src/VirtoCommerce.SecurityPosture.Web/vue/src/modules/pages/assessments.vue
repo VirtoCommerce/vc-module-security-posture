@@ -8,6 +8,20 @@
   >
     <VcContainer>
       <div class="sp-page">
+        <VcBanner
+          v-if="loadError"
+          variant="danger"
+          icon="lucide-circle-alert"
+        >
+          Couldn't load the history: {{ loadError }}
+          <button
+            type="button"
+            class="sp-link"
+            @click="load"
+          >
+            Try again
+          </button>
+        </VcBanner>
         <section
           v-if="compare"
           class="sp-panel"
@@ -39,7 +53,7 @@
 
         <section class="sp-panel">
           <div class="sp-scroll">
-            <table class="sp-table">
+            <table class="sp-table sp-table--stack">
               <thead>
                 <tr>
                   <th>When</th>
@@ -55,12 +69,27 @@
                   v-for="a in items"
                   :key="a.id"
                 >
-                  <td>{{ formatDateTime(a.createdDate) }}</td>
-                  <td>{{ a.trigger }}<br /><span class="sp-note">{{ a.createdBy }}</span></td>
-                  <td class="num">{{ a.state === "Skipped" ? "—" : a.score }}</td>
-                  <td class="num">{{ a.passed }} / {{ a.failed }}</td>
-                  <td class="sp-note">+{{ a.openedFindings }} opened · {{ a.resolvedFindings }} resolved · {{ a.regressedFindings }} regressed</td>
-                  <td>
+                  <td data-label="When">{{ formatDateTime(a.createdDate) }}</td>
+                  <td data-label="Trigger">{{ a.trigger }} <span class="sp-note">by {{ a.createdBy }}</span></td>
+                  <td
+                    data-label="Score"
+                    class="num"
+                  >
+                    {{ a.state === "Skipped" ? "—" : a.score }}
+                  </td>
+                  <td
+                    data-label="Pass / fail"
+                    class="num"
+                  >
+                    {{ a.passed }} / {{ a.failed }}
+                  </td>
+                  <td
+                    data-label="Findings"
+                    class="sp-note"
+                  >
+                    +{{ a.openedFindings }} opened · {{ a.resolvedFindings }} resolved · {{ a.regressedFindings }} regressed
+                  </td>
+                  <td data-label="State">
                     <VcStatus :variant="a.state === 'Completed' ? 'success' : a.state === 'Skipped' ? 'info-dark' : 'warning'">{{ a.state }}</VcStatus>
                   </td>
                 </tr>
@@ -83,7 +112,7 @@
 
 <script setup lang="ts">
 import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBlade, VcContainer, VcStatus } from "@vc-shell/framework/ui";
+import { VcBanner, VcBlade, VcContainer, VcStatus } from "@vc-shell/framework/ui";
 import { onMounted, ref } from "vue";
 import { api, type Assessment } from "../api";
 import { formatDateTime } from "../format";
@@ -96,15 +125,18 @@ const total = ref(0);
 const loading = ref(false);
 const compare = ref<Awaited<ReturnType<typeof api.compare>>>();
 
+const loadError = ref<string>();
+
 async function load() {
   loading.value = true;
+  loadError.value = undefined;
   try {
     const result = await api.assessments(0, 25);
     items.value = result.results;
     total.value = result.totalCount;
     compare.value = await api.compare().catch(() => undefined);
   } catch (error) {
-    notification.error((error as Error).message);
+    loadError.value = (error as Error).message;
   } finally {
     loading.value = false;
   }

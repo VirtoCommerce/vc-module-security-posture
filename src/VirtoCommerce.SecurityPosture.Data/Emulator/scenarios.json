@@ -70,7 +70,7 @@
       { "taskId": "T1", "title": "Notice the regression", "uiPath": ["Open Security"], "mcpPath": ["get_posture_summary"], "prompt": "Did anything regress since yesterday?" },
       { "taskId": "T6", "title": "What changed, when and who", "uiPath": ["Open Security", "Open the Regressed finding", "Read the history"], "mcpPath": ["compare_assessments", "get_finding"], "prompt": "Why did MFA regress, and when?" },
       { "taskId": "T3", "title": "Request the MFA fix", "uiPath": ["Open the finding", "Request fix", "Submit"], "mcpPath": ["propose_remediation"], "prompt": "Request the fix for the MFA finding." },
-      { "taskId": "T4", "title": "Approve the change (second person)", "uiPath": ["Open Security", "Open Changes", "Approve"], "mcpPath": [], "prompt": "" }
+      { "taskId": "T4", "title": "Approve the change (second person)", "uiPath": ["Open Security", "Open Approvals", "Approve"], "mcpPath": [], "prompt": "" }
     ]
   },
   {
@@ -122,7 +122,7 @@
       ]
     },
     "steps": [
-      { "taskId": "T2", "title": "Triage the API key findings", "uiPath": ["Open Security", "Open Integrations", "Open the finding"], "mcpPath": ["list_findings", "get_finding"], "prompt": "Which integrations are risky?" },
+      { "taskId": "T2", "title": "Triage the API key findings", "uiPath": ["Open Security", "Open API & integrations", "Open the finding"], "mcpPath": ["list_findings", "get_finding"], "prompt": "Which integrations are risky?" },
       { "taskId": "T3", "title": "Deactivate the unused key", "uiPath": ["Open the finding", "Request fix", "Submit"], "mcpPath": ["propose_remediation"], "prompt": "Deactivate the legacy feed key." },
       { "taskId": "T5", "title": "Accept the ERP app risk for 30 days", "uiPath": ["Open the finding", "Accept risk", "Pick date", "Submit"], "mcpPath": ["request_risk_acceptance"], "prompt": "Accept the ERP sync risk for 30 days; the vendor fixes it next month." }
     ]
@@ -146,7 +146,7 @@
       }
     },
     "steps": [
-      { "taskId": "T2", "title": "See which agent risks exist", "uiPath": ["Open Security", "Open AI agents", "Open the finding"], "mcpPath": ["list_findings", "get_finding"], "prompt": "Are our AI agents safe?" }
+      { "taskId": "T2", "title": "See which agent risks exist", "uiPath": ["Open Security", "Open AI agents (category)", "Open the finding"], "mcpPath": ["list_findings", "get_finding"], "prompt": "Are our AI agents safe?" }
     ]
   },
   {

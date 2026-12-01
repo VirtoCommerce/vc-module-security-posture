@@ -16,7 +16,8 @@
           variant="warning"
           icon="lucide-flask-conical"
         >
-          Emulator scenario <b>{{ summary.scenarioId }}</b> is active: you see emulated facts, not this installation. Stop it in Security › Lab.
+          Emulator scenario <b>{{ summary.scenarioId }}</b> is active: you see emulated facts, not this installation.
+          {{ hasAccess("security-posture:manage") ? "Stop it in Security › Lab." : "An administrator can stop it in Security › Lab." }}
         </VcBanner>
 
         <VcBanner
