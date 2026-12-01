@@ -30,6 +30,8 @@ public class RuleSourceService(
 {
     public const string BuiltinSourceId = "builtin";
     public const string CustomSourceId = "custom";
+    public const string OsvSourceId = "osv";
+    public const string KevSourceId = "cisa-kev";
     public const string CustomPackId = "custom-rules";
     private const string ProtectorPurpose = "VirtoCommerce.SecurityPosture.RuleSourceToken";
 
@@ -108,6 +110,27 @@ public class RuleSourceService(
                 Id = CustomSourceId, Name = "Custom rules", Kind = nameof(RuleSourceKind.LocalFolder), Location = null, Enabled = true,
                 IsSystem = true, Priority = 200, CreatedBy = "Security Posture", CreatedDate = clock.UtcNow,
             });
+            await db.SaveChangesAsync();
+        }
+        // Vulnerability data for VC-SC-001: without an advisory source the check passes on nothing. Added once, on the first
+        // start of a new installation (no assessment yet), so a source an administrator deleted doesn't come back;
+        // air-gapped installs disable them and use a local mirror instead.
+        if (!await db.Assessments.AnyAsync()
+            && !await db.RuleSources.AnyAsync(x => x.Kind == nameof(RuleSourceKind.Osv) || x.Kind == nameof(RuleSourceKind.GitHubAdvisories)))
+        {
+            db.RuleSources.Add(new RuleSourceEntity
+            {
+                Id = OsvSourceId, Name = "OSV.dev (NuGet advisories)", Kind = nameof(RuleSourceKind.Osv), Enabled = true,
+                Priority = 300, CreatedBy = "Security Posture", CreatedDate = clock.UtcNow,
+            });
+            if (!await db.RuleSources.AnyAsync(x => x.Kind == nameof(RuleSourceKind.Kev)))
+            {
+                db.RuleSources.Add(new RuleSourceEntity
+                {
+                    Id = KevSourceId, Name = "CISA Known Exploited Vulnerabilities", Kind = nameof(RuleSourceKind.Kev), Enabled = true,
+                    Priority = 310, CreatedBy = "Security Posture", CreatedDate = clock.UtcNow,
+                });
+            }
             await db.SaveChangesAsync();
         }
         await CheckAsync(BuiltinSourceId);

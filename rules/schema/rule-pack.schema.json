@@ -61,7 +61,7 @@
           "required": ["asset"],
           "additionalProperties": false,
           "properties": {
-            "asset": { "enum": ["installation", "store", "user", "role", "apiKey", "oauthApp", "module", "package"] },
+            "asset": { "enum": ["installation", "store", "apiKey", "oauthApp", "package"] },
             "environments": { "type": "array", "items": { "type": "string" } },
             "whenModule": { "type": "string", "description": "Evaluate only when this module is installed." },
             "match": { "type": "object", "description": "Narrow the assets, for example { storeId: b2b-store }." }
@@ -105,7 +105,7 @@
               "required": ["type"],
               "description": "Only action types built into the module are allowed; a pack can't add new ones.",
               "properties": {
-                "type": { "enum": ["setSetting", "setObjectSetting", "deactivateApiKey", "lockUser", "disableMcpTool"] }
+                "type": { "enum": ["setSetting", "setObjectSetting", "deactivateApiKey", "lockUser"] }
               }
             }
           }

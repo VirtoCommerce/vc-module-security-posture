@@ -293,6 +293,24 @@ public class AssessmentService(
             db.FindingEvents.Add(NewEvent(entity.Id, "Resolved", state, FindingState.Resolved, "Security Posture", ActorType.System, "The asset no longer fails the check."));
         }
 
+        // A control that is no longer active (its pack or source was removed) can't be checked any more: close its open
+        // findings instead of leaving them open forever. Imported findings come from outside and stay as they are.
+        if (controlMap.Count > 0)
+        {
+            foreach (var entity in existing.Where(x => !controlMap.ContainsKey(x.ControlId) && !x.Fingerprint.StartsWith("import|", StringComparison.OrdinalIgnoreCase)))
+            {
+                var state = Enum.Parse<FindingState>(entity.State);
+                if (state is not (FindingState.Open or FindingState.InProgress or FindingState.FixProposed or FindingState.Fixed or FindingState.Regressed)) continue;
+                entity.State = nameof(FindingState.Resolved);
+                entity.ResolvedDate = now;
+                entity.LastAssessmentId = assessment.Id;
+                assessment.ResolvedFindings++;
+                events.Add((entity.ToModel(new Finding()), state));
+                db.FindingEvents.Add(NewEvent(entity.Id, "ControlRemoved", state, FindingState.Resolved, "Security Posture", ActorType.System,
+                    $"{entity.ControlId} is no longer an active control, so the finding is closed."));
+            }
+        }
+
         await db.SaveChangesAsync();
         foreach (var (finding, from) in events)
         {
@@ -307,7 +325,8 @@ public class AssessmentService(
             .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
 
     internal static int SlaDays(Profile profile, Severity severity) =>
-        profile.SlaDays.TryGetValue(severity.ToString(), out var days) ? days : severity switch
+        // case-insensitive: the API may send the keys camel-cased ("critical")
+        profile.SlaDays?.FirstOrDefault(kv => string.Equals(kv.Key, severity.ToString(), StringComparison.OrdinalIgnoreCase)) is { Key: not null } entry ? entry.Value : severity switch
         {
             Severity.Critical => 7,
             Severity.High => 30,

@@ -79,6 +79,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<IFactProvider, SignInFactProvider>();
         serviceCollection.AddTransient<IFactProvider, EndpointFactProvider>();
         serviceCollection.AddTransient<IFactProvider, OAuthFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, OAuthAppFactProvider>();
         serviceCollection.AddTransient<IFactProvider, DataFactProvider>();
         if (ModuleService.IsInstalled(StoreModuleId))
         {
@@ -106,7 +107,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
             .FromSettings(ModuleConstants.Settings.General.ScheduledAssessment, ModuleConstants.Settings.General.ScheduledAssessmentCron));
         serviceCollection.AddRecurringJob<ChangeWatchJob, ChangeWatchPayload>(schedule => schedule
             .WithId("SecurityPosture.ChangeWatch")
-            .WithCron("*/10 * * * *"));
+            .WithCron("* * * * *")); // SecurityPosture.ChangeWatch.Minutes sets the real interval
         serviceCollection.AddRecurringJob<FeedCheckJob, FeedCheckPayload>(schedule => schedule
             .WithId("SecurityPosture.FeedCheck")
             .FromSettings(ModuleConstants.Settings.Rules.FeedCheckEnabled, ModuleConstants.Settings.Rules.FeedCheckCron));
@@ -152,6 +153,10 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
             {
                 using var scope = serviceProvider.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<IRuleSourceService>().EnsureBuiltinAsync();
+                if (!await scope.ServiceProvider.GetRequiredService<ISettingsManager>().GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled))
+                {
+                    return;
+                }
                 await scope.ServiceProvider.GetRequiredService<IAssessmentService>()
                     .RunAsync(AssessmentTriggers.Startup, $"startup:{ModuleInfo.Version}:{DateTime.UtcNow:yyyy-MM-dd}", "Security Posture", CancellationToken.None);
             }

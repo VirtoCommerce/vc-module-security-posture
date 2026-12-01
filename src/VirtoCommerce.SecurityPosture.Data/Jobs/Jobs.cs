@@ -42,9 +42,16 @@ public class ChangeWatchJob(
     ISettingsManager settings,
     ILogger<ChangeWatchJob> logger) : IBackgroundJobHandler<ChangeWatchPayload>
 {
+    private static long _lastRunTicks;
+
     public async Task Execute(ChangeWatchPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
+        // the job ticks every minute; the setting decides how often facts are actually compared
+        var minutes = Math.Max(1, await settings.GetValueAsync<int>(ModuleConstants.Settings.General.ChangeWatchMinutes));
+        var now = DateTime.UtcNow.Ticks;
+        if (now - Interlocked.Read(ref _lastRunTicks) < TimeSpan.FromMinutes(minutes).Ticks - TimeSpan.FromSeconds(5).Ticks) return;
+        Interlocked.Exchange(ref _lastRunTicks, now);
         var scenarioId = await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
         var facts = await collector.CollectAsync(scenarioId, cancellationToken);
         var hash = collector.Hash(facts);
@@ -103,6 +110,7 @@ public class PostureChangeHandler(IServiceScopeFactory scopeFactory, ILogger<Pos
         try
         {
             using var scope = scopeFactory.CreateScope();
+            if (!await scope.ServiceProvider.GetRequiredService<ISettingsManager>().GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
             var emulator = scope.ServiceProvider.GetRequiredService<IEmulatorService>();
             var collector = scope.ServiceProvider.GetRequiredService<IFactCollector>();
             var assessments = scope.ServiceProvider.GetRequiredService<IAssessmentService>();
