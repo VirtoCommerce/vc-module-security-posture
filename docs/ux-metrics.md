@@ -32,7 +32,7 @@ All 15 planned steps are within budget; 11 of them use the whole budget, so they
 
 Recorded in the Lab (Security › Lab) with iteration labels `R1-i1`, `R1-i2`, … : clicks, time and errors per task, per device (desktop, 375 px phone) and channel (UI, MCP).
 
-### R1-i1 and R1-i2 (1 Dec 2026, platform-net10, scenario post-deploy-regression)
+### R1-i1 and R1-i2 (1 Dec 2026, a local test installation (platform 3.1107), scenario post-deploy-regression)
 
 i1 was the visual pass in the Admin Shell at 1440 px, in a narrow blade, at 375 px, light and dark; it found 21 defects, all fixed in the module. i2 repeated the tasks after the fixes. MCP was measured as `elena.novak` through a real sign-in (authorization code, PKCE, `/admin/mcp`).
 
@@ -82,11 +82,11 @@ R3 checked the agent path as `elena.novak`: the four prompts answer in 10–31 m
 
 ### Demo tour (in-app, for partner demos)
 
-Overview and Lab have **Demo tour**: 17 steps over the live screens (overview, findings, a finding, approvals, compliance, rules and the GitHub source, history, the MCP agent, Lab). Checked on platform-net10 at desktop width and at 375 px:
+Overview and Lab have **Demo tour**: 17 steps over the live screens (overview, findings, a finding, approvals, compliance, rules and the GitHub source, history, the MCP agent, Lab). Checked on a local test installation (platform 3.1107) at desktop width and at 375 px:
 
 - The Admin Shell's button reset removed the tour buttons' fill and padding; the selectors now have two classes.
 - A tall anchor (the findings list) pushed the caption over it; the spotlight is cut to leave room for the caption, and tall anchors scroll to the top.
 - On a phone the anchor was scrolled to the middle of the screen, under the bottom sheet; it now scrolls into the part above the sheet, and the sheet moves to the top for anchors at the end of a page.
 - With nothing waiting for approval the step had no anchor; it falls back to the Approvals screen. The GitHub step highlighted the last source instead of the GitHub one.
 
-The GitHub source on platform-net10 reaches GitHub and reports `rules/index.json was not found ... on dev` until the `rules/` folder is published.
+The GitHub source on a local test installation (platform 3.1107) reaches GitHub and reports `rules/index.json was not found ... on dev` until the `rules/` folder is published.

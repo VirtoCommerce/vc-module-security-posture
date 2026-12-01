@@ -11,7 +11,7 @@
     <!-- Optional: with the MCP module installed, the Security Posture toolset is served on its admin scope (/admin/mcp). -->
     <dependency id="VirtoCommerce.MCP" version="3.1004.0" optional="true" />
     <!-- Optional: the Backoffice screens are an Admin Shell plugin. -->
-    <dependency id="VirtoCommerce.AdminShell" version="3.1101.0" optional="true" />
+    <dependency id="VirtoCommerce.AdminShell" version="3.1103.0" optional="true" />
   </dependencies>
 
   <title>Security Posture</title>
