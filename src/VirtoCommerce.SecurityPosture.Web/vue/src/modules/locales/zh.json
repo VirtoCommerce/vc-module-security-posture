@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "风险接受被拒绝",
       "EVENT_MARKED_FALSE_POSITIVE": "已标记为误报",
       "EVENT_REOPENED": "已重新打开",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "误报已过期",
       "EVENT_IMPORTED": "已导入",
       "SENT_FOR_APPROVAL": "{number} 已提交审批。",
       "ASSIGNED_TO_YOU": "已指派给您。",

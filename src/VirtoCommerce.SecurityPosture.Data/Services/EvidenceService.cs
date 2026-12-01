@@ -19,11 +19,17 @@ public class EvidenceService(
     SecurityPostureDbContext db,
     IPostureSummaryService summaryService,
     IControlRegistry controlRegistry,
+    IEmulatorService emulator,
     ISecurityPostureClock clock) : IEvidenceService
 {
     public async Task<EvidencePack> CreateAsync(string framework, DateTime from, DateTime to, string actor)
     {
         if (to <= from) throw new InvalidOperationException("The period end must be after its start.");
+        // coverage would come from the scenario while the findings are real: one pack must not mix them
+        if (await emulator.GetActiveScenarioIdAsync() is { } scenario)
+        {
+            throw new InvalidOperationException($"The Lab scenario {scenario} is active. Stop it before creating evidence, so the pack shows real facts.");
+        }
         var coverage = (await summaryService.GetCoverageAsync()).FirstOrDefault(c => string.Equals(c.Framework, framework, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"No active control maps to {framework}.");
         var controls = (await controlRegistry.GetActiveControlsAsync())

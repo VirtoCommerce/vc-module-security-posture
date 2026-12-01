@@ -71,7 +71,11 @@ public class EmulatorService(IServiceScopeFactory scopeFactory, ISettingsManager
     public async Task<Assessment> ActivateAsync(string scenarioId, string userName)
     {
         var scenario = GetScenario(scenarioId) ?? throw new InvalidOperationException($"Scenario {scenarioId} doesn't exist.");
-        await SetSettingAsync(ModuleConstants.Settings.Emulator.Enabled, true);
+        // The setting is the gate: a scenario replaces real facts on every screen, so production installs keep it off.
+        if (!await IsEnabledAsync())
+        {
+            throw new InvalidOperationException("The Lab emulator is off. An administrator turns on Settings › Security Posture › Emulator › Lab emulator on a test or demo installation.");
+        }
         await SetSettingAsync(ModuleConstants.Settings.Emulator.ActiveScenario, scenario.Id);
         await ResetAsync(scenario.Id);
         using var scope = scopeFactory.CreateScope();

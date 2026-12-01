@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "Akceptację ryzyka odrzucono",
       "EVENT_MARKED_FALSE_POSITIVE": "Oznaczono jako fałszywy alarm",
       "EVENT_REOPENED": "Ponownie otwarto",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "Fałszywy alarm wygasł",
       "EVENT_IMPORTED": "Zaimportowano",
       "SENT_FOR_APPROVAL": "{number} wysłano do zatwierdzenia.",
       "ASSIGNED_TO_YOU": "Przypisano do Ciebie.",

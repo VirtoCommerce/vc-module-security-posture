@@ -27,21 +27,21 @@ Errors from a business rule (for example "another person must approve it") retur
 | `POST` | `/findings/search` | `read` | Search by states, severities, categories, control, owner, asset type, framework, open only, past due, keyword; `take` up to 200 |
 | `GET` | `/findings/{id}` | `read` | Finding with control, history, change requests, risk acceptances, advisories |
 | `POST` | `/findings/{id}/assign` | `remediate` | Set owner and due date |
-| `POST` | `/findings/{id}/false-positive` | `remediate` | Mark as false positive with a comment |
-| `POST` | `/findings/{id}/reopen` | `remediate` | Open again |
-| `GET` | `/findings/{id}/fix-preview` | `read` | What the automatic fix would change: target, before, after, blast radius, risk |
-| `POST` | `/findings/import` | `manage` | Import findings from another tool (for example a penetration test) |
+| `POST` | `/findings/{id}/false-positive` | `approve` | Mark an open finding as false positive with a comment. The due date becomes a review date 180 days ahead; an assessment after it reopens the finding (event `FalsePositiveExpired`) when the check still fails |
+| `POST` | `/findings/{id}/reopen` | `remediate` | Open again with a new SLA due date. Reopening a `RiskAccepted` finding revokes its risk acceptance |
+| `GET` | `/findings/{id}/fix-preview` | `read` | What the automatic fix would change: target, before, after, blast radius, risk. Only for an `Open`, `InProgress` or `Regressed` finding; never for an imported one |
+| `POST` | `/findings/import` | `manage` | Import findings from another tool (for example a penetration test). Imported findings have no automatic fix; a `controlId` that matches an active control is stored as `IMPORTED:<controlId>` |
 
 ## Changes (fixes)
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `POST` | `/changes` | `remediate` | Request the automatic fix of a finding (`findingId`, `reason`). Returns the pending request if one exists |
-| `POST` | `/changes/search` | `read` | Change requests by state or finding |
+| `POST` | `/changes` | `remediate` | Request the automatic fix of a finding (`findingId`, `reason`). Returns the pending request if one exists. Same finding rules as `fix-preview`. Numbers (`CR-0001`) continue from the highest one given |
+| `POST` | `/changes/search` | `read` | Change requests by state or finding; `take` up to 200 |
 | `GET` | `/changes/{id}` | `read` | One change request |
-| `POST` | `/changes/{id}/approve` | `approve` | Approve, apply and verify. Not by the requester |
+| `POST` | `/changes/{id}/approve` | `approve` | Approve, apply and verify. Not by the requester. If the verifying assessment fails, the change stays `Applied` and the next assessment verifies it |
 | `POST` | `/changes/{id}/reject` | `approve` | Reject with a comment |
-| `POST` | `/changes/{id}/rollback` | `approve` | Restore the previous value of an applied change |
+| `POST` | `/changes/{id}/rollback` | `approve` | Restore the previous value of an applied change. Refused when the target no longer holds the value the change set (the setting was changed, the key activated, the user unlocked) |
 
 States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejected`, `RolledBack`, `Expired` (pending for more than 7 days).
 
@@ -50,7 +50,7 @@ States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejecte
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
 | `POST` | `/risk-acceptances` | `accept-risk` | Request (`findingId`, `reason`, `compensatingControl`, `expiresDate` within 90 days) |
-| `POST` | `/risk-acceptances/search` | `read` | By state, finding, or approved ones expiring within N days |
+| `POST` | `/risk-acceptances/search` | `read` | By state, finding, or approved ones expiring within N days; `take` up to 200 |
 | `POST` | `/risk-acceptances/{id}/approve` | `approve` | Approve; the finding becomes `RiskAccepted`. Not by the requester |
 | `POST` | `/risk-acceptances/{id}/reject` | `approve` | Reject |
 | `POST` | `/risk-acceptances/{id}/revoke` | `accept-risk` | Revoke; the finding opens again |

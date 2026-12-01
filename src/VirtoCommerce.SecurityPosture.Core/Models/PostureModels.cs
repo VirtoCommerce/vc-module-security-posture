@@ -182,6 +182,9 @@ public class PackDiff
 
 public class Advisory : Entity
 {
+    /// <summary>The advisory id people know (GHSA-…, CVE-…); stored rows add package and range after "|".</summary>
+    public static string DisplayId(string id) => id?.Split('|')[0];
+
     public string SourceId { get; set; }
     public string Summary { get; set; }
     public string Details { get; set; }

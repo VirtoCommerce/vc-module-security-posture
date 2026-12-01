@@ -293,7 +293,8 @@ public class SecurityPostureTools(
     [Authorize(Permissions.Remediate)]
     [McpRequiresConfirmation("Request this security fix? Another person approves it before it is applied.")]
     [Description("Request the automatic fix of a finding. Nothing changes now: a change request with the before and after values waits for another person " +
-        "with the approve permission in Security › Changes. Tell the user its number. With preview_only, only shows what would change.")]
+        "with the approve permission in Security › Changes. Tell the user its number. With preview_only, only shows what would change. " +
+        "Only for an open, in-progress or regressed finding; imported findings have no automatic fix.")]
     public async Task<object> ProposeRemediation(
         [Description("Finding id.")] string finding_id,
         [Description("Why, for the approver.")] string reason = null,

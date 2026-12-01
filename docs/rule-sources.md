@@ -20,7 +20,7 @@ Common fields:
 |---|---|
 | `name` | Required. Shown in the list and on staged pack versions |
 | `enabled` | Disabled sources are not checked by the scheduled job |
-| `autoActivate` | New pack versions from this source are activated without review. Not recommended for rule packs; see [Staging](#how-rule-updates-are-staged) |
+| `autoActivate` | New pack versions from this source are activated without review. Applies to `Feed` sources only, whose content is verified against a trusted key; on any other kind it is ignored, versions are staged and the source status says "Auto-activation applies to signed feeds only". See [Staging](#how-rule-updates-are-staged) |
 | `priority` | When two active packs define the same control id, the control from the source with the higher priority wins. The built-in source has 100, **Custom rules** 200 |
 | `token` | Write-only. Send a value to set it, an empty string to clear it, or leave it out to keep it. The API returns only `hasToken` |
 
@@ -83,6 +83,10 @@ Sends every package version the installation has (the running version and other 
 
 Reads the CISA KEV JSON (`vulnerabilities[].cveID`) from a URL or a file on the server. It adds no advisories: it marks stored advisories as exploited when one of their aliases is a listed CVE, and removes the mark when it is no longer listed. A finding records `exploited` when it opens with an exploited advisory, and `GET /api/security-posture/advisories` shows the current mark.
 
+## Affected versions
+
+An OSV record can list several ranges for a package, and a range's events can open and close several intervals (`introduced` 1.0, `fixed` 1.2, `introduced` 2.0, `fixed` 2.1.3). Each interval is stored as its own advisory row, so every affected version matches; `GIT` ranges (commits) are skipped. A `last_affected` bound has no inclusive form in the module, so that interval is kept open: versions after it are reported too. Several GitHub vulnerability entries for one package are kept the same way.
+
 ## Severity of advisories
 
 OSV and GitHub severities map to the module's: `critical` → Critical, `high` → High, `moderate` or `medium` → Medium, `low` → Low. An advisory without a severity is treated as High.
@@ -101,12 +105,14 @@ Every check stages the packs it found:
 
 The diff of a staged version lists the controls added, changed (and what changed: title, description, severity, category, check, parameters, scope, fix, framework mapping) and removed, and a **dry run**: both the active and the staged version are evaluated on the current facts, giving the score before and after and the number of findings that would open and close. Advisory checks are not part of the dry run.
 
-A staged version waits in **Security › Rules › Updates** until a person with `security-posture:manage`:
+A staged version waits in **Security › Rules › Updates** until a person with `security-posture:manage` other than the one who configured its source (the last person who saved it) — and, for a custom rule, other than its author:
 
-* **activates** it: the previous active version becomes `Superseded`, older waiting versions are superseded, the control cache is cleared, an assessment runs (trigger `rule-pack`) and `RulePackActivatedEvent` is published; or
+* **activates** it: the previous active version becomes `Superseded`, older waiting versions are superseded, the control cache is cleared on every platform instance (in a scaled-out platform through its Redis cache synchronization), an assessment runs (trigger `rule-pack`) and `RulePackActivatedEvent` is published; or
 * **dismisses** it with a reason (state `Dismissed`).
 
-Versions from the built-in source, and from a source with `autoActivate`, are activated right after staging. An agent can ask to activate a version with the MCP tool `activate_rule_pack`; the MCP module holds that call until a second person approves it.
+The person who configured a source is refused with "You configured this source; another person must activate its packs." Versions from the built-in source, and from a `Feed` source with `autoActivate`, are activated right after staging. An agent can ask to activate a version with the MCP tool `activate_rule_pack`; the MCP module holds that call until a second person approves it.
+
+Only Virto's own sources can define `VC-` controls: the built-in source, a `Feed` source, and a `GitHubRepository` source whose location is in the `VirtoCommerce/` organization. A `VC-` control in a pack from any other source is ignored: the diff and the source status say so, and the platform log has a warning when it is skipped.
 
 Versions are compared part by part (`2026.12.3` < `2027.01.1`, `1.2.0` < `1.10.0`); prerelease labels are compared as text.
 

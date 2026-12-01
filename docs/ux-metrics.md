@@ -90,3 +90,11 @@ Overview and Lab have **Demo tour**: 17 steps over the live screens (overview, f
 - With nothing waiting for approval the step had no anchor; it falls back to the Approvals screen. The GitHub step highlighted the last source instead of the GitHub one.
 
 The GitHub source on a local test installation (platform 3.1107) reaches GitHub and reports `rules/index.json was not found ... on dev` until the `rules/` folder is published.
+
+### R4 (GA hardening: languages, Admin Shell 3.1103, review fixes)
+
+- Admin Shell 3.1103 / vc-shell 2.15: Findings and Compliance filter with VcSearchBar (saved views, filters kept in the blade URL); Rules shows Sources, Controls and Custom rule as blade widgets, with a failed source as a red badge and an alert.
+- All 15 platform languages. Checked in Russian (desktop) and Arabic (right-to-left): long category names and field labels now wrap instead of ending in "…".
+- Every screen at 375 px after the changes; one defect (a cut-off field label in Custom rule) fixed.
+- Clicks did not change for T1–T10; T7 (review a rule update) and T9 (connect a GitHub repository) now start from a widget on the Rules screen, still 2 and 4 clicks.
+- The GitHub repository source read `rules/index.json` from a branch on github.com and staged the pack version end to end.

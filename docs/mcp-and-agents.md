@@ -27,7 +27,7 @@ Connection, sign-in and the approval queue belong to the MCP module; see its [RE
 | `list_rule_updates` | `security-posture:read` | Read | Staged rule pack versions with their diff |
 | `run_assessment` | `security-posture:assess` | Confirmation | Runs an assessment now |
 | `assign_finding` | `security-posture:remediate` | Confirmation | Sets the owner (a back-office user name or `me`) and optionally the due date |
-| `propose_remediation` | `security-posture:remediate` | Confirmation | Requests the automatic fix of a finding, or with `preview_only` shows what would change |
+| `propose_remediation` | `security-posture:remediate` | Confirmation | Requests the automatic fix of an open, in-progress or regressed finding, or with `preview_only` shows what would change. Imported findings have no automatic fix |
 | `request_risk_acceptance` | `security-posture:accept-risk` | Confirmation | Asks to accept a finding's risk until a date (at most 90 days) |
 | `draft_custom_rule` | `security-posture:manage` | Confirmation | Tests a CEL expression on the current facts; with `save`, stages it as a custom rule |
 | `activate_rule_pack` | `security-posture:manage` | Approval | Activates a staged rule pack version |
@@ -50,7 +50,7 @@ No tool lets an agent apply a change on its own:
 | Activate a custom rule | `draft_custom_rule` with `save` stages a version | Another person with `security-posture:manage` activates it in **Security › Rules**; the author can't |
 | Activate a rule pack | `activate_rule_pack` | A second person approves it in the MCP module's **Agent approvals** |
 
-There are no MCP tools to approve, reject or roll back a change or a risk acceptance, or to change sources, the profile or the Lab. These stay in the back office and the REST API.
+There are no MCP tools to approve, reject or roll back a change or a risk acceptance, to mark a finding as false positive (an approver's decision, `security-posture:approve`), or to change sources, the profile or the Lab. These stay in the back office and the REST API.
 
 Changes made through MCP are recorded in the finding's history with actor type `Agent` and the client (`MCP (<client id>)`).
 

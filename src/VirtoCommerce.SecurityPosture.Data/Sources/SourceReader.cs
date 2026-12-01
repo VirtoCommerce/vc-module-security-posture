@@ -289,22 +289,69 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
             if (onlyPackages is not null && !onlyPackages.ContainsKey(name)) continue;
             var packageSeverity = affected.TryGetProperty("database_specific", out var ads) && ads.TryGetProperty("severity", out var ps) && ps.ValueKind == JsonValueKind.String
                 ? MapSeverity(ps.GetString()) : severity;
+            var published = root.TryGetProperty("published", out var p) && p.ValueKind == JsonValueKind.String ? p.GetDateTime() : (DateTime?)null;
             foreach (var range in affected.TryGetProperty("ranges", out var ranges) ? ranges.EnumerateArray() : Enumerable.Empty<JsonElement>())
             {
-                string introduced = null, fixedIn = null;
-                foreach (var e in range.GetProperty("events").EnumerateArray())
+                // GIT ranges name commits, not package versions
+                if (range.TryGetProperty("type", out var type) && type.GetString() == "GIT") continue;
+                foreach (var (introduced, fixedIn) in OsvIntervals(range.GetProperty("events")))
                 {
-                    if (e.TryGetProperty("introduced", out var i)) introduced = i.GetString();
-                    if (e.TryGetProperty("fixed", out var f)) fixedIn = f.GetString();
+                    advisories.Add(new Advisory
+                    {
+                        Id = id, Summary = summary, Severity = packageSeverity, PackageName = name, Introduced = introduced, Fixed = fixedIn,
+                        Aliases = aliases, Url = url, PublishedDate = published,
+                    });
                 }
-                advisories.Add(new Advisory
-                {
-                    Id = id, Summary = summary, Severity = packageSeverity, PackageName = name, Introduced = introduced, Fixed = fixedIn,
-                    Aliases = aliases, Url = url,
-                    PublishedDate = root.TryGetProperty("published", out var p) && p.ValueKind == JsonValueKind.String ? p.GetDateTime() : null,
-                });
             }
         }
+    }
+
+    /// <summary>
+    /// The affected intervals of one OSV range. Its events are a sequence (introduced A, fixed B, introduced C, fixed D, …):
+    /// each introduced opens an interval and the next fixed closes it; an interval still open at the end has no fix.
+    /// A last_affected event closes the interval too, but the model has no "up to and including" bound, so that interval is
+    /// kept open (Fixed null): it over-reports versions after last_affected rather than missing affected ones.
+    /// </summary>
+    internal static IList<(string Introduced, string Fixed)> OsvIntervals(JsonElement events)
+    {
+        var intervals = new List<(string, string)>();
+        string introduced = null;
+        var open = false;
+        foreach (var e in events.EnumerateArray())
+        {
+            if (e.TryGetProperty("introduced", out var i))
+            {
+                // a second introduced before a fix doesn't start a new interval: the earlier one already covers it
+                if (!open)
+                {
+                    introduced = i.GetString();
+                    open = true;
+                }
+            }
+            else if (e.TryGetProperty("fixed", out var f))
+            {
+                if (open)
+                {
+                    intervals.Add((introduced, f.GetString()));
+                    open = false;
+                }
+                else if (intervals.Count == 0)
+                {
+                    // a fix with no introduced before it: affected from the first version
+                    intervals.Add((null, f.GetString()));
+                }
+            }
+            else if (e.TryGetProperty("last_affected", out _) && open)
+            {
+                intervals.Add((introduced, null));
+                open = false;
+            }
+        }
+        if (open)
+        {
+            intervals.Add((introduced, null));
+        }
+        return intervals;
     }
 
     // ---------- CISA Known Exploited Vulnerabilities ----------

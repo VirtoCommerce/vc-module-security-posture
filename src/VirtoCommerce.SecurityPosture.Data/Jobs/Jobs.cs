@@ -5,8 +5,10 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Security.Events;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.Platform.Core.Settings.Events;
@@ -93,10 +95,34 @@ public class PostureChangeHandler(IServiceScopeFactory scopeFactory, ILogger<Pos
     {
         // The module's own settings (emulator, schedules) don't change the posture.
         var relevant = message.ChangedEntries.Any(e => !(e.NewEntry?.Name ?? e.OldEntry?.Name ?? "").StartsWith("SecurityPosture.", StringComparison.OrdinalIgnoreCase));
-        return relevant ? RunAsync() : Task.CompletedTask;
+        return relevant ? StartInBackground() : Task.CompletedTask;
     }
 
-    public Task Handle(UserChangedEvent message) => RunAsync();
+    // Every sign-in updates the user (last login date), so only changes that can move a control count.
+    public Task Handle(UserChangedEvent message) =>
+        message.ChangedEntries.Any(IsSecurityRelevant) ? StartInBackground() : Task.CompletedTask;
+
+    internal static bool IsSecurityRelevant(GenericChangedEntry<ApplicationUser> entry)
+    {
+        if (entry.EntryState is EntryState.Added or EntryState.Deleted || entry.OldEntry is null || entry.NewEntry is null)
+        {
+            return true;
+        }
+        var (o, n) = (entry.OldEntry, entry.NewEntry);
+        static string Roles(ApplicationUser u) => string.Join(",", (u.Roles ?? []).Select(r => r.Id).Order(StringComparer.Ordinal));
+        return o.IsAdministrator != n.IsAdministrator || o.TwoFactorEnabled != n.TwoFactorEnabled || o.LockoutEnabled != n.LockoutEnabled
+            || o.PasswordExpired != n.PasswordExpired || !string.Equals(o.UserType, n.UserType, StringComparison.Ordinal)
+            || !string.Equals(o.Status, n.Status, StringComparison.Ordinal) || !string.Equals(o.PasswordHash, n.PasswordHash, StringComparison.Ordinal)
+            || (o.Roles is not null && n.Roles is not null && Roles(o) != Roles(n));
+    }
+
+    // The platform's event bus waits for handlers, and a user change happens inside a sign-in request: collecting facts
+    // and assessing there would slow sign-in down. Run it in the background instead.
+    private Task StartInBackground()
+    {
+        _ = Task.Run(RunAsync);
+        return Task.CompletedTask;
+    }
 
     // A job can change a dozen settings in one go; one check covers the burst, and the change watch catches anything later.
     private static readonly TimeSpan Quiet = TimeSpan.FromSeconds(30);

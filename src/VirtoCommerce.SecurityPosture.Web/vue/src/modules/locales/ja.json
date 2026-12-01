@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "リスク受容を却下",
       "EVENT_MARKED_FALSE_POSITIVE": "誤検知としてマーク",
       "EVENT_REOPENED": "再オープン",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "誤検知の期限切れ",
       "EVENT_IMPORTED": "インポート",
       "SENT_FOR_APPROVAL": "{number} を承認に回しました。",
       "ASSIGNED_TO_YOU": "あなたに割り当てました。",

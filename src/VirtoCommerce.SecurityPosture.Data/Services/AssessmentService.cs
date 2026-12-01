@@ -155,6 +155,9 @@ public class AssessmentService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Security Posture: assessment failed");
+            // the failed inserts and updates are still tracked: saving the Failed assessment would replay them and fail again,
+            // and the failure would never be stored
+            db.ChangeTracker.Clear();
             assessment.State = AssessmentState.Failed;
             assessment.Error = ex.Message;
         }
@@ -237,6 +240,12 @@ public class AssessmentService(
                     entity.LastSeenDate = now;
                     entity.LastAssessmentId = assessment.Id;
                     entity.EvidenceJson = Models.Json.Write(result.Evidence);
+                    // advisories can be re-keyed or added between runs; keep the links of the finding current
+                    if (result.Evidence.TryGetValue("advisory.ids", out var currentIds))
+                    {
+                        entity.AdvisoryIdsJson = Models.Json.Write(currentIds.ToString().Split(", ").ToList());
+                        entity.Exploited = result.Evidence.TryGetValue("advisory.exploited", out var exploitedNow) && exploitedNow is true;
+                    }
                     entity.Detail = result.Detail;
                     entity.Title = control.Title;
                     entity.Severity = (int)severity;
@@ -255,6 +264,15 @@ public class AssessmentService(
                     {
                         entity.State = nameof(FindingState.InProgress);
                         db.FindingEvents.Add(NewEvent(entity.Id, "VerifyFailed", state, FindingState.InProgress, "Security Posture", ActorType.System, "The fix was applied, but the check still fails."));
+                    }
+                    else if (state is FindingState.FalsePositive && entity.DueDate is { } reviewDate && reviewDate <= now)
+                    {
+                        // a false positive holds until its review date; after it, a check that still fails counts again
+                        entity.State = nameof(FindingState.Open);
+                        entity.DueDate = now.AddDays(SlaDays(profile, severity));
+                        events.Add((entity.ToModel(new Finding()), state));
+                        db.FindingEvents.Add(NewEvent(entity.Id, "FalsePositiveExpired", state, FindingState.Open, "Security Posture", ActorType.System,
+                            $"The false positive expired on {reviewDate:yyyy-MM-dd}; the check still fails."));
                     }
                 }
             }
@@ -479,7 +497,7 @@ public static class AdvisoryMatcher
             if (hits.Count > 0)
             {
                 results.Add(Fail(control, name, $"{name} {version}", version, owner, source, othersText, hits, hits.Max(h => h.Severity),
-                    string.Join("; ", hits.Select(h => $"{h.Id}: {h.Summary} (fixed in {h.Fixed ?? "no fixed version"})"))));
+                    string.Join("; ", hits.Select(h => $"{Advisory.DisplayId(h.Id)}: {h.Summary} (fixed in {h.Fixed ?? "no fixed version"})"))));
                 continue;
             }
             // a vulnerable copy that a module ships but doesn't run: low, it only runs if the load order changes
@@ -491,7 +509,7 @@ public static class AdvisoryMatcher
                 var shippedBy = shipped["module"]?.ToString();
                 var rest = others.Where(x => x != shipped).Select(x => $"{x["version"]} ({x["module"]})").ToList();
                 results.Add(Fail(control, name, $"{name} {shippedVersion} shipped by {shippedBy}", shippedVersion, shippedBy, "shipped", rest.Count == 0 ? $"{version} runs" : $"{version} runs; also {string.Join(", ", rest)}", shippedHits, Severity.Low,
-                    $"{shippedBy} ships {name} {shippedVersion}, which has {string.Join(", ", shippedHits.Select(h => h.Id))}; {version} is the version that runs now. Update the module, or remove its copy."));
+                    $"{shippedBy} ships {name} {shippedVersion}, which has {string.Join(", ", shippedHits.Select(h => Advisory.DisplayId(h.Id)).Distinct())}; {version} is the version that runs now. Update the module, or remove its copy."));
                 break;
             }
         }

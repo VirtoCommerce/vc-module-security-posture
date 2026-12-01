@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "קבלת הסיכון נדחתה",
       "EVENT_MARKED_FALSE_POSITIVE": "סומן כחיובי שגוי",
       "EVENT_REOPENED": "נפתח מחדש",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "תוקף החיובי השגוי פג",
       "EVENT_IMPORTED": "יובא",
       "SENT_FOR_APPROVAL": "{number} נשלח לאישור.",
       "ASSIGNED_TO_YOU": "הוקצה אליך.",

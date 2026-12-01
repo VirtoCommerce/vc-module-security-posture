@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.Platform.Core.Security;
@@ -25,12 +26,22 @@ public class ChangeRequestService(
     ISettingsManager settingsManager,
     IEmulatorService emulator,
     IEventPublisher eventPublisher,
-    ISecurityPostureClock clock) : IChangeRequestService
+    ISecurityPostureClock clock,
+    ILogger<ChangeRequestService> logger) : IChangeRequestService
 {
     public async Task<ChangeRequest> PreviewAsync(string findingId)
     {
         var finding = (await db.Findings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == findingId))?.ToModel(new Finding())
             ?? throw new InvalidOperationException("Finding not found.");
+        // An imported finding's control id, asset key and asset name come from the caller: never drive an automatic change with them.
+        if (FindingService.IsImported(finding.Fingerprint))
+        {
+            throw new InvalidOperationException("Imported findings have no automatic fix; follow the guidance.");
+        }
+        if (finding.State is not (FindingState.Open or FindingState.InProgress or FindingState.Regressed))
+        {
+            throw new InvalidOperationException($"The finding is {finding.State}; a fix can be requested only for an open, in-progress or regressed finding.");
+        }
         var control = await controlRegistry.GetControlAsync(finding.ControlId)
             ?? throw new InvalidOperationException($"Control {finding.ControlId} is not active.");
         var action = control.Remediation?.Action;
@@ -93,22 +104,58 @@ public class ChangeRequestService(
         var change = await PreviewAsync(proposal.FindingId);
         var now = clock.UtcNow;
         change.Id = Guid.NewGuid().ToString("N");
-        change.Number = $"CR-{(await db.ChangeRequests.CountAsync()) + 1:0000}";
+        change.Number = FormatNumber(await NextNumberAsync());
         change.RequestedBy = requester;
         change.RequestedVia = via ?? "Backoffice";
         change.Reason = proposal.Reason;
         change.IdempotencyKey = $"{proposal.FindingId}|{change.ActionType}|{change.AfterValue}";
         change.CreatedBy = requester;
         change.CreatedDate = now;
-        db.ChangeRequests.Add(new ChangeRequestEntity().FromModel(change));
+        var entity = new ChangeRequestEntity().FromModel(change);
+        db.ChangeRequests.Add(entity);
 
         var finding = await db.Findings.FirstAsync(x => x.Id == proposal.FindingId);
         var from = finding.State;
         finding.State = nameof(FindingState.FixProposed);
-        AddEvent(finding.Id, "FixProposed", from, finding.State, requester, via, $"{change.Number}: {change.TargetName} {change.BeforeValue} → {change.AfterValue}");
+        var proposed = AddEvent(finding.Id, "FixProposed", from, finding.State, requester, via, $"{change.Number}: {change.TargetName} {change.BeforeValue} → {change.AfterValue}");
         await db.SaveChangesAsync();
+        await EnsureUniqueNumberAsync(entity, proposed);
+        change.Number = entity.Number;
         await eventPublisher.Publish(new ChangeRequestStateChangedEvent(change));
         return change;
+    }
+
+    private static string FormatNumber(int number) => $"CR-{number:0000}";
+
+    /// <summary>
+    /// One more than the highest number given so far. Counting rows repeated numbers once rows were removed (an emulator reset)
+    /// and when two requests arrived together.
+    /// </summary>
+    private async Task<int> NextNumberAsync()
+    {
+        var numbers = await db.ChangeRequests.AsNoTracking().Where(x => x.Number.StartsWith("CR-")).Select(x => x.Number).ToListAsync();
+        var max = numbers.Select(n => int.TryParse(n.AsSpan(3), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0)
+            .DefaultIfEmpty(0).Max();
+        return max + 1;
+    }
+
+    /// <summary>
+    /// The number column has no unique index, so two requests saved at the same moment can take the same number. The request
+    /// with the higher id gives way and takes the next free number; the history line that names it follows.
+    /// </summary>
+    private async Task EnsureUniqueNumberAsync(ChangeRequestEntity entity, FindingEventEntity proposedEvent)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var number = entity.Number;
+            var id = entity.Id;
+            var clash = await db.ChangeRequests.AsNoTracking().AnyAsync(x => x.Number == number && x.Id != id && string.Compare(x.Id, id) < 0);
+            if (!clash) return;
+            var renumbered = FormatNumber(await NextNumberAsync());
+            proposedEvent.Comment = proposedEvent.Comment?.Replace(number, renumbered);
+            entity.Number = renumbered;
+            await db.SaveChangesAsync();
+        }
     }
 
     public async Task<ChangeRequest> ApproveAsync(string id, string approver, string comment)
@@ -155,14 +202,19 @@ public class ChangeRequestService(
 
         if (entity.State == nameof(ChangeState.Applied))
         {
-            // Verify with a targeted re-check (a full assessment is cheap enough and keeps one code path).
-            var assessments = services.GetRequiredService<IAssessmentService>();
-            await assessments.RunAsync(AssessmentTriggers.Change, $"change:{entity.Id}", approver);
-            var refreshed = await db.Findings.AsNoTracking().FirstAsync(x => x.Id == entity.FindingId);
-            if (refreshed.State == nameof(FindingState.Resolved))
+            // Verify with a targeted re-check (a full assessment is cheap enough and keeps one code path). The change is applied
+            // and stored already: a verification that fails is logged and the change stays Applied; the next assessment verifies it.
+            if (await TryVerifyAsync($"change:{entity.Id}", approver))
             {
-                entity.State = nameof(ChangeState.Verified);
-                await db.SaveChangesAsync();
+                // a failed run clears the shared change tracker: work on a tracked copy
+                var tracked = await db.ChangeRequests.FirstAsync(x => x.Id == entity.Id);
+                var refreshed = await db.Findings.AsNoTracking().FirstAsync(x => x.Id == tracked.FindingId);
+                if (refreshed.State == nameof(FindingState.Resolved))
+                {
+                    tracked.State = nameof(ChangeState.Verified);
+                    await db.SaveChangesAsync();
+                }
+                entity = tracked;
             }
         }
         var model = entity.ToModel();
@@ -207,6 +259,8 @@ public class ChangeRequestService(
         }
         else
         {
+            // Restore only what this change set: if someone changed the value since, the rollback would overwrite their change.
+            await EnsureStillAsAppliedAsync(entity);
             await RevertAsync(entity);
         }
         entity.State = nameof(ChangeState.RolledBack);
@@ -214,10 +268,79 @@ public class ChangeRequestService(
         entity.ModifiedDate = clock.UtcNow;
         AddEvent(finding.Id, "FixRolledBack", finding.State, finding.State, actor, null, $"{entity.Number} rolled back to {entity.BeforeValue}.");
         await db.SaveChangesAsync();
-        await services.GetRequiredService<IAssessmentService>().RunAsync(AssessmentTriggers.Change, $"rollback:{entity.Id}", actor);
         var model = entity.ToModel();
+        await TryVerifyAsync($"rollback:{entity.Id}", actor);
         await eventPublisher.Publish(new ChangeRequestStateChangedEvent(model));
         return model;
+    }
+
+    /// <summary>Runs the verifying assessment; a failure is logged, never thrown: the change itself is stored already.</summary>
+    private async Task<bool> TryVerifyAsync(string triggerKey, string userName)
+    {
+        try
+        {
+            await services.GetRequiredService<IAssessmentService>().RunAsync(AssessmentTriggers.Change, triggerKey, userName);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Security Posture: the assessment that verifies {TriggerKey} failed", triggerKey);
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    /// <summary>The target still holds the value this change set; otherwise someone changed it since, and the rollback is refused.</summary>
+    private async Task EnsureStillAsAppliedAsync(ChangeRequestEntity change)
+    {
+        switch (change.ActionType)
+        {
+            case "setSetting":
+            case "setObjectSetting":
+                {
+                    var current = await ReadSettingAsync(change.TargetName, change.TargetObjectType, change.TargetObjectId);
+                    if (!string.Equals(current, change.AfterValue, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException($"The setting has changed since {change.Number} was applied; rollback would overwrite that change.");
+                    }
+                    break;
+                }
+            case "deactivateApiKey":
+                {
+                    using var scope = services.CreateScope();
+                    var keys = scope.ServiceProvider.GetRequiredService<IUserApiKeyService>();
+                    var key = await keys.GetApiKeyByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("API key not found.");
+                    if (key.IsActive)
+                    {
+                        throw new InvalidOperationException($"The API key was activated again after {change.Number} was applied; rollback would overwrite that change.");
+                    }
+                    break;
+                }
+            case "lockUser":
+                {
+                    using var scope = services.CreateScope();
+                    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+                    var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
+                    // locked until the time this change set (the end of time; stores may round it) or later
+                    if (!user.LockoutEnabled || user.LockoutEnd is not { } end || end < _lockedUntil.AddDays(-1))
+                    {
+                        throw new InvalidOperationException($"The user was unlocked after {change.Number} was applied; rollback would overwrite that change.");
+                    }
+                    break;
+                }
+            default:
+                throw new InvalidOperationException($"Action {change.ActionType} is not supported.");
+        }
+    }
+
+    private static readonly DateTimeOffset _lockedUntil = DateTimeOffset.MaxValue;
+
+    private static void EnsureSucceeded(IdentityResult result, string what)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"{what} failed: {string.Join("; ", result.Errors.Select(e => e.Description))}");
+        }
     }
 
     public async Task<ChangeRequest> GetAsync(string id) => (await db.ChangeRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id))?.ToModel();
@@ -275,7 +398,11 @@ public class ChangeRequestService(
                     using var scope = services.CreateScope();
                     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
                     var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
-                    await userManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+                    // a lockout end date does nothing while lockout is off for the account
+                    EnsureSucceeded(await userManager.SetLockoutEnabledAsync(user, true), "Turning on lockout");
+                    EnsureSucceeded(await userManager.SetLockoutEndDateAsync(user, _lockedUntil), "Locking the user");
+                    // a new security stamp ends the sessions and tokens the user has now
+                    EnsureSucceeded(await userManager.UpdateSecurityStampAsync(user), "Signing the user out");
                     break;
                 }
             default:
@@ -299,7 +426,7 @@ public class ChangeRequestService(
                     using var scope = services.CreateScope();
                     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
                     var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
-                    await userManager.SetLockoutEndDateAsync(user, null);
+                    EnsureSucceeded(await userManager.SetLockoutEndDateAsync(user, null), "Unlocking the user");
                     break;
                 }
         }
@@ -329,13 +456,15 @@ public class ChangeRequestService(
         await keys.SaveApiKeysAsync([key]);
     }
 
-    private void AddEvent(string findingId, string type, string from, string to, string actor, string via, string comment)
+    private FindingEventEntity AddEvent(string findingId, string type, string from, string to, string actor, string via, string comment)
     {
-        db.FindingEvents.Add(new FindingEventEntity
+        var entity = new FindingEventEntity
         {
             Id = Guid.NewGuid().ToString("N"), FindingId = findingId, Type = type, FromState = from, ToState = to, Actor = actor,
             ActorType = via?.StartsWith("MCP", StringComparison.OrdinalIgnoreCase) == true ? nameof(ActorType.Agent) : nameof(ActorType.User),
             Client = via, Comment = comment, CreatedDate = clock.UtcNow,
-        });
+        };
+        db.FindingEvents.Add(entity);
+        return entity;
     }
 }

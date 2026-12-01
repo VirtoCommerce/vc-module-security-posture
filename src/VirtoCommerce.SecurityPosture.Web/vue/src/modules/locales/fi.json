@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "Riskin hyväksyntä hylätty",
       "EVENT_MARKED_FALSE_POSITIVE": "Merkitty vääräksi positiiviseksi",
       "EVENT_REOPENED": "Avattu uudelleen",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "Väärä positiivinen vanhentui",
       "EVENT_IMPORTED": "Tuotu",
       "SENT_FOR_APPROVAL": "{number} lähetetty hyväksyttäväksi.",
       "ASSIGNED_TO_YOU": "Nimetty sinulle.",

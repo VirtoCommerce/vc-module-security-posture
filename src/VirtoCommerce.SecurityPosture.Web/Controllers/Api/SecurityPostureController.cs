@@ -108,8 +108,9 @@ public class SecurityPostureController(
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
+    // an approver's decision, not the requester's; it holds for 180 days, then a check that still fails reopens the finding
     [HttpPost("findings/{id}/false-positive")]
-    [Authorize(Permissions.Remediate)]
+    [Authorize(Permissions.Approve)]
     public async Task<ActionResult<Finding>> MarkFalsePositive(string id, [FromBody] DecisionRequest request)
     {
         try { return Ok(await findingService.MarkFalsePositiveAsync(id, request?.Comment, UserName)); }
@@ -142,14 +143,20 @@ public class SecurityPostureController(
     [Authorize(Permissions.Remediate)]
     public async Task<ActionResult<ChangeRequest>> ProposeChange([FromBody] ChangeProposal proposal)
     {
+        if (string.IsNullOrEmpty(proposal?.FindingId)) return BadRequest(new { message = "Give the finding id." });
         try { return Ok(await changeService.ProposeAsync(proposal, UserName, "Backoffice")); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("changes/search")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GenericSearchResult<ChangeRequest>>> SearchChanges([FromBody] ChangeRequestSearchCriteria criteria) =>
-        Ok(await changeService.SearchAsync(criteria ?? new ChangeRequestSearchCriteria()));
+    public async Task<ActionResult<GenericSearchResult<ChangeRequest>>> SearchChanges([FromBody] ChangeRequestSearchCriteria criteria)
+    {
+        criteria ??= new ChangeRequestSearchCriteria();
+        criteria.Skip = Math.Max(criteria.Skip, 0);
+        criteria.Take = Math.Clamp(criteria.Take, 0, 200);
+        return Ok(await changeService.SearchAsync(criteria));
+    }
 
     [HttpGet("changes/{id}")]
     [Authorize(Permissions.Read)]
@@ -195,8 +202,13 @@ public class SecurityPostureController(
 
     [HttpPost("risk-acceptances/search")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GenericSearchResult<RiskAcceptance>>> SearchRisks([FromBody] RiskAcceptanceSearchCriteria criteria) =>
-        Ok(await riskService.SearchAsync(criteria ?? new RiskAcceptanceSearchCriteria()));
+    public async Task<ActionResult<GenericSearchResult<RiskAcceptance>>> SearchRisks([FromBody] RiskAcceptanceSearchCriteria criteria)
+    {
+        criteria ??= new RiskAcceptanceSearchCriteria();
+        criteria.Skip = Math.Max(criteria.Skip, 0);
+        criteria.Take = Math.Clamp(criteria.Take, 0, 200);
+        return Ok(await riskService.SearchAsync(criteria));
+    }
 
     [HttpPost("risk-acceptances/{id}/approve")]
     [Authorize(Permissions.Approve)]
@@ -307,6 +319,7 @@ public class SecurityPostureController(
     [Authorize(Permissions.Read)]
     public async Task<ActionResult> TestRule([FromBody] RuleTestRequest request)
     {
+        if (string.IsNullOrWhiteSpace(request?.Cel)) return BadRequest(new { message = "Give a CEL expression to test." });
         var facts = await factCollector.CollectAsync(await emulator.GetActiveScenarioIdAsync(), HttpContext.RequestAborted);
         var control = new Control { Id = "TEST", Check = new ControlCheck { Cel = request.Cel }, AppliesTo = new ControlScope { Asset = request.Asset ?? "installation" } };
         if (string.IsNullOrEmpty(request.Asset) || request.Asset == "installation")
@@ -345,6 +358,7 @@ public class SecurityPostureController(
     [Authorize(Permissions.Evidence)]
     public async Task<ActionResult<EvidencePack>> CreateEvidence([FromBody] EvidenceRequest request)
     {
+        if (request is null) return BadRequest(new { message = "Give the framework and the period." });
         try
         {
             var to = request.To ?? DateTime.UtcNow;
@@ -375,6 +389,7 @@ public class SecurityPostureController(
     [Authorize(Permissions.Manage)]
     public async Task<ActionResult<Profile>> SaveProfile([FromBody] Profile profile)
     {
+        if (profile is null) return BadRequest(new { message = "Give the profile." });
         profile.IsDefault = true;
         return Ok(await profileService.SaveAsync(profile));
     }

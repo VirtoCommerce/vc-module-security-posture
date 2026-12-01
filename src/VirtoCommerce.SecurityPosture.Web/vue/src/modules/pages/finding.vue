@@ -439,12 +439,13 @@ const EVENT_LABELS: Record<string, string> = {
   RiskAcceptanceRejected: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTANCE_REJECTED",
   MarkedFalsePositive: "SECURITY_POSTURE.FINDING.EVENT_MARKED_FALSE_POSITIVE",
   Reopened: "SECURITY_POSTURE.FINDING.EVENT_REOPENED",
+  FalsePositiveExpired: "SECURITY_POSTURE.FINDING.EVENT_FALSE_POSITIVE_EXPIRED",
   Imported: "SECURITY_POSTURE.FINDING.EVENT_IMPORTED",
 };
 const eventLabel = (type: string) => (EVENT_LABELS[type] ? t(EVENT_LABELS[type]) : type);
 
 function dotClass(e: FindingEvent) {
-  if (e.type === "Regressed" || e.type === "Opened" || e.type === "FixFailed") return "sp-timeline__dot--bad";
+  if (e.type === "Regressed" || e.type === "Opened" || e.type === "FixFailed" || e.type === "FalsePositiveExpired") return "sp-timeline__dot--bad";
   if (e.type === "Resolved" || e.type === "FixApplied" || e.type === "RiskAccepted") return "sp-timeline__dot--good";
   if (e.actorType === "Agent") return "sp-timeline__dot--agent";
   if (e.actorType === "System") return "sp-timeline__dot--system";
@@ -567,7 +568,8 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     id: "false-positive",
     title: t("SECURITY_POSTURE.FINDING.FALSE_POSITIVE"),
     icon: "lucide-circle-slash",
-    isVisible: !!details.value?.finding.isOpen && canRemediate.value,
+    // an approver's decision, not the requester's; it expires after 180 days
+    isVisible: !!details.value?.finding.isOpen && canApprove.value,
     clickHandler: async () => {
       await api.falsePositive(f.value.id);
       await afterChange(t("SECURITY_POSTURE.FINDING.MARKED_FALSE_POSITIVE"));

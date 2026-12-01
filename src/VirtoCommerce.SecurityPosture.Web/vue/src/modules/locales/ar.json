@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "رُفض قبول المخاطر",
       "EVENT_MARKED_FALSE_POSITIVE": "وُسمت كإيجابية كاذبة",
       "EVENT_REOPENED": "أُعيد فتحها",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "انتهت صلاحية الإيجابية الكاذبة",
       "EVENT_IMPORTED": "استُوردت",
       "SENT_FOR_APPROVAL": "أُرسل {number} للموافقة.",
       "ASSIGNED_TO_YOU": "عُيّنت لك.",

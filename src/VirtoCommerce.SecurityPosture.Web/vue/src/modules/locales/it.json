@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "Accettazione del rischio rifiutata",
       "EVENT_MARKED_FALSE_POSITIVE": "Contrassegnato come falso positivo",
       "EVENT_REOPENED": "Riaperto",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "Falso positivo scaduto",
       "EVENT_IMPORTED": "Importato",
       "SENT_FOR_APPROVAL": "{number} inviata per l'approvazione.",
       "ASSIGNED_TO_YOU": "Assegnato a Lei.",

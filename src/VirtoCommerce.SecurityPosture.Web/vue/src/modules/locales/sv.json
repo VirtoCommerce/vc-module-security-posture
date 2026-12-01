@@ -501,6 +501,7 @@
       "EVENT_RISK_ACCEPTANCE_REJECTED": "Riskacceptans avvisad",
       "EVENT_MARKED_FALSE_POSITIVE": "Markerat som falskt positivt",
       "EVENT_REOPENED": "Öppnat igen",
+      "EVENT_FALSE_POSITIVE_EXPIRED": "Falskt positivt har gått ut",
       "EVENT_IMPORTED": "Importerat",
       "SENT_FOR_APPROVAL": "{number} har skickats för godkännande.",
       "ASSIGNED_TO_YOU": "Tilldelat dig.",
