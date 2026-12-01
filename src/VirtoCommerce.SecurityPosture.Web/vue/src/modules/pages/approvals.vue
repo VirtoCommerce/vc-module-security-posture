@@ -245,14 +245,12 @@ async function decide(id: string, action: () => Promise<{ state: string }>, done
   }
 }
 
-const approveChange = (id: string) =>
-  decide(id, () => api.approveChange(id), (state) =>
-    state === "Verified"
-      ? t("SECURITY_POSTURE.APPROVALS.APPLIED_VERIFIED")
-      : state === "Failed"
-        ? t("SECURITY_POSTURE.APPROVALS.CHANGE_FAILED")
-        : t("SECURITY_POSTURE.APPROVALS.APPLIED"),
-  );
+function approvedMessage(state: string): string {
+  if (state === "Verified") return t("SECURITY_POSTURE.APPROVALS.APPLIED_VERIFIED");
+  if (state === "Failed") return t("SECURITY_POSTURE.APPROVALS.CHANGE_FAILED");
+  return t("SECURITY_POSTURE.APPROVALS.APPLIED");
+}
+const approveChange = (id: string) => decide(id, () => api.approveChange(id), approvedMessage);
 const rejectChange = (id: string) => decide(id, () => api.rejectChange(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
 const approveRisk = (id: string) => decide(id, () => api.approveRisk(id), () => t("SECURITY_POSTURE.APPROVALS.RISK_ACCEPTED"));
 const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));

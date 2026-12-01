@@ -31,6 +31,11 @@ public static class ModuleConstants
     {
         public static class General
         {
+            public const int DefaultChangeWatchMinutes = 10;
+            public const int DefaultScoreTarget = 85;
+            // about 13 months
+            public const int DefaultRetentionDays = 395;
+
             public static SettingDescriptor Enabled { get; } = new()
             {
                 Name = "SecurityPosture.Enabled",
@@ -60,7 +65,7 @@ public static class ModuleConstants
                 Name = "SecurityPosture.ChangeWatch.Minutes",
                 GroupName = "Security Posture|General",
                 ValueType = SettingValueType.PositiveInteger,
-                DefaultValue = 10,
+                DefaultValue = DefaultChangeWatchMinutes,
             };
 
             public static SettingDescriptor ScoreTarget { get; } = new()
@@ -68,7 +73,7 @@ public static class ModuleConstants
                 Name = "SecurityPosture.ScoreTarget",
                 GroupName = "Security Posture|General",
                 ValueType = SettingValueType.PositiveInteger,
-                DefaultValue = 85,
+                DefaultValue = DefaultScoreTarget,
             };
 
             public static SettingDescriptor RetentionDays { get; } = new()
@@ -76,7 +81,7 @@ public static class ModuleConstants
                 Name = "SecurityPosture.RetentionDays",
                 GroupName = "Security Posture|General",
                 ValueType = SettingValueType.PositiveInteger,
-                DefaultValue = 395,
+                DefaultValue = DefaultRetentionDays,
             };
 
             public static IEnumerable<SettingDescriptor> AllGeneralSettings
@@ -153,9 +158,20 @@ public static class ModuleConstants
         {
             get
             {
-                foreach (var s in General.AllGeneralSettings) yield return s;
-                foreach (var s in Rules.AllRulesSettings) yield return s;
-                foreach (var s in Emulator.AllEmulatorSettings) yield return s;
+                foreach (var s in General.AllGeneralSettings)
+                {
+                    yield return s;
+                }
+
+                foreach (var s in Rules.AllRulesSettings)
+                {
+                    yield return s;
+                }
+
+                foreach (var s in Emulator.AllEmulatorSettings)
+                {
+                    yield return s;
+                }
             }
         }
     }

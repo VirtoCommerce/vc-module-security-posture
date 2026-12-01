@@ -130,10 +130,16 @@ const busy = ref<string>();
 const custom = ref({ id: "CUSTOM-001", title: "", category: "IdentityAccess", severity: "medium", asset: "installation", cel: "", guidance: "" });
 const testResult = ref<{ valid: boolean; error?: string; results: { asset: string; outcome: string }[] }>();
 
-const outcomeVariant = (outcome: string) =>
-  outcome === "Pass" || outcome === "true" ? "success" : outcome === "Fail" || outcome === "false" ? "danger" : "warning";
-const outcomeLabel = (outcome: string) =>
-  outcome === "true" ? t("SECURITY_POSTURE.RULES.PASS") : outcome === "false" ? t("SECURITY_POSTURE.RULES.FAIL") : outcome;
+function outcomeVariant(outcome: string) {
+  if (outcome === "Pass" || outcome === "true") return "success";
+  if (outcome === "Fail" || outcome === "false") return "danger";
+  return "warning";
+}
+function outcomeLabel(outcome: string) {
+  if (outcome === "true") return t("SECURITY_POSTURE.RULES.PASS");
+  if (outcome === "false") return t("SECURITY_POSTURE.RULES.FAIL");
+  return outcome;
+}
 
 async function testRule() {
   busy.value = "test";

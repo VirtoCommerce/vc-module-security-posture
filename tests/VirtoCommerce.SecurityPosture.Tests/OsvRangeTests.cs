@@ -106,7 +106,7 @@ public class OsvRangeTests
         Assert.NotEqual(RuleSourceService.AdvisoryKey(a), RuleSourceService.AdvisoryKey(b));
     }
 
-    private static IDictionary<string, object> Facts(params (string Name, string Version)[] packages) => new Dictionary<string, object>
+    private static Dictionary<string, object> Facts(params (string Name, string Version)[] packages) => new Dictionary<string, object>
     {
         ["packages"] = packages.Select(p => (object)new Dictionary<string, object> { ["name"] = p.Name, ["version"] = p.Version }).ToList(),
     };

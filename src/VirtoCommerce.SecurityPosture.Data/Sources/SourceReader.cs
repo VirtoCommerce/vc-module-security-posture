@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -28,6 +29,15 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
 {
     public const string HttpClientName = "SecurityPosture.Sources";
     private const string UserAgent = "VirtoCommerce-SecurityPosture";
+    // package names per GitHub advisory query (the affects parameter)
+    private const int GitHubAffectsBatchSize = 25;
+    // package versions per OSV querybatch request
+    private const int OsvQueryBatchSize = 500;
+    // OSV records fetched per check
+    private const int MaxOsvRecords = 200;
+    private const string AtLeast = ">=";
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
+    private static readonly string[] FeedRoles = ["root.json", "timestamp.json", "snapshot.json", "targets.json"];
 
     public async Task<SourceContent> ReadAsync(RuleSource source, string token, CancellationToken cancellationToken)
     {
@@ -88,17 +98,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
 
     private async Task ReadFeedAsync(RuleSource source, SourceContent content, CancellationToken cancellationToken)
     {
-        async Task<byte[]> Get(string relative)
-        {
-            if (source.Location.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            {
-                using var client = Client(null);
-                return await client.GetByteArrayAsync(source.Location.TrimEnd('/') + "/" + relative, cancellationToken);
-            }
-            return await File.ReadAllBytesAsync(Path.Combine(source.Location, relative.Replace('/', Path.DirectorySeparatorChar)), cancellationToken);
-        }
-
-        var rootBytes = await Get("root.json");
+        var rootBytes = await FeedFileAsync(source, "root.json", cancellationToken);
         var root = JsonDocument.Parse(rootBytes).RootElement.GetProperty("signed");
         var key = root.GetProperty("keys").EnumerateObject().First();
         if (!string.IsNullOrEmpty(source.Ref) && !string.Equals(source.Ref, key.Name, StringComparison.OrdinalIgnoreCase))
@@ -109,39 +109,76 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         ecdsa.ImportFromPem(key.Value.GetProperty("keyval").GetProperty("public").GetString());
 
         var files = new Dictionary<string, byte[]>();
-        foreach (var name in new[] { "root.json", "timestamp.json", "snapshot.json", "targets.json" })
+        foreach (var name in FeedRoles)
         {
-            var bytes = name == "root.json" ? rootBytes : await Get(name);
-            var signature = Convert.FromBase64String(Encoding.UTF8.GetString(await Get(name + ".sig")).Trim());
-            if (!ecdsa.VerifyData(bytes, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
-            {
-                throw new InvalidOperationException($"The signature of {name} is not valid. Nothing was imported.");
-            }
-            var expires = JsonDocument.Parse(bytes).RootElement.GetProperty("signed").GetProperty("expires").GetDateTime();
-            if (expires < DateTime.UtcNow)
-            {
-                throw new InvalidOperationException($"{name} expired on {expires:yyyy-MM-dd}. Nothing was imported.");
-            }
+            var bytes = name == "root.json" ? rootBytes : await FeedFileAsync(source, name, cancellationToken);
+            await VerifyFeedRoleAsync(source, ecdsa, name, bytes, cancellationToken);
             files[name] = bytes;
         }
-        string Hash(byte[] b) => Convert.ToHexStringLower(SHA256.HashData(b));
-        string Expected(string file, string meta, string entry) =>
-            JsonDocument.Parse(files[file]).RootElement.GetProperty("signed").GetProperty("meta").GetProperty(entry).GetProperty("hashes").GetProperty("sha256").GetString();
-        if (Expected("timestamp.json", "meta", "snapshot.json") != Hash(files["snapshot.json"])) throw new InvalidOperationException("snapshot.json doesn't match the timestamp.");
-        if (Expected("snapshot.json", "meta", "targets.json") != Hash(files["targets.json"])) throw new InvalidOperationException("targets.json doesn't match the snapshot.");
+        VerifyFeedChain(files);
 
         foreach (var target in JsonDocument.Parse(files["targets.json"]).RootElement.GetProperty("signed").GetProperty("targets").EnumerateObject())
         {
-            var bytes = await Get("targets/" + target.Name);
-            if (Hash(bytes) != target.Value.GetProperty("hashes").GetProperty("sha256").GetString())
+            var bytes = await FeedFileAsync(source, "targets/" + target.Name, cancellationToken);
+            if (Sha256Hex(bytes) != target.Value.GetProperty("hashes").GetProperty("sha256").GetString())
             {
                 throw new InvalidOperationException($"{target.Name} doesn't match its signed hash. Nothing was imported.");
             }
-            var text = Encoding.UTF8.GetString(bytes);
-            if (target.Name.StartsWith("packs/", StringComparison.Ordinal)) content.Packs.Add((target.Name, text));
-            else if (target.Name.StartsWith("advisories/", StringComparison.Ordinal)) AddOsvRecord(text, content.Advisories, null);
+            AddFeedTarget(target.Name, Encoding.UTF8.GetString(bytes), content);
         }
     }
+
+    private async Task<byte[]> FeedFileAsync(RuleSource source, string relative, CancellationToken cancellationToken)
+    {
+        if (source.Location.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            using var client = Client(null);
+            return await client.GetByteArrayAsync(source.Location.TrimEnd('/') + "/" + relative, cancellationToken);
+        }
+        return await File.ReadAllBytesAsync(Path.Combine(source.Location, relative.Replace('/', Path.DirectorySeparatorChar)), cancellationToken);
+    }
+
+    private async Task VerifyFeedRoleAsync(RuleSource source, ECDsa ecdsa, string name, byte[] bytes, CancellationToken cancellationToken)
+    {
+        var signature = Convert.FromBase64String(Encoding.UTF8.GetString(await FeedFileAsync(source, name + ".sig", cancellationToken)).Trim());
+        if (!ecdsa.VerifyData(bytes, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
+        {
+            throw new InvalidOperationException($"The signature of {name} is not valid. Nothing was imported.");
+        }
+        var expires = JsonDocument.Parse(bytes).RootElement.GetProperty("signed").GetProperty("expires").GetDateTime();
+        if (expires < DateTime.UtcNow)
+        {
+            throw new InvalidOperationException($"{name} expired on {expires:yyyy-MM-dd}. Nothing was imported.");
+        }
+    }
+
+    private static void VerifyFeedChain(Dictionary<string, byte[]> files)
+    {
+        string Expected(string file, string entry) =>
+            JsonDocument.Parse(files[file]).RootElement.GetProperty("signed").GetProperty("meta").GetProperty(entry).GetProperty("hashes").GetProperty("sha256").GetString();
+        if (Expected("timestamp.json", "snapshot.json") != Sha256Hex(files["snapshot.json"]))
+        {
+            throw new InvalidOperationException("snapshot.json doesn't match the timestamp.");
+        }
+        if (Expected("snapshot.json", "targets.json") != Sha256Hex(files["targets.json"]))
+        {
+            throw new InvalidOperationException("targets.json doesn't match the snapshot.");
+        }
+    }
+
+    private static void AddFeedTarget(string name, string text, SourceContent content)
+    {
+        if (name.StartsWith("packs/", StringComparison.Ordinal))
+        {
+            content.Packs.Add((name, text));
+        }
+        else if (name.StartsWith("advisories/", StringComparison.Ordinal))
+        {
+            AddOsvRecord(text, content.Advisories, null);
+        }
+    }
+
+    private static string Sha256Hex(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     // ---------- GitHub repository: index.json lists packs and OSV advisories ----------
 
@@ -149,23 +186,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
     {
         using var client = Client(token);
         var basePath = string.IsNullOrWhiteSpace(source.Path) ? "" : source.Path.Trim('/') + "/";
-        async Task<string> Raw(string path)
-        {
-            var url = $"https://api.github.com/repos/{source.Location}/contents/{basePath}{path}" + (string.IsNullOrEmpty(source.Ref) ? "" : $"?ref={Uri.EscapeDataString(source.Ref)}");
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
-            using var response = await client.SendAsync(request, cancellationToken);
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                throw new InvalidOperationException($"{basePath}{path} was not found in {source.Location}" + (string.IsNullOrEmpty(source.Ref) ? " on the default branch" : $" on {source.Ref}") + ". Check the folder and the branch" + (token is null ? "; if the repository is private, add a token with read access to its contents." : "."));
-            }
-            if ((int)response.StatusCode is 401 or 403)
-            {
-                throw new InvalidOperationException($"GitHub refused access to {source.Location} ({(int)response.StatusCode}). Check the token or the rate limit.");
-            }
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync(cancellationToken);
-        }
+        Task<string> Raw(string path) => GitHubRawAsync(client, source, token, basePath + path, cancellationToken);
 
         using var index = JsonDocument.Parse(await Raw("index.json"));
         if (index.RootElement.TryGetProperty("packs", out var packs))
@@ -184,17 +205,42 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         }
     }
 
+    private static async Task<string> GitHubRawAsync(HttpClient client, RuleSource source, string token, string path, CancellationToken cancellationToken)
+    {
+        var url = $"https://api.github.com/repos/{source.Location}/contents/{path}" + (string.IsNullOrEmpty(source.Ref) ? "" : $"?ref={Uri.EscapeDataString(source.Ref)}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
+        using var response = await client.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            throw new InvalidOperationException(GitHubNotFoundMessage(source, token, path));
+        }
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            throw new InvalidOperationException($"GitHub refused access to {source.Location} ({(int)response.StatusCode}). Check the token or the rate limit.");
+        }
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
+    private static string GitHubNotFoundMessage(RuleSource source, string token, string path)
+    {
+        var branch = string.IsNullOrEmpty(source.Ref) ? " on the default branch" : $" on {source.Ref}";
+        var hint = token is null ? "; if the repository is private, add a token with read access to its contents." : ".";
+        return $"{path} was not found in {source.Location}{branch}. Check the folder and the branch{hint}";
+    }
+
     // ---------- GitHub Advisory Database (REST /advisories, ecosystem nuget) ----------
 
     private async Task ReadGitHubAdvisoriesAsync(string token, SourceContent content, CancellationToken cancellationToken)
     {
         var installed = await InstalledPackagesAsync(cancellationToken);
         using var client = Client(token);
-        foreach (var batch in installed.Keys.Where(n => !n.StartsWith("runtime.", StringComparison.OrdinalIgnoreCase)).Chunk(25))
+        foreach (var batch in installed.Keys.Where(n => !n.StartsWith("runtime.", StringComparison.OrdinalIgnoreCase)).Chunk(GitHubAffectsBatchSize))
         {
             var url = "https://api.github.com/advisories?ecosystem=nuget&per_page=100&affects=" + Uri.EscapeDataString(string.Join(",", batch));
             using var response = await client.GetAsync(url, cancellationToken);
-            if ((int)response.StatusCode is 401 or 403 or 429)
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
             {
                 throw new InvalidOperationException($"GitHub refused the advisory query ({(int)response.StatusCode}); add a token to raise the rate limit.");
             }
@@ -202,34 +248,59 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
             foreach (var advisory in doc.RootElement.EnumerateArray())
             {
-                var id = advisory.GetProperty("ghsa_id").GetString();
-                var cve = advisory.TryGetProperty("cve_id", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
-                foreach (var v in advisory.GetProperty("vulnerabilities").EnumerateArray())
-                {
-                    var name = v.GetProperty("package").GetProperty("name").GetString();
-                    if (name is null || !installed.ContainsKey(name)) continue;
-                    var (introduced, fixedIn) = ParseRange(v.TryGetProperty("vulnerable_version_range", out var r) ? r.GetString() : null,
-                        v.TryGetProperty("first_patched_version", out var fp) && fp.ValueKind == JsonValueKind.String ? fp.GetString() : null);
-                    content.Advisories.Add(new Advisory
-                    {
-                        Id = id, Summary = advisory.GetProperty("summary").GetString(), Severity = MapSeverity(advisory.GetProperty("severity").GetString()),
-                        PackageName = name, Introduced = introduced, Fixed = fixedIn, Aliases = cve is null ? [] : [cve],
-                        PublishedDate = advisory.TryGetProperty("published_at", out var pub) && pub.ValueKind == JsonValueKind.String ? pub.GetDateTime() : null,
-                        Url = advisory.TryGetProperty("html_url", out var h) ? h.GetString() : null,
-                    });
-                }
+                AddGitHubAdvisory(advisory, installed, content.Advisories);
             }
         }
     }
 
+    private static void AddGitHubAdvisory(JsonElement advisory, IDictionary<string, string> installed, IList<Advisory> advisories)
+    {
+        var id = advisory.GetProperty("ghsa_id").GetString();
+        var cve = StringOrNull(advisory, "cve_id");
+        foreach (var v in advisory.GetProperty("vulnerabilities").EnumerateArray())
+        {
+            var name = v.GetProperty("package").GetProperty("name").GetString();
+            if (name is null || !installed.ContainsKey(name))
+            {
+                continue;
+            }
+            var (introduced, fixedIn) = ParseRange(v.TryGetProperty("vulnerable_version_range", out var r) ? r.GetString() : null,
+                StringOrNull(v, "first_patched_version"));
+            advisories.Add(new Advisory
+            {
+                Id = id, Summary = advisory.GetProperty("summary").GetString(), Severity = MapSeverity(advisory.GetProperty("severity").GetString()),
+                PackageName = name, Introduced = introduced, Fixed = fixedIn, Aliases = cve is null ? [] : [cve],
+                PublishedDate = DateOrNull(advisory, "published_at"),
+                Url = advisory.TryGetProperty("html_url", out var h) ? h.GetString() : null,
+            });
+        }
+    }
+
+    /// <summary>A string property, or null when it is missing or not a string (GitHub sends null for absent values).</summary>
+    private static string StringOrNull(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static DateTime? DateOrNull(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetDateTime() : null;
+
     internal static (string Introduced, string Fixed) ParseRange(string range, string firstPatched)
     {
-        string introduced = null, fixedIn = firstPatched;
+        string introduced = null;
+        var fixedIn = firstPatched;
         foreach (var part in (range ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            if (part.StartsWith(">=")) introduced = part[2..].Trim();
-            else if (part.StartsWith('<') && !part.StartsWith("<=") && fixedIn is null) fixedIn = part[1..].Trim();
-            else if (part.StartsWith('=') && !part.StartsWith("==")) { introduced = part[1..].Trim(); }
+            if (part.StartsWith(AtLeast))
+            {
+                introduced = part[AtLeast.Length..].Trim();
+            }
+            else if (part.StartsWith('<') && !part.StartsWith("<=") && fixedIn is null)
+            {
+                fixedIn = part[1..].Trim();
+            }
+            else if (part.StartsWith('=') && !part.StartsWith("=="))
+            {
+                introduced = part[1..].Trim();
+            }
         }
         return (introduced, fixedIn);
     }
@@ -244,7 +315,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         var versions = await InstalledVersionsAsync(cancellationToken);
         using var client = Client(null);
         var ids = new HashSet<string>();
-        foreach (var batch in versions.Chunk(500))
+        foreach (var batch in versions.Chunk(OsvQueryBatchSize))
         {
             var body = JsonSerializer.Serialize(new
             {
@@ -253,13 +324,13 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
             using var response = await client.PostAsync(baseUrl + "/v1/querybatch", new StringContent(body, Encoding.UTF8, "application/json"), cancellationToken);
             response.EnsureSuccessStatusCode();
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-            foreach (var result in doc.RootElement.GetProperty("results").EnumerateArray())
-            {
-                if (!result.TryGetProperty("vulns", out var vulns)) continue;
-                foreach (var v in vulns.EnumerateArray()) ids.Add(v.GetProperty("id").GetString());
-            }
+            var found = doc.RootElement.GetProperty("results").EnumerateArray()
+                .Where(result => result.TryGetProperty("vulns", out _))
+                .SelectMany(result => result.GetProperty("vulns").EnumerateArray())
+                .Select(v => v.GetProperty("id").GetString());
+            ids.UnionWith(found);
         }
-        foreach (var id in ids.Take(200))
+        foreach (var id in ids.Take(MaxOsvRecords))
         {
             var json = await client.GetStringAsync($"{baseUrl}/v1/vulns/{Uri.EscapeDataString(id)}", cancellationToken);
             AddOsvRecord(json, content.Advisories, installed);
@@ -271,37 +342,64 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         var id = root.GetProperty("id").GetString();
-        var summary = root.TryGetProperty("summary", out var s) ? s.GetString() : root.TryGetProperty("details", out var d) ? d.GetString()?.Split('\n')[0] : id;
-        var aliases = root.TryGetProperty("aliases", out var al) ? al.EnumerateArray().Select(a => a.GetString()).ToList() : [];
-        var url = root.TryGetProperty("references", out var refs)
-            ? refs.EnumerateArray().Where(r => r.TryGetProperty("type", out var t) && t.GetString() is "ADVISORY" or "WEB").Select(r => r.GetProperty("url").GetString()).FirstOrDefault()
-            : null;
-        var severity = Severity.High;
-        if (root.TryGetProperty("database_specific", out var dbs) && dbs.TryGetProperty("severity", out var sev) && sev.ValueKind == JsonValueKind.String)
+        var record = new Advisory
         {
-            severity = MapSeverity(sev.GetString());
-        }
+            Id = id,
+            Summary = OsvSummary(root, id),
+            Aliases = root.TryGetProperty("aliases", out var al) ? al.EnumerateArray().Select(a => a.GetString()).ToList() : [],
+            Url = OsvUrl(root),
+            Severity = OsvSeverity(root, Severity.High),
+        };
         foreach (var affected in root.GetProperty("affected").EnumerateArray())
         {
             var package = affected.GetProperty("package");
-            if (package.GetProperty("ecosystem").GetString() != "NuGet") continue;
-            var name = package.GetProperty("name").GetString();
-            if (onlyPackages is not null && !onlyPackages.ContainsKey(name)) continue;
-            var packageSeverity = affected.TryGetProperty("database_specific", out var ads) && ads.TryGetProperty("severity", out var ps) && ps.ValueKind == JsonValueKind.String
-                ? MapSeverity(ps.GetString()) : severity;
-            var published = root.TryGetProperty("published", out var p) && p.ValueKind == JsonValueKind.String ? p.GetDateTime() : (DateTime?)null;
-            foreach (var range in affected.TryGetProperty("ranges", out var ranges) ? ranges.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            if (package.GetProperty("ecosystem").GetString() != "NuGet")
             {
-                // GIT ranges name commits, not package versions
-                if (range.TryGetProperty("type", out var type) && type.GetString() == "GIT") continue;
-                foreach (var (introduced, fixedIn) in OsvIntervals(range.GetProperty("events")))
+                continue;
+            }
+            var name = package.GetProperty("name").GetString();
+            if (onlyPackages is null || onlyPackages.ContainsKey(name))
+            {
+                AddOsvAffected(root, affected, name, record, advisories);
+            }
+        }
+    }
+
+    private static string OsvSummary(JsonElement root, string id)
+    {
+        if (root.TryGetProperty("summary", out var s))
+        {
+            return s.GetString();
+        }
+        return root.TryGetProperty("details", out var d) ? d.GetString()?.Split('\n')[0] : id;
+    }
+
+    private static string OsvUrl(JsonElement root) =>
+        root.TryGetProperty("references", out var refs)
+            ? refs.EnumerateArray().Where(r => r.TryGetProperty("type", out var t) && t.GetString() is "ADVISORY" or "WEB").Select(r => r.GetProperty("url").GetString()).FirstOrDefault()
+            : null;
+
+    /// <summary>database_specific.severity of an OSV record or of one affected package, else <paramref name="fallback"/>.</summary>
+    private static Severity OsvSeverity(JsonElement element, Severity fallback) =>
+        element.TryGetProperty("database_specific", out var dbs) && dbs.TryGetProperty("severity", out var sev) && sev.ValueKind == JsonValueKind.String
+            ? MapSeverity(sev.GetString())
+            : fallback;
+
+    private static void AddOsvAffected(JsonElement root, JsonElement affected, string name, Advisory record, IList<Advisory> advisories)
+    {
+        var packageSeverity = OsvSeverity(affected, record.Severity);
+        var published = DateOrNull(root, "published");
+        var ranges = affected.TryGetProperty("ranges", out var r) ? r.EnumerateArray() : Enumerable.Empty<JsonElement>();
+        // GIT ranges name commits, not package versions
+        foreach (var range in ranges.Where(x => !(x.TryGetProperty("type", out var type) && type.GetString() == "GIT")))
+        {
+            foreach (var (introduced, fixedIn) in OsvIntervals(range.GetProperty("events")))
+            {
+                advisories.Add(new Advisory
                 {
-                    advisories.Add(new Advisory
-                    {
-                        Id = id, Summary = summary, Severity = packageSeverity, PackageName = name, Introduced = introduced, Fixed = fixedIn,
-                        Aliases = aliases, Url = url, PublishedDate = published,
-                    });
-                }
+                    Id = record.Id, Summary = record.Summary, Severity = packageSeverity, PackageName = name, Introduced = introduced, Fixed = fixedIn,
+                    Aliases = record.Aliases, Url = record.Url, PublishedDate = published,
+                });
             }
         }
     }
@@ -375,7 +473,10 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         foreach (var v in doc.RootElement.GetProperty("vulnerabilities").EnumerateArray())
         {
             var cve = v.GetProperty("cveID").GetString();
-            if (cve is not null) content.ExploitedCves.Add(cve);
+            if (cve is not null)
+            {
+                content.ExploitedCves.Add(cve);
+            }
         }
     }
 
@@ -399,7 +500,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
     private HttpClient Client(string token)
     {
         var client = httpClientFactory.CreateClient(HttpClientName);
-        client.Timeout = TimeSpan.FromSeconds(30);
+        client.Timeout = RequestTimeout;
         client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         if (!string.IsNullOrEmpty(token))
         {
@@ -428,21 +529,31 @@ public static class CustomPackWriter
             apiVersion = "securityposture.virtocommerce.com/v1",
             kind = "RulePack",
             metadata = new { id, version, title, publisher },
-            controls = controls.Select(c => new
-            {
-                id = c.Id,
-                title = c.Title,
-                description = c.Description,
-                category = c.Category ?? ControlCategories.ApplicationHardening,
-                severity = c.Severity ?? "medium",
-                appliesTo = new { asset = c.AppliesTo?.Asset ?? "installation", environments = c.AppliesTo?.Environments ?? [] },
-                check = new { facts = c.Check?.Facts ?? [], cel = c.Check?.Cel },
-                remediation = new { kind = c.Remediation?.Kind ?? "guided", guidance = c.Remediation?.Guidance },
-            }),
+            controls = controls.Select(ToYaml),
         };
         return new YamlDotNet.Serialization.SerializerBuilder()
             .WithNamingConvention(YamlDotNet.Serialization.NamingConventions.NullNamingConvention.Instance)
             .ConfigureDefaultValuesHandling(YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)
             .Build().Serialize(doc);
     }
+
+    private static object ToYaml(Control c) => new
+    {
+        id = c.Id,
+        title = c.Title,
+        description = c.Description,
+        category = c.Category ?? ControlCategories.ApplicationHardening,
+        severity = c.Severity ?? "medium",
+        appliesTo = ScopeYaml(c.AppliesTo),
+        check = CheckYaml(c.Check),
+        remediation = RemediationYaml(c.Remediation),
+    };
+
+    private static object ScopeYaml(ControlScope scope) =>
+        new { asset = scope?.Asset ?? "installation", environments = scope?.Environments ?? [] };
+
+    private static object CheckYaml(ControlCheck check) => new { facts = check?.Facts ?? [], cel = check?.Cel };
+
+    private static object RemediationYaml(ControlRemediation remediation) =>
+        new { kind = remediation?.Kind ?? "guided", guidance = remediation?.Guidance };
 }

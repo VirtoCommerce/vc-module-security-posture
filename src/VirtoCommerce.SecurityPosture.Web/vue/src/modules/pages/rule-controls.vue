@@ -85,7 +85,7 @@ const subtitle = computed(() => t("SECURITY_POSTURE.RULES.CONTROLS_SUBTITLE", { 
 /** The values present in the active controls, known ones first in their usual order. */
 function present(values: string[], known: readonly string[]) {
   const set = new Set(values);
-  return [...known.filter((k) => set.has(k)), ...[...set].filter((v) => !known.includes(v)).sort()];
+  return [...known.filter((k) => set.has(k)), ...[...set].filter((v) => !known.includes(v)).sort((a, b) => a.localeCompare(b))];
 }
 
 const fields = computed<SearchBarField[]>(() => [

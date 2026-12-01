@@ -24,13 +24,15 @@ public static class RulePackParser
 {
     private static readonly string[] _allowedActions = ["setSetting", "setObjectSetting", "deactivateApiKey", "lockUser"];
     private static readonly string[] _allowedAssets = ["installation", "store", "apiKey", "oauthApp", "package"];
+    private static readonly char[] _versionSeparators = ['.', '-'];
 
     private static readonly IDeserializer _yaml = new DeserializerBuilder()
         .WithNamingConvention(CamelCaseNamingConvention.Instance)
         .IgnoreUnmatchedProperties()
         .Build();
 
-    private sealed class PackDocument
+    // internal, not private: YamlDotNet sets these properties through reflection
+    internal sealed class PackDocument
     {
         public string ApiVersion { get; set; }
         public string Kind { get; set; }
@@ -38,7 +40,7 @@ public static class RulePackParser
         public List<Control> Controls { get; set; } = [];
     }
 
-    private sealed class PackMetadata
+    internal sealed class PackMetadata
     {
         public string Id { get; set; }
         public string Version { get; set; }
@@ -61,14 +63,7 @@ public static class RulePackParser
         {
             throw new InvalidOperationException("The rule pack is not valid YAML or JSON: " + ex.Message, ex);
         }
-        if (doc is null || doc.ApiVersion != "securityposture.virtocommerce.com/v1" || doc.Kind != "RulePack")
-        {
-            throw new InvalidOperationException("Not a VC Rule Pack v1 (apiVersion securityposture.virtocommerce.com/v1, kind RulePack).");
-        }
-        if (string.IsNullOrEmpty(doc.Metadata?.Id) || string.IsNullOrEmpty(doc.Metadata.Version))
-        {
-            throw new InvalidOperationException("The rule pack has no metadata.id or metadata.version.");
-        }
+        ValidateHeader(doc);
 
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var control in doc.Controls)
@@ -77,29 +72,7 @@ public static class RulePackParser
             {
                 throw new InvalidOperationException($"Control id '{control.Id}' is missing or repeated.");
             }
-            control.AppliesTo ??= new ControlScope();
-            control.Check ??= new ControlCheck();
-            control.Remediation ??= new ControlRemediation();
-            control.Parameters = Normalize(control.Parameters);
-            if (!_allowedAssets.Contains(control.AppliesTo.Asset ?? "installation"))
-            {
-                throw new InvalidOperationException($"Control {control.Id}: asset '{control.AppliesTo.Asset}' is not supported.");
-            }
-            if (control.Check.Kind != "advisory" && string.IsNullOrWhiteSpace(control.Check.Cel))
-            {
-                throw new InvalidOperationException($"Control {control.Id} has no check.cel.");
-            }
-            var action = control.Remediation.Action;
-            if (action is not null && !_allowedActions.Contains(action.Type))
-            {
-                throw new InvalidOperationException($"Control {control.Id}: remediation action '{action.Type}' is not built into the module.");
-            }
-            if (action?.Value is string s)
-            {
-                action.Value = NormalizeScalar(s);
-            }
-            control.PackId = doc.Metadata.Id;
-            control.PackVersion = doc.Metadata.Version;
+            PrepareControl(control, doc.Metadata);
         }
 
         return new ParsedRulePack
@@ -113,23 +86,65 @@ public static class RulePackParser
         };
     }
 
+    private static void ValidateHeader(PackDocument doc)
+    {
+        if (doc is null || doc.ApiVersion != "securityposture.virtocommerce.com/v1" || doc.Kind != "RulePack")
+        {
+            throw new InvalidOperationException("Not a VC Rule Pack v1 (apiVersion securityposture.virtocommerce.com/v1, kind RulePack).");
+        }
+        if (string.IsNullOrEmpty(doc.Metadata?.Id) || string.IsNullOrEmpty(doc.Metadata.Version))
+        {
+            throw new InvalidOperationException("The rule pack has no metadata.id or metadata.version.");
+        }
+    }
+
+    private static void PrepareControl(Control control, PackMetadata metadata)
+    {
+        control.AppliesTo ??= new ControlScope();
+        control.Check ??= new ControlCheck();
+        control.Remediation ??= new ControlRemediation();
+        control.Parameters = Normalize(control.Parameters);
+        if (!_allowedAssets.Contains(control.AppliesTo.Asset ?? "installation"))
+        {
+            throw new InvalidOperationException($"Control {control.Id}: asset '{control.AppliesTo.Asset}' is not supported.");
+        }
+        if (control.Check.Kind != "advisory" && string.IsNullOrWhiteSpace(control.Check.Cel))
+        {
+            throw new InvalidOperationException($"Control {control.Id} has no check.cel.");
+        }
+        var action = control.Remediation.Action;
+        if (action is not null && !_allowedActions.Contains(action.Type))
+        {
+            throw new InvalidOperationException($"Control {control.Id}: remediation action '{action.Type}' is not built into the module.");
+        }
+        if (action?.Value is string s)
+        {
+            action.Value = NormalizeScalar(s);
+        }
+        control.PackId = metadata.Id;
+        control.PackVersion = metadata.Version;
+    }
+
     public static string Sha256(string content) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
 
     public static int CompareVersions(string a, string b)
     {
-        var pa = (a ?? "0").Split('.', '-');
-        var pb = (b ?? "0").Split('.', '-');
+        var pa = (a ?? "0").Split(_versionSeparators);
+        var pb = (b ?? "0").Split(_versionSeparators);
         for (var i = 0; i < Math.Max(pa.Length, pb.Length); i++)
         {
             var x = i < pa.Length ? pa[i] : "0";
             var y = i < pb.Length ? pb[i] : "0";
             var c = long.TryParse(x, out var lx) && long.TryParse(y, out var ly) ? lx.CompareTo(ly) : string.CompareOrdinal(x, y);
-            if (c != 0) return c;
+            if (c != 0)
+            {
+                return c;
+            }
         }
         return 0;
     }
 
-    private static IDictionary<string, object> Normalize(IDictionary<string, object> values)
+    private static Dictionary<string, object> Normalize(IDictionary<string, object> values)
     {
         var result = new Dictionary<string, object>();
         foreach (var (k, v) in values ?? new Dictionary<string, object>())
@@ -139,6 +154,16 @@ public static class RulePackParser
         return result;
     }
 
-    private static object NormalizeScalar(string s) =>
-        long.TryParse(s, out var l) ? l : s is "true" or "false" ? s == "true" : s;
+    private static object NormalizeScalar(string s)
+    {
+        if (long.TryParse(s, out var l))
+        {
+            return l;
+        }
+        if (s is "true" or "false")
+        {
+            return s == "true";
+        }
+        return s;
+    }
 }

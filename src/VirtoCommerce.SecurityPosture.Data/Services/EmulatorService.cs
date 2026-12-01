@@ -22,7 +22,7 @@ public class EmulatorService(IServiceScopeFactory scopeFactory, ISettingsManager
     private static readonly ConcurrentDictionary<string, bool> _fixed = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, bool> _settingUp = new(StringComparer.OrdinalIgnoreCase);
 
-    private static IList<EmulatorScenario> Load()
+    private static List<EmulatorScenario> Load()
     {
         var json = RuleSourceService.ReadEmbedded("scenarios.json");
         var raw = JsonSerializer.Deserialize<List<JsonElement>>(json);
@@ -54,7 +54,11 @@ public class EmulatorService(IServiceScopeFactory scopeFactory, ISettingsManager
     public IDictionary<string, object> GetOverlay(string scenarioId)
     {
         var scenario = GetScenario(scenarioId);
-        if (scenario is null) return null;
+        if (scenario is null)
+        {
+            // An unknown scenario overlays nothing.
+            return new Dictionary<string, object>();
+        }
         return _settingUp.ContainsKey(scenarioId) && scenario.Baseline is not null ? scenario.Baseline : scenario.Facts;
     }
 
@@ -63,7 +67,10 @@ public class EmulatorService(IServiceScopeFactory scopeFactory, ISettingsManager
 
     public async Task<string> GetActiveScenarioIdAsync()
     {
-        if (!await IsEnabledAsync()) return null;
+        if (!await IsEnabledAsync())
+        {
+            return null;
+        }
         var id = await settingsManager.GetValueAsync<string>(ModuleConstants.Settings.Emulator.ActiveScenario);
         return string.IsNullOrWhiteSpace(id) || GetScenario(id) is null ? null : id;
     }

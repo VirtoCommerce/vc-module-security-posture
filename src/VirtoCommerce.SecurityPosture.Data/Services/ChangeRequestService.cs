@@ -19,7 +19,7 @@ using VirtoCommerce.SecurityPosture.Data.Repositories;
 namespace VirtoCommerce.SecurityPosture.Data.Services;
 
 /// <summary>Fixes with four-eyes approval: preview, approve, apply with a precondition, verify, roll back.</summary>
-public class ChangeRequestService(
+public class ChangeRequestService( // NOSONAR: DI primary constructor; each dependency is used and they don't group naturally
     SecurityPostureDbContext db,
     IControlRegistry controlRegistry,
     IServiceProvider services,
@@ -29,10 +29,28 @@ public class ChangeRequestService(
     ISecurityPostureClock clock,
     ILogger<ChangeRequestService> logger) : IChangeRequestService
 {
+    /// <summary>How many times a request whose number clashes takes the next free number.</summary>
+    private const int MaxRenumberAttempts = 5;
+
     public async Task<ChangeRequest> PreviewAsync(string findingId)
     {
         var finding = (await db.Findings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == findingId))?.ToModel(new Finding())
             ?? throw new InvalidOperationException("Finding not found.");
+        EnsureFixable(finding);
+        var control = await controlRegistry.GetControlAsync(finding.ControlId)
+            ?? throw new InvalidOperationException($"Control {finding.ControlId} is not active.");
+        var action = GetAutomaticAction(control);
+        var change = new ChangeRequest
+        {
+            FindingId = finding.Id, ControlId = control.Id, Title = control.Title, ActionType = action.Type, Risk = control.Remediation.Risk,
+            ScoreGain = ScoreCalculator.Points(finding.Severity), State = ChangeState.PendingApproval,
+        };
+        await DescribeTargetAsync(change, action, finding);
+        return change;
+    }
+
+    private static void EnsureFixable(Finding finding)
+    {
         // An imported finding's control id, asset key and asset name come from the caller: never drive an automatic change with them.
         if (FindingService.IsImported(finding.Fingerprint))
         {
@@ -42,18 +60,21 @@ public class ChangeRequestService(
         {
             throw new InvalidOperationException($"The finding is {finding.State}; a fix can be requested only for an open, in-progress or regressed finding.");
         }
-        var control = await controlRegistry.GetControlAsync(finding.ControlId)
-            ?? throw new InvalidOperationException($"Control {finding.ControlId} is not active.");
+    }
+
+    private static RemediationAction GetAutomaticAction(Control control)
+    {
         var action = control.Remediation?.Action;
         if (control.Remediation?.GetKind() != RemediationKind.Automatic || action is null)
         {
             throw new InvalidOperationException("This finding has no automatic fix; follow the guidance instead.");
         }
-        var change = new ChangeRequest
-        {
-            FindingId = finding.Id, ControlId = control.Id, Title = control.Title, ActionType = action.Type, Risk = control.Remediation.Risk,
-            ScoreGain = ScoreCalculator.Points(finding.Severity), State = ChangeState.PendingApproval,
-        };
+        return action;
+    }
+
+    /// <summary>Fills what the change touches: the target, its value before and after, and who is affected.</summary>
+    private async Task DescribeTargetAsync(ChangeRequest change, RemediationAction action, Finding finding)
+    {
         var simulated = !string.IsNullOrEmpty(finding.ScenarioId);
         switch (action.Type)
         {
@@ -90,7 +111,6 @@ public class ChangeRequestService(
             default:
                 throw new InvalidOperationException($"Action {action.Type} is not supported.");
         }
-        return change;
     }
 
     public async Task<ChangeRequest> ProposeAsync(ChangeProposal proposal, string requester, string via)
@@ -145,12 +165,15 @@ public class ChangeRequestService(
     /// </summary>
     private async Task EnsureUniqueNumberAsync(ChangeRequestEntity entity, FindingEventEntity proposedEvent)
     {
-        for (var attempt = 0; attempt < 5; attempt++)
+        for (var attempt = 0; attempt < MaxRenumberAttempts; attempt++)
         {
             var number = entity.Number;
             var id = entity.Id;
             var clash = await db.ChangeRequests.AsNoTracking().AnyAsync(x => x.Number == number && x.Id != id && string.Compare(x.Id, id) < 0);
-            if (!clash) return;
+            if (!clash)
+            {
+                return;
+            }
             var renumbered = FormatNumber(await NextNumberAsync());
             proposedEvent.Comment = proposedEvent.Comment?.Replace(number, renumbered);
             entity.Number = renumbered;
@@ -200,22 +223,19 @@ public class ChangeRequestService(
         }
         await db.SaveChangesAsync();
 
-        if (entity.State == nameof(ChangeState.Applied))
+        // Verify with a targeted re-check (a full assessment is cheap enough and keeps one code path). The change is applied
+        // and stored already: a verification that fails is logged and the change stays Applied; the next assessment verifies it.
+        if (entity.State == nameof(ChangeState.Applied) && await TryVerifyAsync($"change:{entity.Id}", approver))
         {
-            // Verify with a targeted re-check (a full assessment is cheap enough and keeps one code path). The change is applied
-            // and stored already: a verification that fails is logged and the change stays Applied; the next assessment verifies it.
-            if (await TryVerifyAsync($"change:{entity.Id}", approver))
+            // a failed run clears the shared change tracker: work on a tracked copy
+            var tracked = await db.ChangeRequests.FirstAsync(x => x.Id == entity.Id);
+            var refreshed = await db.Findings.AsNoTracking().FirstAsync(x => x.Id == tracked.FindingId);
+            if (refreshed.State == nameof(FindingState.Resolved))
             {
-                // a failed run clears the shared change tracker: work on a tracked copy
-                var tracked = await db.ChangeRequests.FirstAsync(x => x.Id == entity.Id);
-                var refreshed = await db.Findings.AsNoTracking().FirstAsync(x => x.Id == tracked.FindingId);
-                if (refreshed.State == nameof(FindingState.Resolved))
-                {
-                    tracked.State = nameof(ChangeState.Verified);
-                    await db.SaveChangesAsync();
-                }
-                entity = tracked;
+                tracked.State = nameof(ChangeState.Verified);
+                await db.SaveChangesAsync();
             }
+            entity = tracked;
         }
         var model = entity.ToModel();
         await eventPublisher.Publish(new ChangeRequestStateChangedEvent(model));
@@ -306,32 +326,41 @@ public class ChangeRequestService(
                     break;
                 }
             case "deactivateApiKey":
-                {
-                    using var scope = services.CreateScope();
-                    var keys = scope.ServiceProvider.GetRequiredService<IUserApiKeyService>();
-                    var key = await keys.GetApiKeyByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("API key not found.");
-                    if (key.IsActive)
-                    {
-                        throw new InvalidOperationException($"The API key was activated again after {change.Number} was applied; rollback would overwrite that change.");
-                    }
-                    break;
-                }
+                await EnsureApiKeyStillInactiveAsync(change);
+                break;
             case "lockUser":
-                {
-                    using var scope = services.CreateScope();
-                    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-                    var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
-                    // locked until the time this change set (the end of time; stores may round it) or later
-                    if (!user.LockoutEnabled || user.LockoutEnd is not { } end || end < _lockedUntil.AddDays(-1))
-                    {
-                        throw new InvalidOperationException($"The user was unlocked after {change.Number} was applied; rollback would overwrite that change.");
-                    }
-                    break;
-                }
+                await EnsureUserStillLockedAsync(change);
+                break;
             default:
                 throw new InvalidOperationException($"Action {change.ActionType} is not supported.");
         }
     }
+
+    private async Task EnsureApiKeyStillInactiveAsync(ChangeRequestEntity change)
+    {
+        using var scope = services.CreateScope();
+        var keys = scope.ServiceProvider.GetRequiredService<IUserApiKeyService>();
+        var key = await keys.GetApiKeyByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("API key not found.");
+        if (key.IsActive)
+        {
+            throw new InvalidOperationException($"The API key was activated again after {change.Number} was applied; rollback would overwrite that change.");
+        }
+    }
+
+    private async Task EnsureUserStillLockedAsync(ChangeRequestEntity change)
+    {
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await userManager.FindByIdAsync(change.TargetObjectId) ?? throw new InvalidOperationException("User not found.");
+        // locked until the time this change set (the end of time; stores may round it) or later
+        if (!IsLockedByChange(user))
+        {
+            throw new InvalidOperationException($"The user was unlocked after {change.Number} was applied; rollback would overwrite that change.");
+        }
+    }
+
+    private static bool IsLockedByChange(ApplicationUser user) =>
+        user.LockoutEnabled && user.LockoutEnd is { } end && end >= _lockedUntil.AddDays(-1);
 
     private static readonly DateTimeOffset _lockedUntil = DateTimeOffset.MaxValue;
 
@@ -353,7 +382,10 @@ public class ChangeRequestService(
             var states = criteria.States.Select(s => s.ToString()).ToList();
             query = query.Where(x => states.Contains(x.State));
         }
-        if (!string.IsNullOrEmpty(criteria.FindingId)) query = query.Where(x => x.FindingId == criteria.FindingId);
+        if (!string.IsNullOrEmpty(criteria.FindingId))
+        {
+            query = query.Where(x => x.FindingId == criteria.FindingId);
+        }
         var total = await query.CountAsync();
         var items = await query.OrderBy(x => x.State == nameof(ChangeState.PendingApproval) ? 0 : 1).ThenByDescending(x => x.CreatedDate)
             .Skip(criteria.Skip).Take(criteria.Take).ToListAsync();

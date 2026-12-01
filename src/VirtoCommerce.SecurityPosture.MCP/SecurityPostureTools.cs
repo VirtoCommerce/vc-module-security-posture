@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,7 @@ using ModelContextProtocol.Server;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Services;
+using VirtoCommerce.Platform.Core;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Security.Search;
 using VirtoCommerce.Platform.Core.Security.SignInLog;
@@ -27,7 +29,7 @@ public sealed class McpAssemblyMarker
 /// <summary>Security Posture for the security officer's agent. Reading is free; every change waits for another person.</summary>
 [McpServerToolType]
 [McpScope(McpScopes.Admin)]
-public class SecurityPostureTools(
+public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MCP tool type, every parameter is a DI service
     IPostureSummaryService summaryService,
     IFindingService findingService,
     IAssessmentService assessmentService,
@@ -40,16 +42,36 @@ public class SecurityPostureTools(
     IUxMetricsService uxMetrics,
     IHttpContextAccessor httpContextAccessor)
 {
+    private const int FindingHistoryLength = 15;
+    private const int SignInTopUsers = 10;
+    private const int MaxSignInDays = 30;
+    private const int MaxFailedSignIns = 500;
+    private const int OwnerSearchTake = 5;
+    private const int RiskAcceptanceEndHour = 23;
+    private const int DefaultEvidencePeriodDays = 90;
+
+    // the OAuth client of the agent: the client_id claim, then the authorized party, then the presenter
+    private static readonly string[] _clientClaimTypes = ["client_id", "azp", "oi_prst"];
+
     private string UserName => httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "agent";
 
     private string Client
     {
         get
         {
-            var user = httpContextAccessor.HttpContext?.User;
-            var client = user?.FindFirst("client_id")?.Value ?? user?.FindFirst("azp")?.Value ?? user?.FindFirst("oi_prst")?.Value;
-            return "MCP" + (string.IsNullOrEmpty(client) ? "" : $" ({client})");
+            var client = GetClientId(httpContextAccessor.HttpContext?.User);
+            return string.IsNullOrEmpty(client) ? "MCP" : $"MCP ({client})";
         }
+    }
+
+    private static string GetClientId(ClaimsPrincipal user)
+    {
+        if (user is null)
+        {
+            return null;
+        }
+
+        return _clientClaimTypes.Select(type => user.FindFirst(type)?.Value).FirstOrDefault(value => value is not null);
     }
 
     private async Task CountAsync(string tool)
@@ -94,7 +116,7 @@ public class SecurityPostureTools(
     [McpServerTool(Name = "list_findings", ReadOnly = true, Destructive = false, Idempotent = true)]
     [Authorize(Permissions.Read)]
     [Description("Search findings, most urgent first. Returns compact rows; call get_finding for evidence and history.")]
-    public async Task<object> ListFindings(
+    public async Task<object> ListFindings( // NOSONAR S107: each parameter is an argument of the published MCP tool schema
         IMcpPageSizeResolver pageSizeResolver,
         [Description("IdentityAccess, SessionsTokens, ApiIntegrations, AiAgents, DataProtection, ApplicationHardening, ModulesSupplyChain, MonitoringAudit or Hosting.")] string category = null,
         [Description("Critical, High, Medium or Low.")] string severity = null,
@@ -114,14 +136,17 @@ public class SecurityPostureTools(
             Take = await pageSizeResolver.GetPageSizeAsync(take),
             PastDue = past_due ? true : null,
         };
-        if (!string.IsNullOrEmpty(category)) criteria.Categories = [category];
-        if (Enum.TryParse<Severity>(severity, true, out var sev)) criteria.Severities = [sev];
-        if (string.IsNullOrEmpty(state) || state.Equals("Open", StringComparison.OrdinalIgnoreCase)) criteria.OnlyOpen = true;
-        else if (!state.Equals("All", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrEmpty(category))
         {
-            if (!Enum.TryParse<FindingState>(state, true, out var st)) throw new McpException($"Unknown state '{state}'. Use Open, Regressed, RiskAccepted, Resolved, FalsePositive or All.");
-            criteria.States = [st];
+            criteria.Categories = [category];
         }
+
+        if (Enum.TryParse<Severity>(severity, true, out var sev))
+        {
+            criteria.Severities = [sev];
+        }
+
+        ApplyStateFilter(criteria, state);
         var result = await findingService.SearchAsync(criteria);
         return new
         {
@@ -135,6 +160,27 @@ public class SecurityPostureTools(
             take = criteria.Take,
             has_more = criteria.Skip + criteria.Take < result.TotalCount,
         };
+    }
+
+    private static void ApplyStateFilter(FindingSearchCriteria criteria, string state)
+    {
+        if (string.IsNullOrEmpty(state) || state.Equals("Open", StringComparison.OrdinalIgnoreCase))
+        {
+            criteria.OnlyOpen = true;
+            return;
+        }
+
+        if (state.Equals("All", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (!Enum.TryParse<FindingState>(state, true, out var parsed))
+        {
+            throw new McpException($"Unknown state '{state}'. Use Open, Regressed, RiskAccepted, Resolved, FalsePositive or All.");
+        }
+
+        criteria.States = [parsed];
     }
 
     [McpServerTool(Name = "get_finding", ReadOnly = true, Destructive = false, Idempotent = true)]
@@ -153,7 +199,7 @@ public class SecurityPostureTools(
             why = d.Control?.Description, frameworks = d.Finding.Frameworks.Select(f => $"{f.Framework} {f.Ref}"),
             evidence = d.Finding.Evidence,
             fix = d.Control is null ? null : new { kind = d.Control.Remediation.Kind, guidance = d.Control.Remediation.Guidance, risk = d.Control.Remediation.Risk, can_request_automatic_fix = d.CanAutoFix },
-            history = d.Events.Take(15).Select(e => new { at = e.CreatedDate, e.Type, by = e.Actor, via = e.Client, e.Comment }),
+            history = d.Events.Take(FindingHistoryLength).Select(e => new { at = e.CreatedDate, e.Type, by = e.Actor, via = e.Client, e.Comment }),
             changes = d.Changes.Select(c => new { c.Number, state = c.State.ToString(), change = $"{c.TargetName}: {c.BeforeValue} -> {c.AfterValue}", requested_by = c.RequestedBy, approved_by = c.ApprovedBy }),
             risk_acceptances = d.RiskAcceptances.Select(r => new { state = r.State.ToString(), until = r.ExpiresDate, r.Reason }),
             advisories = d.Advisories.Select(a => new { a.Id, a.Summary, fixed_in = a.Fixed, exploited = a.Exploited, a.Url }),
@@ -211,21 +257,21 @@ public class SecurityPostureTools(
     }
 
     [McpServerTool(Name = "investigate_signins", ReadOnly = true, Destructive = false, Idempotent = true)]
-    [Authorize("platform:security:sign_in_log:read")]
+    [Authorize(PlatformConstants.Security.Permissions.SecuritySignInLogRead)]
     [Description("Failed and successful sign-ins of the last days, grouped by user and reason. Use it to check brute force or a suspicious account.")]
     public async Task<object> InvestigateSignins(
         IUserSignInLogSearchService signInLog,
         [Description("How many days back, 1 to 30.")] int days = 7)
     {
         await CountAsync("investigate_signins");
-        var since = DateTime.UtcNow.AddDays(-Math.Clamp(days, 1, 30));
-        var failed = await signInLog.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = false, Take = 500 });
-        var recent = failed.Results.Where(r => r.CreatedDate >= since).ToList();
+        var since = DateTime.UtcNow.AddDays(-Math.Clamp(days, 1, MaxSignInDays));
+        var failed = await signInLog.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = false, StartDate = since, Take = MaxFailedSignIns });
+        var recent = failed.Results;
         return new
         {
             days,
             failed_total = recent.Count,
-            by_user = recent.GroupBy(r => r.UserName ?? "(unknown)").OrderByDescending(g => g.Count()).Take(10)
+            by_user = recent.GroupBy(r => r.UserName ?? "(unknown)").OrderByDescending(g => g.Count()).Take(SignInTopUsers)
                 .Select(g => new { user = g.Key, failed = g.Count(), reasons = g.GroupBy(r => r.FailureReason).Select(r => $"{r.Key}: {r.Count()}"), last = g.Max(r => r.CreatedDate) }),
         };
     }
@@ -269,13 +315,17 @@ public class SecurityPostureTools(
     {
         await CountAsync("assign_finding");
         var userName = owner?.Equals("me", StringComparison.OrdinalIgnoreCase) == true ? UserName : owner;
-        var users = await userSearchService.SearchUsersAsync(new UserSearchCriteria { Keyword = userName, Take = 5 });
+        var users = await userSearchService.SearchUsersAsync(new UserSearchCriteria { Keyword = userName, Take = OwnerSearchTake });
         var user = users.Results.FirstOrDefault(u => string.Equals(u.UserName, userName, StringComparison.OrdinalIgnoreCase))
             ?? throw new McpException($"No Backoffice user '{userName}'. Give an exact user name.");
         DateTime? dueDate = null;
         if (!string.IsNullOrEmpty(due))
         {
-            if (!DateTime.TryParse(due, out var parsed)) throw new McpException("Give the due date as yyyy-MM-dd.");
+            if (!DateTime.TryParse(due, out var parsed))
+            {
+                throw new McpException("Give the due date as yyyy-MM-dd.");
+            }
+
             dueDate = DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc);
         }
         try
@@ -331,10 +381,14 @@ public class SecurityPostureTools(
         [Description("What reduces the risk meanwhile.")] string compensating_control = null)
     {
         await CountAsync("request_risk_acceptance");
-        if (!DateTime.TryParse(until, out var date)) throw new McpException("Give the end date as yyyy-MM-dd.");
+        if (!DateTime.TryParse(until, out var date))
+        {
+            throw new McpException("Give the end date as yyyy-MM-dd.");
+        }
+
         try
         {
-            var r = await riskService.RequestAsync(new RiskAcceptanceRequest { FindingId = finding_id, Reason = reason, CompensatingControl = compensating_control, ExpiresDate = DateTime.SpecifyKind(date.Date.AddHours(23), DateTimeKind.Utc) }, UserName);
+            var r = await riskService.RequestAsync(new RiskAcceptanceRequest { FindingId = finding_id, Reason = reason, CompensatingControl = compensating_control, ExpiresDate = DateTime.SpecifyKind(date.Date.AddHours(RiskAcceptanceEndHour), DateTimeKind.Utc) }, UserName);
             return new { state = r.State.ToString(), until = r.ExpiresDate, next = "Another person approves it in Security › Exceptions." };
         }
         catch (InvalidOperationException ex)
@@ -348,7 +402,7 @@ public class SecurityPostureTools(
     [McpRequiresConfirmation("Save this custom rule as a draft? It stays inactive until another person activates it.")]
     [Description("Write a custom rule as a CEL expression over the installation's facts and test it; with save, stage it as a new version of the custom rules pack " +
         "that another person activates. Facts: installation, configuration, identity, sessions, settings.global, modules, packages, apiKeys, oauthApps, oauth, endpoints, data, stores, mcp.")]
-    public async Task<object> DraftCustomRule(
+    public async Task<object> DraftCustomRule( // NOSONAR S107: three injected services plus the arguments of the published MCP tool schema
         IRuleEvaluator evaluator,
         IFactCollector factCollector,
         IEmulatorService emulator,
@@ -363,8 +417,16 @@ public class SecurityPostureTools(
         await CountAsync("draft_custom_rule");
         var facts = await factCollector.CollectAsync(await emulator.GetActiveScenarioIdAsync(), default);
         var (valid, error, result) = evaluator.Test(cel, facts, null);
-        if (!valid) throw new McpException($"The expression doesn't work: {error}");
-        if (!save) return new { valid, passes_now = result, next = "Call again with save true to stage it." };
+        if (!valid)
+        {
+            throw new McpException($"The expression doesn't work: {error}");
+        }
+
+        if (!save)
+        {
+            return new { valid, passes_now = result, next = "Call again with save true to stage it." };
+        }
+
         try
         {
             var version = await sourceService.SaveCustomRuleAsync(new Control
@@ -390,7 +452,11 @@ public class SecurityPostureTools(
     {
         await CountAsync("activate_rule_pack");
         var version = await sourceService.GetPackVersionAsync(version_id) ?? throw new McpException($"Pack version '{version_id}' was not found.");
-        if (version.State != RulePackState.Staged) throw new McpException($"{version.PackId} {version.Version} is {version.State}; only a staged version can be activated.");
+        if (version.State != RulePackState.Staged)
+        {
+            throw new McpException($"{version.PackId} {version.Version} is {version.State}; only a staged version can be activated.");
+        }
+
         var preview = new
         {
             action = "activate_rule_pack", object_type = "rule_pack", object_id = version.Id, object_name = $"{version.PackId} {version.Version}", dry_run = dryRun,
@@ -401,7 +467,11 @@ public class SecurityPostureTools(
             },
             warnings = version.Diff is { FindingsToOpen: > 0 } ? new[] { $"{version.Diff.FindingsToOpen} findings will open." } : Array.Empty<string>(),
         };
-        if (dryRun) return preview;
+        if (dryRun)
+        {
+            return preview;
+        }
+
         try
         {
             await sourceService.ActivateAsync(version_id, UserName);
@@ -426,7 +496,7 @@ public class SecurityPostureTools(
     {
         await CountAsync("export_evidence_pack");
         var end = DateTime.TryParse(to, out var t) ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : DateTime.UtcNow;
-        var start = DateTime.TryParse(from, out var f) ? DateTime.SpecifyKind(f, DateTimeKind.Utc) : end.AddDays(-90);
+        var start = DateTime.TryParse(from, out var f) ? DateTime.SpecifyKind(f, DateTimeKind.Utc) : end.AddDays(-DefaultEvidencePeriodDays);
         try
         {
             var pack = await evidenceService.CreateAsync(framework, start, end, UserName);

@@ -32,9 +32,19 @@ public class SecurityPostureController(
     IUxMetricsService uxMetrics,
     IUserSearchService userSearchService) : Controller
 {
+    private const int MaxAssessmentTake = 100;
+    private const int MaxSearchTake = 200;
+    private const int DefaultEvidencePeriodDays = 90;
+
     private string UserName => User.Identity?.Name ?? "unknown";
 
-    private ActionResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
+    private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
+
+    private static TResult ToSearchResult<TResult, T>(GenericSearchResult<T> source)
+        where TResult : GenericSearchResult<T>, new()
+    {
+        return new TResult { TotalCount = source.TotalCount, Results = source.Results };
+    }
 
     // ---------- Overview ----------
 
@@ -59,8 +69,11 @@ public class SecurityPostureController(
 
     [HttpGet("assessments")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GenericSearchResult<Assessment>>> SearchAssessments([FromQuery] int skip = 0, [FromQuery] int take = 20) =>
-        Ok(await assessmentService.SearchAsync(new AssessmentSearchCriteria { Skip = skip, Take = Math.Clamp(take, 1, 100) }));
+    public async Task<ActionResult<AssessmentSearchResult>> SearchAssessments([FromQuery] int skip = 0, [FromQuery] int take = 20)
+    {
+        var criteria = new AssessmentSearchCriteria { Skip = skip, Take = Math.Clamp(take, 1, MaxAssessmentTake) };
+        return Ok(ToSearchResult<AssessmentSearchResult, Assessment>(await assessmentService.SearchAsync(criteria)));
+    }
 
     [HttpGet("assessments/{id}")]
     [Authorize(Permissions.Read)]
@@ -75,7 +88,11 @@ public class SecurityPostureController(
     public async Task<ActionResult<AssessmentComparison>> Compare([FromQuery] string from = null, [FromQuery] string to = null)
     {
         var result = await assessmentService.CompareAsync(from, to);
-        if (result is null) return NotFound();
+        if (result is null)
+        {
+            return NotFound();
+        }
+
         result.From?.Results.Clear();
         result.To?.Results.Clear();
         return Ok(result);
@@ -85,11 +102,11 @@ public class SecurityPostureController(
 
     [HttpPost("findings/search")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GenericSearchResult<Finding>>> SearchFindings([FromBody] FindingSearchCriteria criteria)
+    public async Task<ActionResult<FindingSearchResult>> SearchFindings([FromBody] FindingSearchCriteria criteria)
     {
         criteria ??= new FindingSearchCriteria();
-        criteria.Take = Math.Clamp(criteria.Take, 0, 200);
-        return Ok(await findingService.SearchAsync(criteria));
+        criteria.Take = Math.Clamp(criteria.Take, 0, MaxSearchTake);
+        return Ok(ToSearchResult<FindingSearchResult, Finding>(await findingService.SearchAsync(criteria)));
     }
 
     [HttpGet("findings/{id}")]
@@ -143,19 +160,23 @@ public class SecurityPostureController(
     [Authorize(Permissions.Remediate)]
     public async Task<ActionResult<ChangeRequest>> ProposeChange([FromBody] ChangeProposal proposal)
     {
-        if (string.IsNullOrEmpty(proposal?.FindingId)) return BadRequest(new { message = "Give the finding id." });
+        if (string.IsNullOrEmpty(proposal?.FindingId))
+        {
+            return BadRequest(new { message = "Give the finding id." });
+        }
+
         try { return Ok(await changeService.ProposeAsync(proposal, UserName, "Backoffice")); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("changes/search")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GenericSearchResult<ChangeRequest>>> SearchChanges([FromBody] ChangeRequestSearchCriteria criteria)
+    public async Task<ActionResult<ChangeRequestSearchResult>> SearchChanges([FromBody] ChangeRequestSearchCriteria criteria)
     {
         criteria ??= new ChangeRequestSearchCriteria();
         criteria.Skip = Math.Max(criteria.Skip, 0);
-        criteria.Take = Math.Clamp(criteria.Take, 0, 200);
-        return Ok(await changeService.SearchAsync(criteria));
+        criteria.Take = Math.Clamp(criteria.Take, 0, MaxSearchTake);
+        return Ok(ToSearchResult<ChangeRequestSearchResult, ChangeRequest>(await changeService.SearchAsync(criteria)));
     }
 
     [HttpGet("changes/{id}")]
@@ -202,12 +223,12 @@ public class SecurityPostureController(
 
     [HttpPost("risk-acceptances/search")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GenericSearchResult<RiskAcceptance>>> SearchRisks([FromBody] RiskAcceptanceSearchCriteria criteria)
+    public async Task<ActionResult<RiskAcceptanceSearchResult>> SearchRisks([FromBody] RiskAcceptanceSearchCriteria criteria)
     {
         criteria ??= new RiskAcceptanceSearchCriteria();
         criteria.Skip = Math.Max(criteria.Skip, 0);
-        criteria.Take = Math.Clamp(criteria.Take, 0, 200);
-        return Ok(await riskService.SearchAsync(criteria));
+        criteria.Take = Math.Clamp(criteria.Take, 0, MaxSearchTake);
+        return Ok(ToSearchResult<RiskAcceptanceSearchResult, RiskAcceptance>(await riskService.SearchAsync(criteria)));
     }
 
     [HttpPost("risk-acceptances/{id}/approve")]
@@ -309,17 +330,15 @@ public class SecurityPostureController(
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
-    public class RuleTestRequest
-    {
-        public string Cel { get; set; }
-        public string Asset { get; set; }
-    }
-
     [HttpPost("rules/test")]
     [Authorize(Permissions.Read)]
     public async Task<ActionResult> TestRule([FromBody] RuleTestRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request?.Cel)) return BadRequest(new { message = "Give a CEL expression to test." });
+        if (string.IsNullOrWhiteSpace(request?.Cel))
+        {
+            return BadRequest(new { message = "Give a CEL expression to test." });
+        }
+
         var facts = await factCollector.CollectAsync(await emulator.GetActiveScenarioIdAsync(), HttpContext.RequestAborted);
         var control = new Control { Id = "TEST", Check = new ControlCheck { Cel = request.Cel }, AppliesTo = new ControlScope { Asset = request.Asset ?? "installation" } };
         if (string.IsNullOrEmpty(request.Asset) || request.Asset == "installation")
@@ -343,13 +362,6 @@ public class SecurityPostureController(
 
     // ---------- Evidence ----------
 
-    public class EvidenceRequest
-    {
-        public string Framework { get; set; }
-        public DateTime? From { get; set; }
-        public DateTime? To { get; set; }
-    }
-
     [HttpGet("evidence")]
     [Authorize(Permissions.Evidence)]
     public async Task<ActionResult<IList<EvidencePack>>> GetEvidence() => Ok(await evidenceService.GetPacksAsync());
@@ -358,11 +370,15 @@ public class SecurityPostureController(
     [Authorize(Permissions.Evidence)]
     public async Task<ActionResult<EvidencePack>> CreateEvidence([FromBody] EvidenceRequest request)
     {
-        if (request is null) return BadRequest(new { message = "Give the framework and the period." });
+        if (request is null)
+        {
+            return BadRequest(new { message = "Give the framework and the period." });
+        }
+
         try
         {
             var to = request.To ?? DateTime.UtcNow;
-            var from = request.From ?? to.AddDays(-90);
+            var from = request.From ?? to.AddDays(-DefaultEvidencePeriodDays);
             return Ok(await evidenceService.CreateAsync(request.Framework, from, to, UserName));
         }
         catch (InvalidOperationException ex) { return Problem(ex); }
@@ -373,7 +389,11 @@ public class SecurityPostureController(
     public async Task<ActionResult> ExportEvidence(string id, [FromQuery] string format = "json")
     {
         var pack = await evidenceService.GetAsync(id);
-        if (pack is null) return NotFound();
+        if (pack is null)
+        {
+            return NotFound();
+        }
+
         var content = evidenceService.Export(pack, format);
         var extension = format?.ToLowerInvariant() switch { "oscal" => "oscal.json", "sarif" => "sarif", _ => "json" };
         return File(Encoding.UTF8.GetBytes(content), "application/json", $"evidence-{pack.Framework}-{pack.PeriodTo:yyyyMMdd}.{extension}");
@@ -389,7 +409,11 @@ public class SecurityPostureController(
     [Authorize(Permissions.Manage)]
     public async Task<ActionResult<Profile>> SaveProfile([FromBody] Profile profile)
     {
-        if (profile is null) return BadRequest(new { message = "Give the profile." });
+        if (profile is null)
+        {
+            return BadRequest(new { message = "Give the profile." });
+        }
+
         profile.IsDefault = true;
         return Ok(await profileService.SaveAsync(profile));
     }
@@ -443,8 +467,13 @@ public class SecurityPostureController(
     [Authorize(Permissions.Read)]
     public async Task<ActionResult> RecordUx([FromBody] IList<UxEvent> events)
     {
-        foreach (var e in events ?? []) e.UserName = UserName;
-        await uxMetrics.RecordAsync(events ?? []);
+        events ??= [];
+        foreach (var e in events)
+        {
+            e.UserName = UserName;
+        }
+
+        await uxMetrics.RecordAsync(events);
         return NoContent();
     }
 

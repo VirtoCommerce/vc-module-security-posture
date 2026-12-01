@@ -40,6 +40,36 @@ public class RiskAcceptanceSearchCriteria : SearchCriteriaBase
     public int? ExpiringInDays { get; set; }
 }
 
+// Concrete search results: the generic GenericSearchResult<T> gets a schema name Swagger cannot validate.
+public class AssessmentSearchResult : GenericSearchResult<Assessment>
+{
+}
+
+public class FindingSearchResult : GenericSearchResult<Finding>
+{
+}
+
+public class ChangeRequestSearchResult : GenericSearchResult<ChangeRequest>
+{
+}
+
+public class RiskAcceptanceSearchResult : GenericSearchResult<RiskAcceptance>
+{
+}
+
+public class RuleTestRequest
+{
+    public string Cel { get; set; }
+    public string Asset { get; set; }
+}
+
+public class EvidenceRequest
+{
+    public string Framework { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? To { get; set; }
+}
+
 public class CategoryScore
 {
     public string Category { get; set; }

@@ -1,1 +1,4 @@
 * text=auto
+
+# Signed feed files: their SHA-256 is in the signed targets.json, so the bytes must not change on checkout (no CRLF conversion).
+rules/feeds/** -text

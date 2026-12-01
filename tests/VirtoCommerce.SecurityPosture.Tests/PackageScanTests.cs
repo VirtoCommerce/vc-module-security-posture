@@ -11,9 +11,10 @@ using Xunit;
 namespace VirtoCommerce.SecurityPosture.Tests;
 
 /// <summary>Every library in the process is checked for advisories, with the version that actually runs.</summary>
-public class PackageScanTests
+public partial class PackageScanTests
 {
-    private static readonly Regex NuGetVersion = new(@"^\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.-]+)?$");
+    [GeneratedRegex(@"^\d+\.\d+\.\d+(\.\d+)?(-[0-9A-Za-z.-]+)?$")]
+    private static partial Regex NuGetVersion();
 
     [Theory]
     [InlineData("13.0.3+abc123", "13.0.3+abc123")] // Normalize leaves the hash; PackageVersion strips it before
@@ -34,7 +35,7 @@ public class PackageScanTests
 
         Assert.NotNull(version);
         Assert.DoesNotContain("+", version);
-        Assert.Matches(NuGetVersion, version);
+        Assert.Matches(NuGetVersion(), version);
     }
 
     [Fact]
@@ -121,7 +122,7 @@ public class PackageScanTests
         PackageScan.AddDeps(packages, deps, "platform", null);
 
         Assert.True(packages.Count > 10);
-        Assert.Contains(packages.ToFacts().Cast<IDictionary<string, object>>(), p => p["source"].Equals("deps") && NuGetVersion.IsMatch(p["version"].ToString()));
+        Assert.Contains(packages.ToFacts().Cast<IDictionary<string, object>>(), p => p["source"].Equals("deps") && NuGetVersion().IsMatch(p["version"].ToString()));
     }
 
     [Fact]

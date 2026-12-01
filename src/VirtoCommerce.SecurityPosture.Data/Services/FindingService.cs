@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -27,11 +28,39 @@ public class FindingService(
         nameof(FindingState.Fixed), nameof(FindingState.Regressed),
     ];
 
+    /// <summary>The states from which a finding can be marked false positive.</summary>
+    private static readonly FrozenSet<FindingState> _falsePositiveStates = new[]
+    {
+        FindingState.Open, FindingState.InProgress, FindingState.Regressed, FindingState.FixProposed, FindingState.Fixed,
+    }.ToFrozenSet();
+
+    /// <summary>Longest control id a finding stores.</summary>
+    private const int MaxControlIdLength = 128;
+
     public async Task<GenericSearchResult<Finding>> SearchAsync(FindingSearchCriteria criteria)
     {
         var scenarioId = criteria.ScenarioId ?? await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
         var query = db.Findings.AsNoTracking().Where(x => x.ScenarioId == scenarioId);
-        if (criteria.OnlyOpen == true) query = query.Where(x => _openStates.Contains(x.State));
+        query = ApplyStateFilters(query, criteria);
+        query = ApplyAttributeFilters(query, criteria);
+        if (criteria.PastDue == true)
+        {
+            var now = clock.UtcNow;
+            query = query.Where(x => _openStates.Contains(x.State) && x.DueDate < now);
+        }
+        query = ApplyKeyword(query, criteria.Keyword);
+
+        var total = await query.CountAsync();
+        var entities = await ApplySort(query, criteria.Sort).Skip(criteria.Skip).Take(criteria.Take).ToListAsync();
+        return new GenericSearchResult<Finding> { TotalCount = total, Results = entities.Select(e => e.ToModel(new Finding())).ToList() };
+    }
+
+    private static IQueryable<FindingEntity> ApplyStateFilters(IQueryable<FindingEntity> query, FindingSearchCriteria criteria)
+    {
+        if (criteria.OnlyOpen == true)
+        {
+            query = query.Where(x => _openStates.Contains(x.State));
+        }
         if (criteria.States is { Count: > 0 })
         {
             var states = criteria.States.Select(s => s.ToString()).ToList();
@@ -42,42 +71,66 @@ public class FindingService(
             var severities = criteria.Severities.Select(s => (int)s).ToList();
             query = query.Where(x => severities.Contains(x.Severity));
         }
-        if (criteria.Categories is { Count: > 0 }) query = query.Where(x => criteria.Categories.Contains(x.Category));
-        if (!string.IsNullOrEmpty(criteria.ControlId)) query = query.Where(x => x.ControlId == criteria.ControlId);
-        if (!string.IsNullOrEmpty(criteria.OwnerId)) query = query.Where(x => x.OwnerId == criteria.OwnerId);
-        if (!string.IsNullOrEmpty(criteria.AssetType)) query = query.Where(x => x.AssetType == criteria.AssetType);
-        if (!string.IsNullOrEmpty(criteria.Framework)) query = query.Where(x => x.FrameworksJson.Contains(criteria.Framework));
-        if (criteria.PastDue == true)
-        {
-            var now = clock.UtcNow;
-            query = query.Where(x => _openStates.Contains(x.State) && x.DueDate < now);
-        }
-        if (!string.IsNullOrEmpty(criteria.Keyword))
-        {
-            var k = criteria.Keyword.ToLower();
-            query = query.Where(x => x.Title.ToLower().Contains(k) || x.ControlId.ToLower().Contains(k) || x.AssetName.ToLower().Contains(k));
-        }
-
-        var total = await query.CountAsync();
-        // Most urgent first: open before closed, regressed and critical first, then due date.
-        var ordered = criteria.Sort switch
-        {
-            "lastSeenDate:desc" => query.OrderByDescending(x => x.LastSeenDate),
-            "dueDate" => query.OrderBy(x => x.DueDate),
-            _ => query
-                .OrderBy(x => x.State == nameof(FindingState.Resolved) || x.State == nameof(FindingState.FalsePositive) || x.State == nameof(FindingState.RiskAccepted))
-                .ThenByDescending(x => x.State == nameof(FindingState.Regressed))
-                .ThenByDescending(x => x.Severity)
-                .ThenBy(x => x.DueDate),
-        };
-        var entities = await ordered.Skip(criteria.Skip).Take(criteria.Take).ToListAsync();
-        return new GenericSearchResult<Finding> { TotalCount = total, Results = entities.Select(e => e.ToModel(new Finding())).ToList() };
+        return query;
     }
+
+    private static IQueryable<FindingEntity> ApplyAttributeFilters(IQueryable<FindingEntity> query, FindingSearchCriteria criteria)
+    {
+        if (criteria.Categories is { Count: > 0 })
+        {
+            query = query.Where(x => criteria.Categories.Contains(x.Category));
+        }
+        if (!string.IsNullOrEmpty(criteria.ControlId))
+        {
+            query = query.Where(x => x.ControlId == criteria.ControlId);
+        }
+        if (!string.IsNullOrEmpty(criteria.OwnerId))
+        {
+            query = query.Where(x => x.OwnerId == criteria.OwnerId);
+        }
+        if (!string.IsNullOrEmpty(criteria.AssetType))
+        {
+            query = query.Where(x => x.AssetType == criteria.AssetType);
+        }
+        if (!string.IsNullOrEmpty(criteria.Framework))
+        {
+            query = query.Where(x => x.FrameworksJson.Contains(criteria.Framework));
+        }
+        return query;
+    }
+
+    private static IQueryable<FindingEntity> ApplyKeyword(IQueryable<FindingEntity> query, string keyword)
+    {
+        if (string.IsNullOrEmpty(keyword))
+        {
+            return query;
+        }
+        var k = keyword.ToLower();
+        // EF Core translates ToLower() to SQL; the StringComparison overloads of Contains don't translate.
+#pragma warning disable CA1862
+        return query.Where(x => x.Title.ToLower().Contains(k) || x.ControlId.ToLower().Contains(k) || x.AssetName.ToLower().Contains(k));
+#pragma warning restore CA1862
+    }
+
+    /// <summary>Most urgent first by default: open before closed, regressed and critical first, then due date.</summary>
+    private static IQueryable<FindingEntity> ApplySort(IQueryable<FindingEntity> query, string sort) => sort switch
+    {
+        "lastSeenDate:desc" => query.OrderByDescending(x => x.LastSeenDate),
+        "dueDate" => query.OrderBy(x => x.DueDate),
+        _ => query
+            .OrderBy(x => x.State == nameof(FindingState.Resolved) || x.State == nameof(FindingState.FalsePositive) || x.State == nameof(FindingState.RiskAccepted))
+            .ThenByDescending(x => x.State == nameof(FindingState.Regressed))
+            .ThenByDescending(x => x.Severity)
+            .ThenBy(x => x.DueDate),
+    };
 
     public async Task<FindingDetails> GetDetailsAsync(string id)
     {
         var entity = await db.Findings.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
-        if (entity is null) return null;
+        if (entity is null)
+        {
+            return null;
+        }
         var finding = entity.ToModel(new Finding());
         var control = await controlRegistry.GetControlAsync(finding.ControlId);
         var events = await db.FindingEvents.AsNoTracking().Where(x => x.FindingId == id).OrderByDescending(x => x.CreatedDate).ToListAsync();
@@ -95,10 +148,17 @@ public class FindingService(
             // one entry per advisory, under the id people know; the stored rows are per affected range
             Advisories = advisories.Select(a => a.ToModel()).Select(a => { a.Id = Advisory.DisplayId(a.Id); return a; }).DistinctBy(a => a.Id).ToList(),
             Points = control is null ? ScoreCalculator.Points(finding.Severity) : ScoreCalculator.Points(ScoreCalculator.EffectiveSeverity(control, profile)),
-            CanAutoFix = finding.State is FindingState.Open or FindingState.InProgress or FindingState.Regressed
-                && !IsImported(finding.Fingerprint)
-                && control?.Remediation?.GetKind() == RemediationKind.Automatic && control.Remediation.Action is not null,
+            CanAutoFix = CanAutoFix(finding, control),
         };
+    }
+
+    private static bool CanAutoFix(Finding finding, Control control)
+    {
+        if (finding.State is not (FindingState.Open or FindingState.InProgress or FindingState.Regressed) || IsImported(finding.Fingerprint))
+        {
+            return false;
+        }
+        return control?.Remediation?.GetKind() == RemediationKind.Automatic && control.Remediation.Action is not null;
     }
 
     /// <summary>How long a false positive holds before the check's verdict counts again and the finding reopens.</summary>
@@ -116,8 +176,14 @@ public class FindingService(
         var from = Enum.Parse<FindingState>(entity.State);
         entity.OwnerId = request.OwnerId;
         entity.OwnerName = request.OwnerName ?? request.OwnerId;
-        if (request.DueDate.HasValue) entity.DueDate = request.DueDate;
-        if (from is FindingState.Open or FindingState.Regressed) entity.State = nameof(FindingState.InProgress);
+        if (request.DueDate.HasValue)
+        {
+            entity.DueDate = request.DueDate;
+        }
+        if (from is FindingState.Open or FindingState.Regressed)
+        {
+            entity.State = nameof(FindingState.InProgress);
+        }
         entity.ModifiedBy = actor;
         entity.ModifiedDate = clock.UtcNow;
         db.FindingEvents.Add(new FindingEventEntity
@@ -141,7 +207,7 @@ public class FindingService(
     {
         var entity = await db.Findings.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Finding not found.");
         var state = Enum.Parse<FindingState>(entity.State);
-        if (state is not (FindingState.Open or FindingState.InProgress or FindingState.Regressed or FindingState.FixProposed or FindingState.Fixed))
+        if (!_falsePositiveStates.Contains(state))
         {
             throw new InvalidOperationException($"The finding is {state}; only an open finding can be marked false positive.");
         }
@@ -155,22 +221,9 @@ public class FindingService(
         var entity = await db.Findings.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Finding not found.");
         var state = Enum.Parse<FindingState>(entity.State);
         DateTime? dueDate = null;
-        if (state is FindingState.RiskAccepted)
+        if (state is FindingState.RiskAccepted && await RevokeRiskAcceptancesAsync(id, actor) > 0)
         {
-            // the finding is open again, so the accepted risk no longer holds: revoke it, or it would still count as accepted
-            var risks = await db.RiskAcceptances
-                .Where(x => x.FindingId == id && (x.State == nameof(RiskAcceptanceState.Approved) || x.State == nameof(RiskAcceptanceState.Pending)))
-                .ToListAsync();
-            foreach (var risk in risks)
-            {
-                risk.State = nameof(RiskAcceptanceState.Revoked);
-                risk.ModifiedBy = actor;
-                risk.ModifiedDate = clock.UtcNow;
-            }
-            if (risks.Count > 0)
-            {
-                comment = "Risk acceptance revoked." + (string.IsNullOrEmpty(comment) ? "" : " " + comment);
-            }
+            comment = "Risk acceptance revoked." + (string.IsNullOrEmpty(comment) ? "" : " " + comment);
         }
         if (state is FindingState.FalsePositive or FindingState.RiskAccepted or FindingState.Resolved)
         {
@@ -181,11 +234,32 @@ public class FindingService(
         return await SetStateAsync(entity, FindingState.Open, "Reopened", comment, actor, dueDate);
     }
 
+    /// <summary>
+    /// The finding is open again, so the accepted risk no longer holds: revokes it, or it would still count as accepted.
+    /// Returns how many risk acceptances were revoked.
+    /// </summary>
+    private async Task<int> RevokeRiskAcceptancesAsync(string findingId, string actor)
+    {
+        var risks = await db.RiskAcceptances
+            .Where(x => x.FindingId == findingId && (x.State == nameof(RiskAcceptanceState.Approved) || x.State == nameof(RiskAcceptanceState.Pending)))
+            .ToListAsync();
+        foreach (var risk in risks)
+        {
+            risk.State = nameof(RiskAcceptanceState.Revoked);
+            risk.ModifiedBy = actor;
+            risk.ModifiedDate = clock.UtcNow;
+        }
+        return risks.Count;
+    }
+
     private async Task<Finding> SetStateAsync(FindingEntity entity, FindingState to, string type, string comment, string actor, DateTime? dueDate)
     {
         var from = Enum.Parse<FindingState>(entity.State);
         entity.State = to.ToString();
-        if (dueDate.HasValue) entity.DueDate = dueDate;
+        if (dueDate.HasValue)
+        {
+            entity.DueDate = dueDate;
+        }
         entity.ModifiedBy = actor;
         entity.ModifiedDate = clock.UtcNow;
         db.FindingEvents.Add(new FindingEventEntity
@@ -216,17 +290,11 @@ public class FindingService(
         foreach (var f in findings.Where(f => !string.IsNullOrEmpty(f.ExternalKey)))
         {
             var fingerprint = $"{ImportedFingerprintPrefix}{f.ExternalKey}";
-            if (await db.Findings.AnyAsync(x => x.Fingerprint == fingerprint && x.ScenarioId == "")) continue;
-            var model = new Finding
+            if (await db.Findings.AnyAsync(x => x.Fingerprint == fingerprint && x.ScenarioId == ""))
             {
-                Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = await ImportedControlIdAsync(f.ControlId),
-                Title = f.Title, Category = f.Category ?? ControlCategories.ApplicationHardening, Severity = f.Severity == 0 ? Severity.High : f.Severity,
-                AssetType = f.AssetType ?? "installation", AssetKey = f.AssetKey ?? f.ExternalKey, AssetName = f.AssetName ?? "Installation",
-                State = f.State == default ? FindingState.Open : f.State, FirstSeenDate = f.FirstSeenDate == default ? now : f.FirstSeenDate,
-                LastSeenDate = now, DueDate = f.DueDate ?? now.AddDays(AssessmentService.SlaDays(profile, f.Severity == 0 ? Severity.High : f.Severity)),
-                RemediationKind = RemediationKind.Guided, Detail = f.Detail, ExternalKey = f.ExternalKey, ExternalUrl = f.ExternalUrl,
-                ResolvedDate = f.State == FindingState.Resolved ? now : null, ScenarioId = "", CreatedBy = actor, CreatedDate = now,
-            };
+                continue;
+            }
+            var model = ToImportedFinding(f, fingerprint, await ImportedControlIdAsync(f.ControlId), profile, now, actor);
             db.Findings.Add(new FindingEntity().FromModel(model, new PrimaryKeyResolvingMap()));
             db.FindingEvents.Add(new FindingEventEntity
             {
@@ -240,6 +308,22 @@ public class FindingService(
         return count;
     }
 
+    /// <summary>A new real finding from an imported one; missing values get the defaults of an installation-wide finding.</summary>
+    private static Finding ToImportedFinding(Finding f, string fingerprint, string controlId, Profile profile, DateTime now, string actor)
+    {
+        var severity = f.Severity == 0 ? Severity.High : f.Severity;
+        return new Finding
+        {
+            Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = controlId,
+            Title = f.Title, Category = f.Category ?? ControlCategories.ApplicationHardening, Severity = severity,
+            AssetType = f.AssetType ?? "installation", AssetKey = f.AssetKey ?? f.ExternalKey, AssetName = f.AssetName ?? "Installation",
+            State = f.State == default ? FindingState.Open : f.State, FirstSeenDate = f.FirstSeenDate == default ? now : f.FirstSeenDate,
+            LastSeenDate = now, DueDate = f.DueDate ?? now.AddDays(AssessmentService.SlaDays(profile, severity)),
+            RemediationKind = RemediationKind.Guided, Detail = f.Detail, ExternalKey = f.ExternalKey, ExternalUrl = f.ExternalUrl,
+            ResolvedDate = f.State == FindingState.Resolved ? now : null, ScenarioId = "", CreatedBy = actor, CreatedDate = now,
+        };
+    }
+
     /// <summary>
     /// An imported finding must not pass for a finding of an active control: the change flow would offer that control's automatic
     /// fix with the imported (caller-chosen) asset, and the assessment would resolve it as soon as the control's own assets pass.
@@ -247,13 +331,17 @@ public class FindingService(
     /// </summary>
     private async Task<string> ImportedControlIdAsync(string controlId)
     {
-        if (string.IsNullOrWhiteSpace(controlId)) return "IMPORTED";
+        if (string.IsNullOrWhiteSpace(controlId))
+        {
+            return "IMPORTED";
+        }
         var id = controlId.Trim();
         if (id.StartsWith(ImportedControlPrefix, StringComparison.OrdinalIgnoreCase) || await controlRegistry.GetControlAsync(id) is null)
         {
-            return id.Length > 128 ? id[..128] : id;
+            return TruncateControlId(id);
         }
-        var prefixed = ImportedControlPrefix + id;
-        return prefixed.Length > 128 ? prefixed[..128] : prefixed;
+        return TruncateControlId(ImportedControlPrefix + id);
     }
+
+    private static string TruncateControlId(string id) => id.Length > MaxControlIdLength ? id[..MaxControlIdLength] : id;
 }

@@ -113,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework";
+import { useBlade, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcContainer, VcStatus } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
 import { api, type Assessment } from "../api";

@@ -67,6 +67,10 @@ public class ConfigurationFactProvider(IConfiguration configuration) : IFactProv
 /// <summary>Password, lockout, seeded admin, administrators, inactive accounts.</summary>
 public class IdentityFactProvider(IServiceProvider services) : IFactProvider
 {
+    private const int UserPageSize = 500;
+    private const int MaxUsersScanned = 20_000;
+    private const int InactiveDays = 90;
+
     public string Area => "identity";
 
     public async Task<object> CollectAsync(CancellationToken cancellationToken)
@@ -80,35 +84,26 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
         using var scope = services.CreateScope();
         var userSearch = scope.ServiceProvider.GetRequiredService<IUserSearchService>();
 
-        var administrators = 0;
-        var total = 0;
-        var inactive90 = 0;
-        var managers = 0;
-        var lockoutDisabled = 0;
-        var seededExists = false;
-        var seededChanged = false;
-        var now = DateTime.UtcNow;
-        const int take = 500;
-        for (var skip = 0; skip < 20_000; skip += take)
+        var counts = new UserCounts(DateTime.UtcNow);
+        for (var skip = 0; skip < MaxUsersScanned; skip += UserPageSize)
         {
-            var page = await userSearch.SearchUsersAsync(new UserSearchCriteria { Skip = skip, Take = take });
+            var page = await userSearch.SearchUsersAsync(new UserSearchCriteria { Skip = skip, Take = UserPageSize });
             foreach (var user in page.Results)
             {
-                total++;
-                var isBackoffice = user.IsAdministrator || user.UserType is "Administrator" or "Manager";
-                if (user.IsAdministrator) administrators++;
-                if (isBackoffice) managers++;
-                if (isBackoffice && !user.LockoutEnabled) lockoutDisabled++;
-                if (isBackoffice && user.LastLoginDate.HasValue && (now - user.LastLoginDate.Value).TotalDays > 90) inactive90++;
-                if (string.Equals(user.UserName, "admin", StringComparison.OrdinalIgnoreCase))
-                {
-                    seededExists = user.LockoutEnd is null || user.LockoutEnd < DateTimeOffset.UtcNow;
-                    seededChanged = user.LastPasswordChangedDate.HasValue && !user.PasswordExpired;
-                }
+                counts.Add(user);
             }
-            if (page.Results.Count < take) break;
+            if (page.Results.Count < UserPageSize)
+            {
+                break;
+            }
         }
 
+        return BuildFacts(identity, passwordExtended, userExtended, lockoutExtended, passwordLogin, counts);
+    }
+
+    private static Dictionary<string, object> BuildFacts(IdentityOptions identity, PasswordOptionsExtended passwordExtended, UserOptionsExtended userExtended,
+        LockoutOptionsExtended lockoutExtended, PasswordLoginOptions passwordLogin, UserCounts counts)
+    {
         return new Dictionary<string, object>
         {
             ["passwordLoginEnabled"] = passwordLogin.Enabled,
@@ -127,13 +122,56 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
                 ["autoLockInactive"] = lockoutExtended.AutoAccountsLockoutJobEnabled,
                 ["inactiveDays"] = (long)lockoutExtended.LockoutMaximumDaysFromLastLogin,
             },
-            ["seededAdmin"] = new Dictionary<string, object> { ["exists"] = seededExists, ["passwordChanged"] = seededChanged },
-            ["administratorCount"] = (long)administrators,
-            ["backofficeUsers"] = (long)managers,
-            ["backofficeLockoutDisabled"] = (long)lockoutDisabled,
-            ["inactiveBackofficeUsers90"] = (long)inactive90,
-            ["users"] = (long)total,
+            ["seededAdmin"] = new Dictionary<string, object> { ["exists"] = counts.SeededExists, ["passwordChanged"] = counts.SeededChanged },
+            ["administratorCount"] = (long)counts.Administrators,
+            ["backofficeUsers"] = (long)counts.Managers,
+            ["backofficeLockoutDisabled"] = (long)counts.LockoutDisabled,
+            ["inactiveBackofficeUsers90"] = (long)counts.Inactive90,
+            ["users"] = (long)counts.Total,
         };
+    }
+
+    private sealed class UserCounts(DateTime now)
+    {
+        public int Administrators { get; private set; }
+        public int Total { get; private set; }
+        public int Inactive90 { get; private set; }
+        public int Managers { get; private set; }
+        public int LockoutDisabled { get; private set; }
+        public bool SeededExists { get; private set; }
+        public bool SeededChanged { get; private set; }
+
+        public void Add(ApplicationUser user)
+        {
+            Total++;
+            if (user.IsAdministrator)
+            {
+                Administrators++;
+            }
+            var isBackoffice = user.IsAdministrator || user.UserType is "Administrator" or "Manager";
+            if (isBackoffice)
+            {
+                AddBackoffice(user);
+            }
+            if (string.Equals(user.UserName, "admin", StringComparison.OrdinalIgnoreCase))
+            {
+                SeededExists = user.LockoutEnd is null || user.LockoutEnd < DateTimeOffset.UtcNow;
+                SeededChanged = user.LastPasswordChangedDate.HasValue && !user.PasswordExpired;
+            }
+        }
+
+        private void AddBackoffice(ApplicationUser user)
+        {
+            Managers++;
+            if (!user.LockoutEnabled)
+            {
+                LockoutDisabled++;
+            }
+            if (user.LastLoginDate.HasValue && (now - user.LastLoginDate.Value).TotalDays > InactiveDays)
+            {
+                Inactive90++;
+            }
+        }
     }
 }
 
@@ -259,6 +297,8 @@ public class PackageFactProvider(IModuleService moduleService) : IFactProvider
 /// <summary>API keys: age, last use, owner.</summary>
 public class ApiKeyFactProvider(IServiceProvider services) : IFactProvider
 {
+    private const int MaxApiKeys = 1000;
+
     public string Area => "apiKeys";
 
     public async Task<object> CollectAsync(CancellationToken cancellationToken)
@@ -267,25 +307,20 @@ public class ApiKeyFactProvider(IServiceProvider services) : IFactProvider
         var search = scope.ServiceProvider.GetRequiredService<IUserApiKeySearchService>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var signInLog = scope.ServiceProvider.GetService<IUserSignInLogSearchService>();
-        var keys = await search.SearchAsync(new UserApiKeySearchCriteria { Take = 1000 });
+        var keys = await search.SearchAsync(new UserApiKeySearchCriteria { Take = MaxApiKeys });
         var now = DateTime.UtcNow;
         var result = new List<object>();
         foreach (var key in keys.Results.Where(k => k.IsActive))
         {
             var owner = key.UserId is null ? null : await userManager.FindByIdAsync(key.UserId);
-            long? lastUseDays = null;
-            if (signInLog is not null && key.UserId is not null)
-            {
-                var last = await signInLog.SearchAsync(new UserSignInLogSearchCriteria { UserId = key.UserId, Succeeded = true, SignInTypes = ["ApiKey"], Take = 1 });
-                var lastEntry = last.Results.FirstOrDefault();
-                if (lastEntry is not null) lastUseDays = (long)(now - lastEntry.CreatedDate).TotalDays;
-            }
+            var lastUseDays = await LastUseDaysAsync(signInLog, key.UserId, now);
             var ageDays = (long)(now - key.CreatedDate).TotalDays;
+            var userName = key.UserName ?? owner?.UserName;
             result.Add(new Dictionary<string, object>
             {
                 ["id"] = key.Id,
-                ["name"] = $"{key.UserName ?? owner?.UserName} key",
-                ["userName"] = key.UserName ?? owner?.UserName,
+                ["name"] = $"{userName} key",
+                ["userName"] = userName,
                 ["ageDays"] = ageDays,
                 ["daysSinceLastUse"] = lastUseDays ?? ageDays,
                 ["ownerIsAdministrator"] = owner?.IsAdministrator ?? false,
@@ -293,11 +328,24 @@ public class ApiKeyFactProvider(IServiceProvider services) : IFactProvider
         }
         return result;
     }
+
+    private static async Task<long?> LastUseDaysAsync(IUserSignInLogSearchService signInLog, string userId, DateTime now)
+    {
+        if (signInLog is null || userId is null)
+        {
+            return null;
+        }
+        var last = await signInLog.SearchAsync(new UserSignInLogSearchCriteria { UserId = userId, Succeeded = true, SignInTypes = ["ApiKey"], Take = 1 });
+        var lastEntry = last.Results.FirstOrDefault();
+        return lastEntry is null ? null : (long)(now - lastEntry.CreatedDate).TotalDays;
+    }
 }
 
 /// <summary>Sign-in activity of the last 7 days.</summary>
 public class SignInFactProvider(IServiceProvider services) : IFactProvider
 {
+    private const int WindowDays = 7;
+
     public string Area => "signIns";
 
     public async Task<object> CollectAsync(CancellationToken cancellationToken)
@@ -308,8 +356,9 @@ public class SignInFactProvider(IServiceProvider services) : IFactProvider
         {
             return new Dictionary<string, object> { ["available"] = false };
         }
-        var failed = await search.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = false, Take = 0 });
-        var succeeded = await search.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = true, Take = 0 });
+        var since = DateTime.UtcNow.AddDays(-WindowDays);
+        var failed = await search.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = false, StartDate = since, Take = 0 });
+        var succeeded = await search.SearchAsync(new UserSignInLogSearchCriteria { Succeeded = true, StartDate = since, Take = 0 });
         return new Dictionary<string, object>
         {
             ["available"] = true,
@@ -322,6 +371,8 @@ public class SignInFactProvider(IServiceProvider services) : IFactProvider
 /// <summary>Self-probe of public endpoints on the installation's own address.</summary>
 public class EndpointFactProvider(IServer server, IConfiguration configuration, IHttpClientFactory httpClientFactory) : IFactProvider
 {
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
+
     public string Area => "endpoints";
 
     public async Task<object> CollectAsync(CancellationToken cancellationToken)
@@ -345,7 +396,7 @@ public class EndpointFactProvider(IServer server, IConfiguration configuration, 
         try
         {
             using var client = httpClientFactory.CreateClient("SecurityPosture.Probe");
-            client.Timeout = TimeSpan.FromSeconds(5);
+            client.Timeout = ProbeTimeout;
             using var response = await client.GetAsync(baseUrl.TrimEnd('/') + path, cancellationToken);
             return new Dictionary<string, object> { ["status"] = (long)(int)response.StatusCode, ["probed"] = true };
         }

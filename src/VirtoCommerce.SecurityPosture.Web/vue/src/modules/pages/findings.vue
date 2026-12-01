@@ -120,8 +120,8 @@ const loading = ref(false);
 /** What other screens ask for: overview ({severity}, {state}, {pastDue}, {category}), compliance ({state: "All", controlId}) */
 function valuesFrom(o: Options): Record<string, SearchBarValue> {
   const values: Record<string, SearchBarValue> = {};
-  const state = o.pastDue ? "PastDue" : (o.state ?? "Open");
-  if (state !== "All") values.state = state;
+  const requestedState = o.pastDue ? "PastDue" : (o.state ?? "Open");
+  if (requestedState !== "All") values.state = requestedState;
   if (o.severity) values.severity = [o.severity];
   if (o.category) values.category = [o.category];
   if (o.controlId) values.controlId = o.controlId;
@@ -130,7 +130,10 @@ function valuesFrom(o: Options): Record<string, SearchBarValue> {
 
 const hasOptions = (o?: Options) => !!o && Object.values(o).some((v) => v !== undefined && v !== null && v !== "");
 
-const list = (v: SearchBarValue): string[] => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v ? [v] : []);
+function list(v: SearchBarValue): string[] {
+  if (Array.isArray(v)) return v.map(String);
+  return typeof v === "string" && v ? [v] : [];
+}
 const state = computed(() => (typeof bar.value.values.state === "string" ? bar.value.values.state : undefined));
 
 const stateLabel = computed(() => t(STATES.find((s) => s.id === state.value)?.label ?? "SECURITY_POSTURE.FINDINGS.STATE_ALL"));
@@ -189,6 +192,12 @@ function queueReload() {
 
 const POINTS: Record<Severity, number> = { Critical: 10, High: 5, Medium: 2, Low: 1 };
 
+function dueLabel(days?: number): string | undefined {
+  if (days === undefined) return undefined;
+  if (days < 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days });
+  return t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days });
+}
+
 const rows = computed(() =>
   items.value.map((f) => {
     const days = daysUntil(f.dueDate);
@@ -198,7 +207,7 @@ const rows = computed(() =>
       severity: f.severity,
       asset: `${f.assetName} · ${CATEGORY_LABELS[f.category] ?? f.category}`,
       owner: f.ownerName,
-      due: f.isOpen && days !== undefined ? (days < 0 ? t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days }) : t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days })) : undefined,
+      due: f.isOpen ? dueLabel(days) : undefined,
       pastDue: f.isPastDue,
       regressed: f.state === "Regressed",
       points: f.isOpen ? POINTS[f.severity] : undefined,

@@ -96,9 +96,14 @@ const GAP = 14;
 
 // follow the anchor every frame: blades animate, lists load and the page scrolls
 let frame = 0;
+function stepAnchor() {
+  const el = findAnchor(step.value.target);
+  if (el || !step.value.fallback) return el;
+  return findAnchor(step.value.fallback);
+}
 function track() {
   if (tour.active) {
-    const el = tour.searching ? undefined : findAnchor(step.value.target) ?? (step.value.fallback ? findAnchor(step.value.fallback) : undefined);
+    const el = tour.searching ? undefined : stepAnchor();
     const r = el?.getBoundingClientRect();
     const old = tour.rect;
     if (!r) tour.rect = undefined;
@@ -115,17 +120,20 @@ const sheetOnTop = computed(() => {
   return sheet.value && !!r && r.top > viewport.value.h - h && r.top > h;
 });
 
+// where the spotlight has to end to leave room for the caption
+function captionLimit(top: number) {
+  if (sheetOnTop.value) return viewport.value.h;
+  if (sheet.value) return viewport.value.h - cardSize.value.h - GAP;
+  return Math.max(top + 120, viewport.value.h - cardSize.value.h - 2 * GAP - PAD);
+}
+
 // the visible part of the anchor, so a tall list doesn't push the spotlight off screen
 const visible = computed(() => {
   const r = tour.rect;
   if (!r) return undefined;
   const top = Math.max(r.top, sheetOnTop.value ? cardSize.value.h + GAP + 2 * PAD : 4);
   // leave room for the caption: under the sheet on a phone, below the spotlight on a desktop
-  const bottomLimit = sheetOnTop.value
-    ? viewport.value.h
-    : sheet.value
-      ? viewport.value.h - cardSize.value.h - GAP
-      : Math.max(top + 120, viewport.value.h - cardSize.value.h - 2 * GAP - PAD);
+  const bottomLimit = captionLimit(top);
   const bottom = Math.min(r.bottom, bottomLimit - 4);
   if (bottom - top < 24) return { left: r.left, top, width: r.width, height: Math.max(24, r.height) };
   return { left: r.left, top, width: r.width, height: bottom - top };

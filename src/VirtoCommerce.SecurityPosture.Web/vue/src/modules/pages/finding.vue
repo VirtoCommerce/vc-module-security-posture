@@ -213,12 +213,17 @@
             >
           </div>
           <a
-            v-if="f.externalUrl"
+            v-if="safeUrl(f.externalUrl)"
             class="sp-link"
-            :href="f.externalUrl"
+            :href="safeUrl(f.externalUrl)"
             target="_blank"
             rel="noopener"
             >{{ f.externalKey }} ↗</a
+          >
+          <span
+            v-else-if="f.externalUrl"
+            class="sp-note"
+            >{{ f.externalKey }}</span
           >
         </section>
 
@@ -235,12 +240,17 @@
             <b>{{ a.id }}</b> · {{ a.summary }}
             <span class="sp-note">{{ t("SECURITY_POSTURE.FINDING.FIXED_IN", { version: a.fixed ?? t("SECURITY_POSTURE.FINDING.NO_FIXED_VERSION") }) }}{{ a.exploited ? ` · ${t("SECURITY_POSTURE.FINDING.EXPLOITED_LOWER")}` : "" }}</span>
             <a
-              v-if="a.url"
+              v-if="safeUrl(a.url)"
               class="sp-link"
-              :href="a.url"
+              :href="safeUrl(a.url)"
               target="_blank"
               rel="noopener"
               >{{ t("SECURITY_POSTURE.FINDING.DETAILS") }}</a
+            >
+            <span
+              v-else-if="a.url"
+              class="sp-note"
+              >{{ a.url }}</span
             >
           </div>
         </section>
@@ -421,7 +431,13 @@ const fixLabel = computed(
     ({ automatic: t("SECURITY_POSTURE.FINDING.FIX_AUTOMATIC"), guided: t("SECURITY_POSTURE.FINDING.FIX_GUIDED"), hosting: t("SECURITY_POSTURE.FINDING.FIX_HOSTING") })[details.value?.control?.remediation.kind ?? "guided"] ??
     t("SECURITY_POSTURE.FINDING.FIX_GUIDED"),
 );
-const fixVariant = computed(() => (details.value?.control?.remediation.kind === "automatic" ? "success" : details.value?.control?.remediation.kind === "hosting" ? "info-dark" : "info"));
+/** Imported findings and feeds bring their own links: only http(s) ones become links, never javascript: or data:. */
+function safeUrl(url?: string): string | undefined {
+  return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : undefined;
+}
+
+const FIX_VARIANTS: Record<string, "success" | "info-dark"> = { automatic: "success", hosting: "info-dark" };
+const fixVariant = computed(() => FIX_VARIANTS[details.value?.control?.remediation.kind ?? ""] ?? "info");
 
 const EVENT_LABELS: Record<string, string> = {
   Opened: "SECURITY_POSTURE.FINDING.EVENT_OPENED",

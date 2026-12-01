@@ -330,6 +330,11 @@ export interface FindingSearch {
 
 const BASE = "/api/security-posture";
 
+/** "?name=value" for a value that is set, "" otherwise. */
+function query(name: string, value?: string): string {
+  return value ? "?" + name + "=" + encodeURIComponent(value) : "";
+}
+
 // Server errors can carry a whole exception with its stack trace; people get one readable sentence.
 function readableError(message: string): string {
   if (/too many clients|transient failure|timeout expired/i.test(message)) {
@@ -435,11 +440,11 @@ export const api = {
   evidence: () => request<EvidencePack[]>("GET", "/evidence"),
   createEvidence: (framework: string, from?: string, to?: string) => request<EvidencePack>("POST", "/evidence", { framework, from, to }),
   evidenceUrl: (id: string, format: string) => `${BASE}/evidence/${id}/export?format=${format}`,
-  owners: (keyword?: string) => request<{ id: string; userName: string; email?: string }[]>("GET", `/owners${keyword ? `?keyword=${encodeURIComponent(keyword)}` : ""}`),
+  owners: (keyword?: string) => request<{ id: string; userName: string; email?: string }[]>("GET", "/owners" + query("keyword", keyword)),
   emulator: () => request<EmulatorState>("GET", "/emulator"),
   activateScenario: (id: string) => request<Assessment>("POST", `/emulator/scenarios/${id}/activate`),
   deactivateScenario: () => request<void>("POST", "/emulator/deactivate"),
   uxEvents: (events: unknown[]) => request<void>("POST", "/ux/events", events),
   uxMetrics: () => request<TaskMetric[]>("GET", "/ux/metrics"),
-  resetUx: (iteration?: string) => request<void>("DELETE", `/ux/events${iteration ? `?iteration=${encodeURIComponent(iteration)}` : ""}`),
+  resetUx: (iteration?: string) => request<void>("DELETE", "/ux/events" + query("iteration", iteration)),
 };

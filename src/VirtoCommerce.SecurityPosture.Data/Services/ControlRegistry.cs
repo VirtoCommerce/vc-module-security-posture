@@ -56,32 +56,14 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SecurityPostureDbContext>();
         var active = await db.RulePackVersions.AsNoTracking().Where(x => x.State == nameof(RulePackState.Active)).ToListAsync();
-        var sources = await db.RuleSources.AsNoTracking().ToDictionaryAsync(x => x.Id, x => new { x.Priority, x.Kind, x.Location });
+        var sources = await db.RuleSources.AsNoTracking().ToDictionaryAsync(x => x.Id, x => new SourceInfo(x.Priority, x.Kind, x.Location));
         var controls = new Dictionary<string, (Control Control, int Priority)>(StringComparer.OrdinalIgnoreCase);
         var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var version in active)
         {
             try
             {
-                var pack = RulePackParser.Parse(version.Content);
-                var source = version.SourceId is not null && sources.TryGetValue(version.SourceId, out var s) ? s : null;
-                var priority = source?.Priority ?? 0;
-                var mayDefineVirto = source is not null && MayDefineVirtoControls(source.Kind, source.Location);
-                foreach (var control in pack.Controls)
-                {
-                    if (IsVirtoControl(control.Id) && !mayDefineVirto)
-                    {
-                        logger.LogWarning("Security Posture: pack {PackId} {Version} from source {SourceId} defines {ControlId}; only Virto's own sources can define VC- controls, so it was skipped",
-                            version.PackId, version.Version, version.SourceId, control.Id);
-                        skipped.Add(control.Id);
-                        continue;
-                    }
-                    control.SourceId = version.SourceId;
-                    if (!controls.TryGetValue(control.Id, out var existing) || existing.Priority < priority)
-                    {
-                        controls[control.Id] = (control, priority);
-                    }
-                }
+                AddPackControls(version, sources, controls, skipped);
             }
             catch (Exception ex)
             {
@@ -92,20 +74,64 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
         // control keeps running (an active pack from a disallowed source supersedes the built-in version).
         if (skipped.Any(id => !controls.ContainsKey(id)))
         {
-            try
-            {
-                foreach (var control in RulePackParser.Parse(RuleSourceService.ReadEmbedded("vc-best-practices.yaml")).Controls
-                    .Where(c => skipped.Contains(c.Id) && !controls.ContainsKey(c.Id)))
-                {
-                    control.SourceId = RuleSourceService.BuiltinSourceId;
-                    controls[control.Id] = (control, int.MinValue);
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Security Posture: the built-in rule pack can't be read");
-            }
+            AddBuiltinFallbacks(controls, skipped);
         }
         return controls.Values.Select(x => x.Control).OrderBy(x => x.Category).ThenBy(x => x.Id).ToList();
+    }
+
+    private sealed record SourceInfo(int Priority, string Kind, string Location);
+
+    /// <summary>Adds the controls of one active pack version; a control of a higher-priority source wins.</summary>
+    private void AddPackControls(
+        Models.RulePackVersionEntity version,
+        Dictionary<string, SourceInfo> sources,
+        Dictionary<string, (Control Control, int Priority)> controls,
+        HashSet<string> skipped)
+    {
+        var pack = RulePackParser.Parse(version.Content);
+        var (priority, mayDefineVirto) = DescribeSource(version.SourceId, sources);
+        foreach (var control in pack.Controls)
+        {
+            if (IsVirtoControl(control.Id) && !mayDefineVirto)
+            {
+                logger.LogWarning("Security Posture: pack {PackId} {Version} from source {SourceId} defines {ControlId}; only Virto's own sources can define VC- controls, so it was skipped",
+                    version.PackId, version.Version, version.SourceId, control.Id);
+                skipped.Add(control.Id);
+                continue;
+            }
+            control.SourceId = version.SourceId;
+            if (!controls.TryGetValue(control.Id, out var existing) || existing.Priority < priority)
+            {
+                controls[control.Id] = (control, priority);
+            }
+        }
+    }
+
+    /// <summary>The priority of a pack's source, and whether the source may define VC- controls; a pack without a known source has neither.</summary>
+    private static (int Priority, bool MayDefineVirto) DescribeSource(string sourceId, Dictionary<string, SourceInfo> sources)
+    {
+        var source = sourceId is not null && sources.TryGetValue(sourceId, out var s) ? s : null;
+        var priority = source?.Priority ?? 0;
+        var mayDefineVirto = source is not null && MayDefineVirtoControls(source.Kind, source.Location);
+        return (priority, mayDefineVirto);
+    }
+
+    /// <summary>Takes the skipped VC- controls that no allowed source provides from the pack built into the module.</summary>
+    private void AddBuiltinFallbacks(Dictionary<string, (Control Control, int Priority)> controls, HashSet<string> skipped)
+    {
+        try
+        {
+            var builtin = RulePackParser.Parse(RuleSourceService.ReadEmbedded("vc-best-practices.yaml")).Controls
+                .Where(c => skipped.Contains(c.Id) && !controls.ContainsKey(c.Id));
+            foreach (var control in builtin)
+            {
+                control.SourceId = RuleSourceService.BuiltinSourceId;
+                controls[control.Id] = (control, int.MinValue);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Security Posture: the built-in rule pack can't be read");
+        }
     }
 }

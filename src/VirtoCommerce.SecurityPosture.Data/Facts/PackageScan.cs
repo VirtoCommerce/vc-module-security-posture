@@ -25,25 +25,33 @@ public class PackageList
         }
         if (_items.TryGetValue(name, out var existing))
         {
-            // a build stamp like 10.0.0-main-538cf2f in the assembly; the package that shipped it says 10.0.0
-            var current = existing["version"]?.ToString();
-            if (current is not null && current.Contains('-') && !version.Contains('-') && current.Split('-')[0] == version)
-            {
-                existing["version"] = version;
-                return false;
-            }
-            // the same package shipped in another version: it runs if the load order changes, so it is checked too
-            var others = (List<object>)existing["otherVersions"];
-            if (!string.Equals(current, version, StringComparison.OrdinalIgnoreCase)
-                && !others.Cast<Dictionary<string, object>>().Any(o => string.Equals(o["version"]?.ToString(), version, StringComparison.OrdinalIgnoreCase)))
-            {
-                others.Add(new Dictionary<string, object> { ["version"] = version, ["module"] = owner });
-            }
+            Merge(existing, version, owner);
             return false;
         }
         _items[name] = new() { ["name"] = name, ["version"] = version, ["module"] = owner, ["source"] = source, ["otherVersions"] = new List<object>() };
         return true;
     }
+
+    private static void Merge(Dictionary<string, object> existing, string version, string owner)
+    {
+        // a build stamp like 10.0.0-main-538cf2f in the assembly; the package that shipped it says 10.0.0
+        var current = existing["version"]?.ToString();
+        if (IsBuildStampOf(current, version))
+        {
+            existing["version"] = version;
+            return;
+        }
+        // the same package shipped in another version: it runs if the load order changes, so it is checked too
+        var others = (List<object>)existing["otherVersions"];
+        if (!string.Equals(current, version, StringComparison.OrdinalIgnoreCase)
+            && !others.Cast<Dictionary<string, object>>().Any(o => string.Equals(o["version"]?.ToString(), version, StringComparison.OrdinalIgnoreCase)))
+        {
+            others.Add(new Dictionary<string, object> { ["version"] = version, ["module"] = owner });
+        }
+    }
+
+    private static bool IsBuildStampOf(string current, string version) =>
+        current is not null && current.Contains('-') && !version.Contains('-') && current.Split('-')[0] == version;
 
     public List<object> ToFacts() => _items.Values.Cast<object>().ToList();
 }
@@ -51,6 +59,11 @@ public class PackageList
 /// <summary>Finds the NuGet packages the platform runs with: loaded assemblies, the runtime packs and deps.json files.</summary>
 public static class PackageScan
 {
+    // major.minor.build: the runtime pack version, and a NuGet version without its zero revision
+    private const int VersionFieldCount = 3;
+    private const int FourPartVersionLength = 4;
+    private const int RevisionIndex = 3;
+
     public static string RuntimeDirectory => Path.GetFullPath(RuntimeEnvironment.GetRuntimeDirectory());
 
     /// <summary>
@@ -59,6 +72,28 @@ public static class PackageScan
     /// else the platform. The shared framework is covered by <see cref="AddRuntime"/>.
     /// </summary>
     public static void AddLoaded(PackageList packages, IEnumerable<Assembly> assemblies, string runtimeDirectory, string platformDirectory, IList<(string Id, string Path)> modules)
+    {
+        var shippedBy = ShippedBy(modules);
+        var sharedRoot = SharedFrameworkRoot(runtimeDirectory);
+        foreach (var assembly in assemblies)
+        {
+            var location = Location(assembly);
+            if (string.IsNullOrEmpty(location))
+            {
+                continue;
+            }
+            var full = Path.GetFullPath(location);
+            if (sharedRoot is not null && full.StartsWith(sharedRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            var name = assembly.GetName().Name;
+            var owner = Owner(name, full, platformDirectory, shippedBy, modules);
+            packages.Add(name, PackageVersion(assembly), owner, "loaded");
+        }
+    }
+
+    private static Dictionary<string, string> ShippedBy(IList<(string Id, string Path)> modules)
     {
         var shippedBy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, path) in modules)
@@ -78,34 +113,28 @@ public static class PackageScan
                 }
             }
         }
-        var sharedRoot = SharedFrameworkRoot(runtimeDirectory);
-        foreach (var assembly in assemblies)
+        return shippedBy;
+    }
+
+    private static string Owner(string name, string full, string platformDirectory, Dictionary<string, string> shippedBy, IList<(string Id, string Path)> modules)
+    {
+        // the platform's own copy wins: modules often ship the same libraries, but the platform's is the one loaded
+        if (platformDirectory is not null && File.Exists(System.IO.Path.Combine(platformDirectory, name + ".dll")))
         {
-            var location = Location(assembly);
-            if (string.IsNullOrEmpty(location))
-            {
-                continue;
-            }
-            var full = Path.GetFullPath(location);
-            if (sharedRoot is not null && full.StartsWith(sharedRoot, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-            var name = assembly.GetName().Name;
-            // the platform's own copy wins: modules often ship the same libraries, but the platform's is the one loaded
-            var owner = (platformDirectory is not null && File.Exists(System.IO.Path.Combine(platformDirectory, name + ".dll")) ? "platform" : null)
-                ?? (shippedBy.TryGetValue(name, out var shipper) ? shipper : null)
-                ?? modules.FirstOrDefault(m => full.StartsWith(WithSeparator(m.Path), StringComparison.OrdinalIgnoreCase)).Id
-                ?? "platform";
-            packages.Add(name, PackageVersion(assembly), owner, "loaded");
+            return "platform";
         }
+        if (shippedBy.TryGetValue(name, out var shipper) && shipper is not null)
+        {
+            return shipper;
+        }
+        return modules.FirstOrDefault(m => full.StartsWith(WithSeparator(m.Path), StringComparison.OrdinalIgnoreCase)).Id ?? "platform";
     }
 
     /// <summary>The .NET and ASP.NET Core runtime packs: runtime advisories are published under these package names.</summary>
     public static void AddRuntime(PackageList packages, IEnumerable<Assembly> assemblies)
     {
         var rid = RuntimeInformation.RuntimeIdentifier;
-        packages.Add($"Microsoft.NETCore.App.Runtime.{rid}", Environment.Version.ToString(3), "runtime", "runtime");
+        packages.Add($"Microsoft.NETCore.App.Runtime.{rid}", Environment.Version.ToString(VersionFieldCount), "runtime", "runtime");
         var aspNet = assemblies.FirstOrDefault(a => a.GetName().Name == "Microsoft.AspNetCore.Http.Abstractions");
         if (aspNet is not null)
         {
@@ -202,9 +231,9 @@ public static class PackageScan
         }
         var parts = version.Split('-', 2);
         var numbers = parts[0].Split('.');
-        if (numbers.Length == 4 && numbers[3] == "0")
+        if (numbers.Length == FourPartVersionLength && numbers[RevisionIndex] == "0")
         {
-            parts[0] = string.Join('.', numbers.Take(3));
+            parts[0] = string.Join('.', numbers.Take(VersionFieldCount));
         }
         return parts.Length == 2 ? $"{parts[0]}-{parts[1]}" : parts[0];
     }

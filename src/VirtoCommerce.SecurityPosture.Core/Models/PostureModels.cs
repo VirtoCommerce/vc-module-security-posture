@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using VirtoCommerce.Platform.Core.Common;
 
@@ -68,8 +69,13 @@ public class Finding : AuditableEntity
     public string ScenarioId { get; set; }
     public int RegressionCount { get; set; }
 
-    public bool IsOpen => State is FindingState.Open or FindingState.InProgress or FindingState.FixProposed
-        or FindingState.Fixed or FindingState.Regressed;
+    // Fixed stays open until a later assessment confirms the fix.
+    private static readonly FrozenSet<FindingState> _openStates =
+    [
+        FindingState.Open, FindingState.InProgress, FindingState.FixProposed, FindingState.Fixed, FindingState.Regressed,
+    ];
+
+    public bool IsOpen => _openStates.Contains(State);
 
     public bool IsPastDue => IsOpen && DueDate.HasValue && DueDate.Value < DateTime.UtcNow;
 }
@@ -212,9 +218,17 @@ public class Profile : AuditableEntity
     public string Name { get; set; }
     public bool IsDefault { get; set; }
     public IList<ProfileOverride> Overrides { get; set; } = [];
+    public const int DefaultCriticalSlaDays = 7;
+    public const int DefaultHighSlaDays = 30;
+    public const int DefaultMediumSlaDays = 90;
+    public const int DefaultLowSlaDays = 180;
+
     public IDictionary<string, int> SlaDays { get; set; } = new Dictionary<string, int>
     {
-        ["Critical"] = 7, ["High"] = 30, ["Medium"] = 90, ["Low"] = 180,
+        ["Critical"] = DefaultCriticalSlaDays,
+        ["High"] = DefaultHighSlaDays,
+        ["Medium"] = DefaultMediumSlaDays,
+        ["Low"] = DefaultLowSlaDays,
     };
 }
 

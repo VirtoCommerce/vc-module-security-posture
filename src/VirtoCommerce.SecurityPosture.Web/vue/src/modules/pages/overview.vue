@@ -261,7 +261,18 @@ const deltaText = computed(() => {
   if (d < 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_DOWN", { points: Math.abs(d) });
   return t("SECURITY_POSTURE.OVERVIEW.DELTA_NONE");
 });
-const deltaClass = computed(() => ((summary.value?.scoreDelta ?? 0) > 0 ? "up" : (summary.value?.scoreDelta ?? 0) < 0 ? "down" : ""));
+const deltaClass = computed(() => {
+  const d = summary.value?.scoreDelta ?? 0;
+  if (d > 0) return "up";
+  if (d < 0) return "down";
+  return "";
+});
+
+function dueLabel(days?: number): string | undefined {
+  if (days === undefined) return undefined;
+  if (days < 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days });
+  return t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days });
+}
 
 function triggerLabel(trigger: string) {
   return (
@@ -300,7 +311,7 @@ const actions = computed(() =>
       severity: a.severity,
       asset: a.assetName,
       owner: a.ownerName,
-      due: days === undefined ? undefined : days < 0 ? t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days }) : t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days }),
+      due: dueLabel(days),
       pastDue: a.pastDue,
       regressed: a.regressed,
       points: a.points,

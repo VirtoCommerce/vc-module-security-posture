@@ -15,7 +15,8 @@ public static class SecurityPosturePrompts
 {
     [McpServerPrompt(Name = "weekly_posture_brief")]
     [Description("Monday security review: what changed, what regressed, what is late, and the next three actions.")]
-    public static string WeeklyPostureBrief() => """
+    public static string WeeklyPostureBrief() => // NOSONAR S3400: an MCP prompt must be a method the SDK finds by its attribute
+        """
         Run my weekly security posture review.
 
         1. Call get_posture_summary.
@@ -33,7 +34,8 @@ public static class SecurityPosturePrompts
 
     [McpServerPrompt(Name = "triage_critical")]
     [Description("Explain the open critical and high findings and propose owners and fixes.")]
-    public static string TriageCritical() => """
+    public static string TriageCritical() => // NOSONAR S3400: an MCP prompt must be a method the SDK finds by its attribute
+        """
         Triage my critical and high findings.
 
         1. Call list_findings with severity Critical, then with severity High.

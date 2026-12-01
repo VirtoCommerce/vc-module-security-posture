@@ -141,8 +141,8 @@ async function open(view: View) {
   if (!nav || view === currentView) return;
   if (view === "finding") {
     if (!findingId) {
-      const open = await api.findings({ onlyOpen: true, take: 1 }).catch(() => undefined);
-      findingId = open?.results[0]?.id;
+      const openFindings = await api.findings({ onlyOpen: true, take: 1 }).catch(() => undefined);
+      findingId = openFindings?.results[0]?.id;
     }
     nav.openBlade({ ...VIEWS.findings, blades: findingId ? [{ name: "SecurityPostureFinding", param: findingId }] : [] });
   } else if (view === "history") {

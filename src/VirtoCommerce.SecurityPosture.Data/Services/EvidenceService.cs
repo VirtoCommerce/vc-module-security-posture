@@ -22,9 +22,17 @@ public class EvidenceService(
     IEmulatorService emulator,
     ISecurityPostureClock clock) : IEvidenceService
 {
+    /// <summary>How many of the latest packs the list shows.</summary>
+    private const int MaxListedPacks = 100;
+
+    private static readonly JsonSerializerOptions _indentedJson = new() { WriteIndented = true };
+
     public async Task<EvidencePack> CreateAsync(string framework, DateTime from, DateTime to, string actor)
     {
-        if (to <= from) throw new InvalidOperationException("The period end must be after its start.");
+        if (to <= from)
+        {
+            throw new InvalidOperationException("The period end must be after its start.");
+        }
         // coverage would come from the scenario while the findings are real: one pack must not mix them
         if (await emulator.GetActiveScenarioIdAsync() is { } scenario)
         {
@@ -36,14 +44,13 @@ public class EvidenceService(
             .Where(c => c.Frameworks.Any(f => string.Equals(f.Framework, framework, StringComparison.OrdinalIgnoreCase))).ToList();
         var controlIds = controls.Select(c => c.Id).ToList();
 
-        var findings = await db.Findings.AsNoTracking()
-            .Where(x => x.ScenarioId == "" && controlIds.Contains(x.ControlId) && x.FirstSeenDate <= to && (x.ResolvedDate == null || x.ResolvedDate >= from))
-            .OrderBy(x => x.ControlId).ToListAsync();
+        var findings = await GetPeriodFindingsAsync(controlIds, from, to);
         var findingIds = findings.Select(f => f.Id).ToList();
         var exceptions = await db.RiskAcceptances.AsNoTracking().Where(x => findingIds.Contains(x.FindingId)).ToListAsync();
-        var changes = await db.ChangeRequests.AsNoTracking().Where(x => findingIds.Contains(x.FindingId) && x.DecidedDate >= from && x.DecidedDate <= to).ToListAsync();
+        var changes = await GetPeriodChangesAsync(findingIds, from, to);
         var assessments = await db.Assessments.AsNoTracking()
-            .Where(x => x.ScenarioId == "" && x.CreatedDate >= from && x.CreatedDate <= to && (x.State == nameof(AssessmentState.Completed) || x.State == nameof(AssessmentState.CompletedWithErrors)))
+            .Where(x => x.ScenarioId == "" && x.CreatedDate >= from && x.CreatedDate <= to)
+            .Where(x => x.State == nameof(AssessmentState.Completed) || x.State == nameof(AssessmentState.CompletedWithErrors))
             .OrderBy(x => x.CreatedDate).Select(x => new { x.Id, x.CreatedDate, x.Score, x.Passed, x.Failed, x.Trigger }).ToListAsync();
         var previous = await db.EvidencePacks.AsNoTracking().OrderByDescending(x => x.CreatedDate).Select(x => x.Sha256).FirstOrDefaultAsync();
 
@@ -82,8 +89,19 @@ public class EvidenceService(
         return entity.ToModel(false);
     }
 
+    /// <summary>Real (non-scenario) findings of the controls that were open at some point of the period.</summary>
+    private Task<List<FindingEntity>> GetPeriodFindingsAsync(List<string> controlIds, DateTime from, DateTime to) =>
+        db.Findings.AsNoTracking()
+            .Where(x => x.ScenarioId == "" && controlIds.Contains(x.ControlId) && x.FirstSeenDate <= to)
+            .Where(x => x.ResolvedDate == null || x.ResolvedDate >= from)
+            .OrderBy(x => x.ControlId).ToListAsync();
+
+    /// <summary>Changes of the findings that were decided within the period.</summary>
+    private Task<List<ChangeRequestEntity>> GetPeriodChangesAsync(List<string> findingIds, DateTime from, DateTime to) =>
+        db.ChangeRequests.AsNoTracking().Where(x => findingIds.Contains(x.FindingId) && x.DecidedDate >= from && x.DecidedDate <= to).ToListAsync();
+
     public async Task<IList<EvidencePack>> GetPacksAsync() =>
-        (await db.EvidencePacks.AsNoTracking().OrderByDescending(x => x.CreatedDate).Take(100).ToListAsync()).Select(x => x.ToModel(false)).ToList();
+        (await db.EvidencePacks.AsNoTracking().OrderByDescending(x => x.CreatedDate).Take(MaxListedPacks).ToListAsync()).Select(x => x.ToModel(false)).ToList();
 
     public async Task<EvidencePack> GetAsync(string id) =>
         (await db.EvidencePacks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id))?.ToModel(true);
@@ -133,7 +151,7 @@ public class EvidenceService(
                             },
                         },
                     };
-                    return JsonSerializer.Serialize(oscal, new JsonSerializerOptions { WriteIndented = true });
+                    return JsonSerializer.Serialize(oscal, _indentedJson);
                 }
             case "sarif":
                 {
@@ -150,10 +168,10 @@ public class EvidenceService(
                         version = "2.1.0",
                         runs = new[] { new { tool = new { driver = new { name = "Virto Commerce Security Posture", informationUri = "https://github.com/VirtoCommerce/vc-module-security-posture" } }, results } },
                     };
-                    return JsonSerializer.Serialize(sarif, new JsonSerializerOptions { WriteIndented = true });
+                    return JsonSerializer.Serialize(sarif, _indentedJson);
                 }
             default:
-                return JsonSerializer.Serialize(root, new JsonSerializerOptions { WriteIndented = true });
+                return JsonSerializer.Serialize(root, _indentedJson);
         }
     }
 }

@@ -29,7 +29,10 @@ public class ScheduledAssessmentJob(IAssessmentService assessments, ISettingsMan
 {
     public async Task Execute(ScheduledAssessmentPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
+        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled))
+        {
+            return;
+        }
         await assessments.RunAsync(AssessmentTriggers.Schedule, $"schedule:{DateTime.UtcNow:yyyy-MM-dd}", "Security Posture", cancellationToken);
     }
 }
@@ -44,22 +47,33 @@ public class ChangeWatchJob(
     ISettingsManager settings,
     ILogger<ChangeWatchJob> logger) : IBackgroundJobHandler<ChangeWatchPayload>
 {
+    // the job ticks every minute: a tick a few seconds early still counts as due
+    private static readonly TimeSpan TickTolerance = TimeSpan.FromSeconds(5);
     private static long _lastRunTicks;
 
     public async Task Execute(ChangeWatchPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
+        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled))
+        {
+            return;
+        }
         // the job ticks every minute; the setting decides how often facts are actually compared
         var minutes = Math.Max(1, await settings.GetValueAsync<int>(ModuleConstants.Settings.General.ChangeWatchMinutes));
         var now = DateTime.UtcNow.Ticks;
-        if (now - Interlocked.Read(ref _lastRunTicks) < TimeSpan.FromMinutes(minutes).Ticks - TimeSpan.FromSeconds(5).Ticks) return;
+        if (now - Interlocked.Read(ref _lastRunTicks) < TimeSpan.FromMinutes(minutes).Ticks - TickTolerance.Ticks)
+        {
+            return;
+        }
         Interlocked.Exchange(ref _lastRunTicks, now);
         var scenarioId = await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
         var facts = await collector.CollectAsync(scenarioId, cancellationToken);
         var hash = collector.Hash(facts);
         var last = await db.Assessments.AsNoTracking().Where(x => x.ScenarioId == scenarioId && x.FactsHash != null)
             .OrderByDescending(x => x.CreatedDate).Select(x => x.FactsHash).FirstOrDefaultAsync(cancellationToken);
-        if (last == hash) return;
+        if (last == hash)
+        {
+            return;
+        }
         logger.LogInformation("Security Posture: installation facts changed, assessing");
         await assessments.RunAsync(AssessmentTriggers.Change, $"facts:{hash}", "Security Posture", cancellationToken);
     }
@@ -69,7 +83,10 @@ public class FeedCheckJob(IRuleSourceService sources, ISettingsManager settings)
 {
     public async Task Execute(FeedCheckPayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
-        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.Rules.FeedCheckEnabled)) return;
+        if (!await settings.GetValueAsync<bool>(ModuleConstants.Settings.Rules.FeedCheckEnabled))
+        {
+            return;
+        }
         await sources.CheckAllAsync(cancellationToken);
     }
 }
@@ -109,11 +126,31 @@ public class PostureChangeHandler(IServiceScopeFactory scopeFactory, ILogger<Pos
             return true;
         }
         var (o, n) = (entry.OldEntry, entry.NewEntry);
-        static string Roles(ApplicationUser u) => string.Join(",", (u.Roles ?? []).Select(r => r.Id).Order(StringComparer.Ordinal));
-        return o.IsAdministrator != n.IsAdministrator || o.TwoFactorEnabled != n.TwoFactorEnabled || o.LockoutEnabled != n.LockoutEnabled
-            || o.PasswordExpired != n.PasswordExpired || !string.Equals(o.UserType, n.UserType, StringComparison.Ordinal)
-            || !string.Equals(o.Status, n.Status, StringComparison.Ordinal) || !string.Equals(o.PasswordHash, n.PasswordHash, StringComparison.Ordinal)
-            || (o.Roles is not null && n.Roles is not null && Roles(o) != Roles(n));
+        return FlagsChanged(o, n) || TextsChanged(o, n) || RolesChanged(o, n);
+    }
+
+    private static bool FlagsChanged(ApplicationUser o, ApplicationUser n)
+    {
+        var adminOrTwoFactor = o.IsAdministrator != n.IsAdministrator || o.TwoFactorEnabled != n.TwoFactorEnabled;
+        var lockoutOrExpiry = o.LockoutEnabled != n.LockoutEnabled || o.PasswordExpired != n.PasswordExpired;
+        return adminOrTwoFactor || lockoutOrExpiry;
+    }
+
+    private static bool TextsChanged(ApplicationUser o, ApplicationUser n)
+    {
+        var typeOrStatus = !string.Equals(o.UserType, n.UserType, StringComparison.Ordinal)
+            || !string.Equals(o.Status, n.Status, StringComparison.Ordinal);
+        return typeOrStatus || !string.Equals(o.PasswordHash, n.PasswordHash, StringComparison.Ordinal);
+    }
+
+    private static bool RolesChanged(ApplicationUser o, ApplicationUser n)
+    {
+        if (o.Roles is null || n.Roles is null)
+        {
+            return false;
+        }
+        static string Roles(ApplicationUser u) => string.Join(",", u.Roles.Select(r => r.Id).Order(StringComparer.Ordinal));
+        return Roles(o) != Roles(n);
     }
 
     // The platform's event bus waits for handlers, and a user change happens inside a sign-in request: collecting facts
@@ -132,11 +169,17 @@ public class PostureChangeHandler(IServiceScopeFactory scopeFactory, ILogger<Pos
     {
         var now = DateTime.UtcNow.Ticks;
         var last = Interlocked.Read(ref _lastRunTicks);
-        if (now - last < Quiet.Ticks || Interlocked.CompareExchange(ref _lastRunTicks, now, last) != last) return;
+        if (now - last < Quiet.Ticks || Interlocked.CompareExchange(ref _lastRunTicks, now, last) != last)
+        {
+            return;
+        }
         try
         {
             using var scope = scopeFactory.CreateScope();
-            if (!await scope.ServiceProvider.GetRequiredService<ISettingsManager>().GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled)) return;
+            if (!await scope.ServiceProvider.GetRequiredService<ISettingsManager>().GetValueAsync<bool>(ModuleConstants.Settings.General.Enabled))
+            {
+                return;
+            }
             var emulator = scope.ServiceProvider.GetRequiredService<IEmulatorService>();
             var collector = scope.ServiceProvider.GetRequiredService<IFactCollector>();
             var assessments = scope.ServiceProvider.GetRequiredService<IAssessmentService>();

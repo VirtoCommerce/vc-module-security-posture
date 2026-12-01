@@ -11,9 +11,15 @@ namespace VirtoCommerce.SecurityPosture.Data.Services;
 /// </summary>
 public static class EvidenceChange
 {
+    /// <summary>How many changed values the description names at most.</summary>
+    private const int MaxDescribedChanges = 3;
+
     public static string Describe(string passingEvidenceJson, IDictionary<string, object> failing)
     {
-        if (string.IsNullOrEmpty(passingEvidenceJson) || failing is null) return null;
+        if (string.IsNullOrEmpty(passingEvidenceJson) || failing is null)
+        {
+            return null;
+        }
         Dictionary<string, JsonElement> passing;
         try
         {
@@ -23,12 +29,18 @@ public static class EvidenceChange
         {
             return null;
         }
-        if (passing is null) return null;
+        if (passing is null)
+        {
+            return null;
+        }
 
         var changes = new List<string>();
         foreach (var (key, value) in failing)
         {
-            if (!passing.TryGetValue(key, out var before)) continue;
+            if (!passing.TryGetValue(key, out var before))
+            {
+                continue;
+            }
             var was = Text(before);
             var now = Text(value);
             if (!string.Equals(was, now, StringComparison.Ordinal))
@@ -36,7 +48,7 @@ public static class EvidenceChange
                 changes.Add($"{key} was {was}, now {now}");
             }
         }
-        return changes.Count == 0 ? null : string.Join("; ", changes.Take(3));
+        return changes.Count == 0 ? null : string.Join("; ", changes.Take(MaxDescribedChanges));
     }
 
     private static string Text(JsonElement element) => element.ValueKind switch

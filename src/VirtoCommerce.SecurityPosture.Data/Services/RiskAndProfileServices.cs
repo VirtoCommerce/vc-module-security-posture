@@ -49,8 +49,14 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
     public async Task<RiskAcceptance> ApproveAsync(string id, string approver, string comment)
     {
         var entity = await db.RiskAcceptances.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Risk acceptance not found.");
-        if (entity.State != nameof(RiskAcceptanceState.Pending)) throw new InvalidOperationException("Only a pending risk acceptance can be approved.");
-        if (string.Equals(entity.RequestedBy, approver, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("You requested this; another person must approve it.");
+        if (entity.State != nameof(RiskAcceptanceState.Pending))
+        {
+            throw new InvalidOperationException("Only a pending risk acceptance can be approved.");
+        }
+        if (string.Equals(entity.RequestedBy, approver, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("You requested this; another person must approve it.");
+        }
         entity.State = nameof(RiskAcceptanceState.Approved);
         entity.ApprovedBy = approver;
         entity.DecidedDate = clock.UtcNow;
@@ -66,7 +72,10 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
     public async Task<RiskAcceptance> RejectAsync(string id, string approver, string comment)
     {
         var entity = await db.RiskAcceptances.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Risk acceptance not found.");
-        if (entity.State != nameof(RiskAcceptanceState.Pending)) throw new InvalidOperationException("Only a pending risk acceptance can be rejected.");
+        if (entity.State != nameof(RiskAcceptanceState.Pending))
+        {
+            throw new InvalidOperationException("Only a pending risk acceptance can be rejected.");
+        }
         entity.State = nameof(RiskAcceptanceState.Rejected);
         entity.ApprovedBy = approver;
         entity.DecidedDate = clock.UtcNow;
@@ -78,7 +87,10 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
     public async Task<RiskAcceptance> RevokeAsync(string id, string actor)
     {
         var entity = await db.RiskAcceptances.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Risk acceptance not found.");
-        if (entity.State is not (nameof(RiskAcceptanceState.Approved) or nameof(RiskAcceptanceState.Pending))) throw new InvalidOperationException("Only a pending or approved risk acceptance can be revoked.");
+        if (entity.State is not (nameof(RiskAcceptanceState.Approved) or nameof(RiskAcceptanceState.Pending)))
+        {
+            throw new InvalidOperationException("Only a pending or approved risk acceptance can be revoked.");
+        }
         entity.State = nameof(RiskAcceptanceState.Revoked);
         await ReopenAsync(entity, actor, "Risk acceptance revoked.");
         await db.SaveChangesAsync();
@@ -93,7 +105,10 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
             var states = criteria.States.Select(s => s.ToString()).ToList();
             query = query.Where(x => states.Contains(x.State));
         }
-        if (!string.IsNullOrEmpty(criteria.FindingId)) query = query.Where(x => x.FindingId == criteria.FindingId);
+        if (!string.IsNullOrEmpty(criteria.FindingId))
+        {
+            query = query.Where(x => x.FindingId == criteria.FindingId);
+        }
         if (criteria.ExpiringInDays.HasValue)
         {
             var until = clock.UtcNow.AddDays(criteria.ExpiringInDays.Value);
@@ -177,7 +192,13 @@ public class ProfileService(SecurityPostureDbContext db, ISecurityPostureClock c
 
 public class UxMetricsService(SecurityPostureDbContext db) : IUxMetricsService
 {
-    private static readonly IDictionary<string, (int Desktop, int Phone)> _budgets = new Dictionary<string, (int, int)>
+    /// <summary>How many events one call records at most.</summary>
+    private const int MaxEventsPerBatch = 200;
+
+    /// <summary>Longest event target kept; a longer one is cut.</summary>
+    private const int MaxTargetLength = 500;
+
+    private static readonly Dictionary<string, (int Desktop, int Phone)> _budgets = new()
     {
         ["T1"] = (1, 2), ["T2"] = (4, 5), ["T3"] = (3, 4), ["T4"] = (3, 3), ["T5"] = (4, 5),
         ["T6"] = (3, 4), ["T7"] = (4, 5), ["T8"] = (3, 4), ["T9"] = (5, 6), ["T10"] = (2, 3),
@@ -185,13 +206,13 @@ public class UxMetricsService(SecurityPostureDbContext db) : IUxMetricsService
 
     public async Task RecordAsync(IList<UxEvent> events)
     {
-        foreach (var e in events.Take(200))
+        foreach (var e in events.Take(MaxEventsPerBatch))
         {
             db.UxEvents.Add(new UxEventEntity
             {
                 Id = Guid.NewGuid().ToString("N"), SessionId = e.SessionId, UserName = e.UserName, Persona = e.Persona, TaskId = e.TaskId,
                 Iteration = e.Iteration, ScenarioId = e.ScenarioId, Device = e.Device, Channel = e.Channel ?? "ui", Type = e.Type,
-                Target = e.Target?.Length > 500 ? e.Target[..500] : e.Target, CreatedDate = e.CreatedDate == default ? DateTime.UtcNow : e.CreatedDate,
+                Target = e.Target?.Length > MaxTargetLength ? e.Target[..MaxTargetLength] : e.Target, CreatedDate = e.CreatedDate == default ? DateTime.UtcNow : e.CreatedDate,
             });
         }
         await db.SaveChangesAsync();
@@ -206,7 +227,10 @@ public class UxMetricsService(SecurityPostureDbContext db) : IUxMetricsService
         {
             var start = session.FirstOrDefault(e => e.Type == "task-start");
             var end = session.LastOrDefault(e => e.Type == "task-end");
-            if (start is null || end is null) continue;
+            if (start is null || end is null)
+            {
+                continue;
+            }
             var clicks = session.Count(e => e.Type is "click" or "tool-call" or "prompt" && e.CreatedDate >= start.CreatedDate && e.CreatedDate <= end.CreatedDate);
             runs.Add((session.Key.TaskId, start.Iteration, start.Device, start.Channel, clicks, (end.CreatedDate - start.CreatedDate).TotalSeconds));
         }
@@ -215,9 +239,18 @@ public class UxMetricsService(SecurityPostureDbContext db) : IUxMetricsService
             {
                 TaskId = g.Key.Task, Iteration = g.Key.Iteration, Device = g.Key.Device, Channel = g.Key.Channel, Runs = g.Count(),
                 AverageClicks = Math.Round(g.Average(r => r.Clicks), 1), AverageSeconds = Math.Round(g.Average(r => r.Seconds), 1),
-                Budget = _budgets.TryGetValue(g.Key.Task, out var b) ? (g.Key.Device == "phone" ? b.Phone : b.Desktop) : 0,
+                Budget = GetBudget(g.Key.Task, g.Key.Device),
             })
             .OrderBy(m => m.TaskId.Length).ThenBy(m => m.TaskId).ThenBy(m => m.Iteration).ToList();
+    }
+
+    private static int GetBudget(string taskId, string device)
+    {
+        if (!_budgets.TryGetValue(taskId, out var budget))
+        {
+            return 0;
+        }
+        return device == "phone" ? budget.Phone : budget.Desktop;
     }
 
     public async Task ResetAsync(string iteration)
