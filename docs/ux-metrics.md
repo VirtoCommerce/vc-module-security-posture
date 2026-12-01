@@ -70,5 +70,6 @@ R3 checked the agent path as `elena.novak`: the four prompts answer in 10–31 m
 - Findings: a wrapped detail line started with a dot; separators now end the item before them.
 - Lab: three task steps named screens that changed (Changes → Approvals, and two categories).
 - History: showed "0 assessments" because the change watch filled it with skipped runs; skipped runs are no longer stored or listed, and the table becomes cards in a narrow blade. A failed load now shows an error with Try again.
+- Lab and History in dark on desktop, as the administrator: scenario cards, task steps, the active-scenario banner, the comparison panel and the status pills all stay readable. No change was needed.
 
 36 defects were found and fixed over ten iterations (R1-i0..i3, R2-i1..i3, R3-i1..i3); the list and the trade-offs are in the report (artifact "Security Posture R1 test run", covering releases 1–3).
