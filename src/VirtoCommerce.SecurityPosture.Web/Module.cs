@@ -22,6 +22,7 @@ using VirtoCommerce.SecurityPosture.Core;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Facts;
+using VirtoCommerce.SecurityPosture.Data.Guard;
 using VirtoCommerce.SecurityPosture.Data.Jobs;
 using VirtoCommerce.SecurityPosture.Data.MySql;
 using VirtoCommerce.SecurityPosture.Data.PostgreSql;
@@ -30,6 +31,7 @@ using VirtoCommerce.SecurityPosture.Data.Services;
 using VirtoCommerce.SecurityPosture.Data.Sources;
 using VirtoCommerce.SecurityPosture.Data.SqlServer;
 using VirtoCommerce.SecurityPosture.Web.Facts;
+using VirtoCommerce.SecurityPosture.Web.Guard;
 
 namespace VirtoCommerce.SecurityPosture.Web;
 
@@ -102,6 +104,14 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<IUxMetricsService, UxMetricsService>();
         serviceCollection.AddSingleton<PostureChangeHandler>();
 
+        // Security Guard: rules, decisions and approvals (enforcement is wired separately).
+        serviceCollection.AddSingleton<GuardRuleEvaluator>();
+        serviceCollection.AddSingleton<IGuardRuleProvider, GuardRuleProvider>();
+        serviceCollection.AddTransient<GuardSettingsStore>();
+        serviceCollection.AddTransient<IGuardService, GuardService>();
+        // enforcement: the API filter, the sign-in/impersonation middleware, rate limits, the after-the-fact detector
+        serviceCollection.AddSecurityGuardEnforcement();
+
         serviceCollection.AddRecurringJob<ScheduledAssessmentJob, ScheduledAssessmentPayload>(schedule => schedule
             .WithId("SecurityPosture.ScheduledAssessment")
             .FromSettings(ModuleConstants.Settings.General.ScheduledAssessment, ModuleConstants.Settings.General.ScheduledAssessmentCron));
@@ -137,6 +147,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
 
         appBuilder.RegisterEventHandler<ObjectSettingChangedEvent, PostureChangeHandler>();
         appBuilder.RegisterEventHandler<UserChangedEvent, PostureChangeHandler>();
+        appBuilder.UseSecurityGuardEnforcement();
 
         using (var serviceScope = serviceProvider.CreateScope())
         {

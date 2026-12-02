@@ -2,9 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.virtocommerce.com/security-posture/rule-pack/v1.json",
   "title": "VC Rule Pack v1",
-  "description": "A versioned set of security controls evaluated by vc-module-security-posture. YAML or JSON.",
+  "description": "A versioned set of security controls evaluated by vc-module-security-posture, and of Security Guard rules checked before risky operations. YAML or JSON. A pack has controls, guards or both.",
   "type": "object",
-  "required": ["apiVersion", "kind", "metadata", "controls"],
+  "required": ["apiVersion", "kind", "metadata"],
+  "anyOf": [{ "required": ["controls"] }, { "required": ["guards"] }],
   "additionalProperties": false,
   "properties": {
     "apiVersion": { "const": "securityposture.virtocommerce.com/v1" },
@@ -28,9 +29,37 @@
         }
       }
     },
-    "controls": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/control" } }
+    "controls": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/control" } },
+    "guards": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/guard" } }
   },
   "$defs": {
+    "guard": {
+      "type": "object",
+      "description": "A Security Guard rule: checked before a risky security operation runs.",
+      "required": ["id", "title", "on", "when", "actions"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$", "description": "Stable id. Virto uses VC-GUARD-*; organizations use their own prefix." },
+        "title": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string" },
+        "on": {
+          "enum": ["user.changing", "user.password", "role.changing", "apikey.saving", "oauthapp.saving", "module.changing",
+                   "setting.saving", "user.impersonating"],
+          "description": "The operation the rule applies to. user.signin has no rules (lockdown and rate limits only)."
+        },
+        "severity": { "enum": ["critical", "high", "medium", "low"] },
+        "when": { "type": "string", "description": "CEL expression returning true when the rule applies. Variables: op, actor, client, target (strings), old, new (maps)." },
+        "actions": {
+          "type": "object",
+          "description": "Action per guard level; a missing level falls back to the nearest lower level, then Notify.",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[0-3]$": { "enum": ["Allow", "Notify", "RequireApproval", "Block"] }
+          }
+        }
+      }
+    },
     "control": {
       "type": "object",
       "required": ["id", "title", "category", "severity", "appliesTo", "check", "remediation"],

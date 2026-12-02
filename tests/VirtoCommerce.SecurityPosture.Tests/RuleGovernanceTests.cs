@@ -46,13 +46,26 @@ public class RuleGovernanceTests
     public async Task Activation_TheLastPersonToChangeTheSource_IsTheConfigurer()
     {
         using var harness = new GovernanceHarness();
-        harness.AddSource("org", RuleSourceKind.GitHubRepository, createdBy: "alice", modifiedBy: "carol", location: "acme/rules");
+        harness.AddSource("org", RuleSourceKind.GitHubRepository, createdBy: "alice", modifiedBy: "carol", location: "acme/rules", configuredBy: "carol");
         harness.AddVersion("v1", "org", GovernanceHarness.Pack("acme-policies", "1.0.0", "ACME-001"), RulePackState.Staged);
         var service = harness.NewService();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ActivateAsync("v1", "carol"));
         var activated = await service.ActivateAsync("v1", "alice");
         Assert.Equal(RulePackState.Active, activated.State);
+    }
+
+    [Fact]
+    public async Task Activation_AfterABackgroundCheck_StillRefusesTheConfigurer()
+    {
+        // every check saves the source row, and the platform stamps the check's account on ModifiedBy
+        using var harness = new GovernanceHarness();
+        harness.AddSource("org", RuleSourceKind.LocalFolder, createdBy: "alice", modifiedBy: "system:SecurityPosture.FeedCheck", configuredBy: "alice");
+        harness.AddVersion("v1", "org", GovernanceHarness.Pack("acme-policies", "1.0.0", "ACME-001"), RulePackState.Staged);
+        var service = harness.NewService();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ActivateAsync("v1", "alice"));
+        Assert.Equal(RulePackState.Active, (await service.ActivateAsync("v1", "bob")).State);
     }
 
     [Fact]
@@ -85,6 +98,35 @@ public class RuleGovernanceTests
             var version = await harness.Db.RulePackVersions.SingleAsync(x => x.SourceId == "org", TestContext.Current.CancellationToken);
             Assert.Equal(nameof(RulePackState.Staged), version.State);
             Assert.Contains("auto-activation applies to signed feeds only", checkedSource.LastStatus, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task VirtosPack_FromAFolder_ListsItsVcControlsAsIgnored_NotAsAddedOrChanged()
+    {
+        using var harness = new GovernanceHarness();
+        var folder = Directory.CreateTempSubdirectory("sp-governance-").FullName;
+        try
+        {
+            harness.AddSource(RuleSourceService.BuiltinSourceId, RuleSourceKind.Builtin, createdBy: "Security Posture", priority: 100);
+            harness.AddVersion("b1", RuleSourceService.BuiltinSourceId, GovernanceHarness.Pack("vc-best-practices", "1.0.0", "VC-IAM-001"), RulePackState.Active);
+            await File.WriteAllTextAsync(Path.Combine(folder, "vc.yaml"),
+                GovernanceHarness.Pack("vc-best-practices", "2099.1.1", "VC-IAM-001", "VC-IAM-010", title: "Folder copy"), TestContext.Current.CancellationToken);
+            harness.AddSource("folder", RuleSourceKind.LocalFolder, createdBy: "alice", location: folder);
+            var service = harness.NewService();
+
+            await service.CheckAsync("folder", TestContext.Current.CancellationToken);
+
+            var version = await harness.Db.RulePackVersions.SingleAsync(x => x.SourceId == "folder", TestContext.Current.CancellationToken);
+            var diff = Json.Read<PackDiff>(version.DiffJson);
+            Assert.Equal(["VC-IAM-001", "VC-IAM-010"], diff.Ignored.Order());
+            Assert.Empty(diff.Added);
+            Assert.Empty(diff.Changed);
+            Assert.Empty(diff.Removed);
         }
         finally
         {
@@ -176,12 +218,13 @@ internal sealed class GovernanceHarness : IDisposable
 
     public SecurityPostureDbContext Db { get; }
 
-    public void AddSource(string id, RuleSourceKind kind, string createdBy, string modifiedBy = null, string location = null, bool autoActivate = false, int priority = 200)
+    public void AddSource(string id, RuleSourceKind kind, string createdBy, string modifiedBy = null, string location = null, bool autoActivate = false, int priority = 200,
+        string configuredBy = null)
     {
         Db.RuleSources.Add(new RuleSourceEntity
         {
             Id = id, Name = id, Kind = kind.ToString(), Location = location, Enabled = true, AutoActivate = autoActivate, Priority = priority,
-            CreatedBy = createdBy, CreatedDate = DateTime.UtcNow, ModifiedBy = modifiedBy,
+            CreatedBy = createdBy, CreatedDate = DateTime.UtcNow, ModifiedBy = modifiedBy, ConfiguredBy = configuredBy,
         });
         Db.SaveChanges();
     }

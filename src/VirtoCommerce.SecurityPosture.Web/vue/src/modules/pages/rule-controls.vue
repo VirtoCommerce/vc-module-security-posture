@@ -48,13 +48,19 @@
                   </span>
                 </td>
                 <td :data-label="t('SECURITY_POSTURE.RULES.CATEGORY')">{{ CATEGORY_LABELS[c.category] ?? c.category }}</td>
-                <td :data-label="t('SECURITY_POSTURE.RULES.SEVERITY')">{{ severityLabel(c.severity) }}</td>
-                <td :data-label="t('SECURITY_POSTURE.RULES.COL_FIX')">{{ c.remediation.kind }}</td>
-                <td
-                  class="sp-note"
-                  :data-label="t('SECURITY_POSTURE.RULES.COL_FRAMEWORKS')"
-                >
-                  {{ c.frameworks.map((f) => `${f.framework} ${f.ref}`).join(", ") }}
+                <td :data-label="t('SECURITY_POSTURE.RULES.SEVERITY')">
+                  <VcStatus :variant="severityVariant(c.severity)">{{ severityLabel(c.severity) }}</VcStatus>
+                </td>
+                <td :data-label="t('SECURITY_POSTURE.RULES.COL_FIX')">{{ fixLabel(c.remediation.kind) }}</td>
+                <td :data-label="t('SECURITY_POSTURE.RULES.COL_FRAMEWORKS')">
+                  <span class="sp-tags">
+                    <span
+                      v-for="f in c.frameworks"
+                      :key="`${f.framework} ${f.ref}`"
+                      class="sp-tag"
+                      >{{ f.framework }} {{ f.ref }}</span
+                    >
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -67,12 +73,13 @@
 
 <script setup lang="ts">
 import { notification, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBlade, VcContainer, VcSearchBar, type SearchBarField, type SearchBarState, type SearchBarValue } from "@vc-shell/framework/ui";
+import { VcBlade, VcContainer, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState, type SearchBarValue } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
 import { api, type Control } from "../api";
 import { CATEGORIES, CATEGORY_LABELS } from "../format";
 import { t } from "../i18n";
-import { SEVERITIES, severityLabel } from "../rule-options";
+import { useRefreshOnReturn } from "../refresh-on-return";
+import { fixLabel, SEVERITIES, severityLabel, severityVariant } from "../rule-options";
 
 defineBlade({ url: "/security-rule-controls", name: "SecurityPostureRuleControls", permissions: ["security-posture:read"] });
 
@@ -167,10 +174,11 @@ async function load() {
 }
 
 const toolbar = computed<IBladeToolbar[]>(() => [
-  { id: "refresh", title: t("SECURITY_POSTURE.RULES.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
 ]);
 
 onMounted(load);
+
+useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">

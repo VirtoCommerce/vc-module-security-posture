@@ -60,6 +60,40 @@
           "title": "Aktives Emulator-Szenario",
           "description": "Das Szenario, das die Sicherheitsbildschirme anstelle realer Fakten anzeigen; leer, wenn kein Szenario läuft."
         }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Wächterstufe",
+          "description": "0 Beobachten: Überwachte Vorgänge werden nur protokolliert. 1 Geschützt: Rechteausweitungen erfordern die Genehmigung einer zweiten Person. 2 Streng: Die meisten riskanten Vorgänge erfordern eine Genehmigung, und Anmeldung sowie Sicherheits-API sind ratenbegrenzt. 3 Lockdown: Überwachte Vorgänge werden blockiert, und nur Notfallkonten (Break-Glass) können sich anmelden. Ändern Sie die Stufe auf dem Wächter-Bildschirm; eine Absenkung erfordert die Genehmigung einer anderen Person."
+        },
+        "BreakGlassUsers": {
+          "title": "Notfallkonten (Break-Glass)",
+          "description": "Kommagetrennte Benutzernamen, die der Wächter immer durchlässt (jede Verwendung wird protokolliert) und die sich auch im Lockdown anmelden können. Für einen Lockdown ist mindestens einer erforderlich."
+        },
+        "TrustedClients": {
+          "title": "Vertrauenswürdige Integrationen",
+          "description": "Kommagetrennte OAuth-Client-IDs von Integrationen, etwa einer ERP-Synchronisierung, die der Wächter unterhalb des Lockdowns durchlässt. Jede Verwendung wird protokolliert."
+        },
+        "PermitMinutes": {
+          "title": "Genehmigung gültig für (Minuten)",
+          "description": "Wie lange die anfragende Person einen genehmigten Vorgang einmal wiederholen darf."
+        },
+        "LockdownHours": {
+          "title": "Dauer des Lockdowns (Stunden)",
+          "description": "Ein Lockdown endet nach dieser Anzahl von Stunden von selbst, und die Stufe kehrt zu Streng zurück."
+        },
+        "LockdownUntil": {
+          "title": "Ende des Lockdowns",
+          "description": "Wird vom Wächter beim Start eines Lockdowns gesetzt; nicht ändern."
+        },
+        "SignInPerMinute": {
+          "title": "Anmeldeversuche pro Minute",
+          "description": "Ab Streng: zulässige Anmeldeversuche mit Passwort pro IP-Adresse und Minute."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Sicherheitsänderungen pro Minute",
+          "description": "Ab Streng: zulässige Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
+        }
       }
     }
   }

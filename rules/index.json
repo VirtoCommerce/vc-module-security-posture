@@ -3,7 +3,8 @@
   "schema": "securityposture.virtocommerce.com/index/v1",
   "publisher": "Virto Commerce",
   "packs": [
-    "packs/vc-best-practices.yaml"
+    "packs/vc-best-practices.yaml",
+    "packs/vc-guard.yaml"
   ],
   "advisories": []
 }

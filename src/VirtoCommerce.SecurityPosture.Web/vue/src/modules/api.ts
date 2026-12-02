@@ -227,6 +227,12 @@ export interface RuleSource {
   lastCheckedDate?: string;
   lastStatus?: string;
   lastCheckSucceeded?: boolean;
+  /** who last saved the source's settings (read-only); that person can't activate its packs */
+  configuredBy?: string;
+  createdBy?: string;
+  createdDate?: string;
+  modifiedBy?: string;
+  modifiedDate?: string;
 }
 
 export interface PackDiff {
@@ -234,6 +240,8 @@ export interface PackDiff {
   changed: string[];
   changeNotes?: string[];
   removed: string[];
+  /** VC- controls of an organization pack: never run, the built-in ones stay */
+  ignored?: string[];
   findingsToOpen: number;
   findingsToClose: number;
   scoreBefore: number;
@@ -323,9 +331,137 @@ export interface FindingSearch {
   states?: FindingState[];
   onlyOpen?: boolean;
   pastDue?: boolean;
+  /** the owner's user id */
+  ownerId?: string;
   skip?: number;
   take?: number;
   sort?: string;
+}
+
+// Security Guard (docs/security-guard.md). Enums come as their names; a level may also come as its number (the 403
+// problem response carries "level": 1), so screens read it through guardLevelIndex().
+export type GuardLevel = "Observe" | "Guarded" | "Strict" | "Lockdown";
+export type GuardAction = "Allow" | "Notify" | "RequireApproval" | "Block";
+export type GuardRequestState = "Pending" | "Approved" | "Rejected" | "Used" | "Expired";
+
+export const GUARD_LEVELS: GuardLevel[] = ["Observe", "Guarded", "Strict", "Lockdown"];
+export const GUARD_ACTIONS: GuardAction[] = ["Block", "RequireApproval", "Notify", "Allow"];
+export const GUARD_OPERATIONS = [
+  "user.changing",
+  "user.password",
+  "role.changing",
+  "apikey.saving",
+  "oauthapp.saving",
+  "module.changing",
+  "setting.saving",
+  "user.impersonating",
+  "user.signin",
+] as const;
+
+/** 0..3 for a level given by name or by number; 1 (Guarded, the default) when it can't be read. */
+export function guardLevelIndex(level: GuardLevel | number | string | undefined | null): number {
+  if (typeof level === "number") return Math.max(0, Math.min(3, level));
+  const index = GUARD_LEVELS.findIndex((l) => l.toLowerCase() === String(level ?? "").toLowerCase());
+  return index < 0 ? 1 : index;
+}
+
+export interface GuardRule {
+  id: string;
+  title: string;
+  description?: string;
+  on: string;
+  when?: string;
+  severity?: string;
+  /** keys "0".."3"; a missing level falls back to the nearest lower one, then Notify */
+  actions: Record<string, GuardAction>;
+  packId?: string;
+  packVersion?: string;
+}
+
+export interface GuardRequest {
+  id: string;
+  number: string;
+  kind: "operation" | "level" | string;
+  operation?: string;
+  ruleId?: string;
+  ruleTitle?: string;
+  summary?: string;
+  targetKey?: string;
+  targetName?: string;
+  requestedBy: string;
+  client?: string;
+  state: GuardRequestState;
+  decidedBy?: string;
+  decidedDate?: string;
+  comment?: string;
+  expiresDate?: string;
+  usedDate?: string;
+  level?: GuardLevel | number;
+  old?: Record<string, unknown>;
+  new?: Record<string, unknown>;
+  createdDate: string;
+  createdBy?: string;
+  modifiedDate?: string;
+}
+
+export interface GuardEvent {
+  id: string;
+  createdDate: string;
+  operation: string;
+  action: GuardAction;
+  level: GuardLevel | number;
+  ruleId?: string;
+  ruleTitle?: string;
+  severity?: string;
+  actor?: string;
+  client?: string;
+  ipAddress?: string;
+  targetKey?: string;
+  targetName?: string;
+  summary?: string;
+  requestId?: string;
+  permitId?: string;
+  afterTheFact: boolean;
+  /** why it was let through without a rule: "break-glass", "trusted client", "permit" */
+  reason?: string;
+}
+
+export interface GuardStatus {
+  level: GuardLevel | number;
+  lockdownUntil?: string;
+  breakGlassUsers: string[];
+  trustedClients: string[];
+  permitMinutes: number;
+  /** default lockdown length from settings; not in the contract yet, so screens fall back to 24 */
+  lockdownHours?: number;
+  rules: GuardRule[];
+  pendingRequests: number;
+  /** last 7 days by action name (Notify, RequireApproval, Block) */
+  lastWeek: Partial<Record<GuardAction, number>>;
+  pendingLevelRequest?: GuardRequest;
+}
+
+export interface GuardEventSearch {
+  keyword?: string;
+  actions?: GuardAction[];
+  operation?: string;
+  since?: string;
+  skip?: number;
+  take?: number;
+}
+
+export interface GuardRequestSearch {
+  states?: GuardRequestState[];
+  requestedBy?: string;
+  skip?: number;
+  take?: number;
+}
+
+export interface GuardLevelChange {
+  level: GuardLevel;
+  comment?: string;
+  /** lockdown only: hours until it ends on its own */
+  hours?: number;
 }
 
 const BASE = "/api/security-posture";
@@ -370,12 +506,16 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const text = await response.text();
   if (!response.ok) {
     let message = text;
+    let guarded = false;
     try {
-      message = (JSON.parse(text) as { message?: string }).message ?? text;
+      const problem = JSON.parse(text) as { message?: string; detail?: string; requestNumber?: string };
+      message = problem.message ?? problem.detail ?? text;
+      // Security Guard's 403 already is one sentence written for people ("Request GR-0007 is waiting…"): keep it whole
+      guarded = !!problem.requestNumber;
     } catch {
       // not JSON
     }
-    throw new Error(readableError(message) || `${response.status} ${response.statusText}`);
+    throw new Error((guarded ? message : readableError(message)) || `${response.status} ${response.statusText}`);
   }
   if (method !== "GET" && !url.split("?")[0].endsWith("/search") && !url.startsWith("/ux/")) {
     changeListeners.notify();
@@ -390,6 +530,10 @@ function pascalKeys<T extends Record<string, number>>(map: T | undefined): T {
     result[key.charAt(0).toUpperCase() + key.slice(1)] = value;
   }
   return result as T;
+}
+
+function withGuardKeys(status: GuardStatus): GuardStatus {
+  return { ...status, lastWeek: pascalKeys(status.lastWeek as Record<string, number>) as GuardStatus["lastWeek"] };
 }
 
 function withEnumKeys(assessment: Assessment): Assessment {
@@ -408,7 +552,12 @@ export const api = {
   coverage: () => request<FrameworkCoverage[]>("GET", "/coverage"),
   runAssessment: () => request<Assessment>("POST", "/assessments"),
   assessments: (skip = 0, take = 20) => request<SearchResult<Assessment>>("GET", `/assessments?skip=${skip}&take=${take}`),
-  compare: () => request<{ from?: Assessment; to: Assessment; newlyFailing: { controlId: string; assetName: string }[]; newlyPassing: { controlId: string; assetName: string }[]; scoreChange: number }>("GET", "/assessments/compare"),
+  /** two scans by id; without ids, the latest completed scan against the one before it */
+  compare: (from?: string, to?: string) =>
+    request<{ from?: Assessment; to: Assessment; newlyFailing: { controlId: string; assetName: string }[]; newlyPassing: { controlId: string; assetName: string }[]; scoreChange: number }>(
+      "GET",
+      "/assessments/compare" + (to ? `?to=${encodeURIComponent(to)}` + (from ? `&from=${encodeURIComponent(from)}` : "") : ""),
+    ),
   findings: (criteria: FindingSearch) => request<SearchResult<Finding>>("POST", "/findings/search", criteria),
   finding: (id: string) => request<FindingDetails>("GET", `/findings/${id}`),
   assign: (id: string, body: { ownerId?: string; ownerName?: string; dueDate?: string; comment?: string }) => request<Finding>("POST", `/findings/${id}/assign`, body),
@@ -447,4 +596,21 @@ export const api = {
   uxEvents: (events: unknown[]) => request<void>("POST", "/ux/events", events),
   uxMetrics: () => request<TaskMetric[]>("GET", "/ux/metrics"),
   resetUx: (iteration?: string) => request<void>("DELETE", "/ux/events" + query("iteration", iteration)),
+  guardStatus: async () => withGuardKeys(await request<GuardStatus>("GET", "/guard/status")),
+  /** raising applies at once; lowering returns the status with pendingLevelRequest set (waits for another person) */
+  setGuardLevel: async (change: GuardLevelChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/level", change)),
+  guardEvents: (criteria: GuardEventSearch) => request<SearchResult<GuardEvent>>("POST", "/guard/events/search", criteria),
+  guardRequests: (criteria: GuardRequestSearch = {}) => request<SearchResult<GuardRequest>>("POST", "/guard/requests/search", { take: 50, ...criteria }),
+  guardRequest: (id: string) => request<GuardRequest>("GET", `/guard/requests/${id}`),
+  approveGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/approve`, { comment }),
+  rejectGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/reject`, { comment }),
+  guardRules: () => request<GuardRule[]>("GET", "/guard/rules"),
+  /** signs out every backoffice user except break-glass accounts; the answer's shape isn't fixed yet, so read it with revokedCount() */
+  revokeGuardSessions: () => request<number | { count?: number; revoked?: number; signedOut?: number } | undefined>("POST", "/guard/sessions/revoke"),
 };
+
+/** How many users sessions/revoke signed out, whichever shape the server answers with. */
+export function revokedCount(answer: Awaited<ReturnType<typeof api.revokeGuardSessions>>): number | undefined {
+  if (typeof answer === "number") return answer;
+  return answer?.count ?? answer?.revoked ?? answer?.signedOut;
+}

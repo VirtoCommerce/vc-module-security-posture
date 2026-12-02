@@ -18,7 +18,8 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Vulnerable library detection** — every loaded assembly, the .NET and ASP.NET Core runtime, and what the platform and modules ship, matched against OSV and GitHub advisories
 * **Compliance evidence** — framework coverage (PCI DSS 4.0.1, OWASP ASVS 5.0, ...) and hash-chained evidence packs exported as JSON, OSCAL or SARIF
 * **AI agents** — MCP tools and prompts on `/admin/mcp` when the MCP module is installed; changes always wait for a person
-* **Lab and demo tour** — emulated scenarios for tests and partner demos, and a 17-step guided tour over the live screens
+* **Security Guard** — risky security operations (a customer made an administrator, privileged roles and permissions, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation) are checked before they run: recorded, sent to a second person, or blocked, by guard level 0–3 (Observe, Guarded, Strict, Lockdown) with break-glass accounts and rate limits. See [Security Guard](docs/security-guard.md)
+* **Lab and demo tour** — emulated scenarios for tests and partner demos, and a 20-step guided tour over the live screens
 * **Multi-database support** — SQL Server, MySQL and PostgreSQL via dedicated EF Core provider assemblies
 
 ## Configuration

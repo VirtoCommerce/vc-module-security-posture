@@ -152,6 +152,8 @@ public class RuleSource : AuditableEntity
     public DateTime? LastCheckedDate { get; set; }
     public string LastStatus { get; set; }
     public bool LastCheckSucceeded { get; set; }
+    /// <summary>Read-only: who last saved the source's settings. That person can't activate the packs it brings in.</summary>
+    public string ConfiguredBy { get; set; }
 }
 
 public class RulePackVersion : AuditableEntity
@@ -179,6 +181,8 @@ public class PackDiff
     /// <summary>Per changed control, what differs: "VC-SES-001: title". A list, since the platform camel-cases dictionary keys.</summary>
     public IList<string> ChangeNotes { get; set; } = [];
     public IList<string> Removed { get; set; } = [];
+    /// <summary>VC- controls in an organization pack: they never run, the built-in ones keep running instead.</summary>
+    public IList<string> Ignored { get; set; } = [];
     public int FindingsToOpen { get; set; }
     public int FindingsToClose { get; set; }
     public int ScoreBefore { get; set; }

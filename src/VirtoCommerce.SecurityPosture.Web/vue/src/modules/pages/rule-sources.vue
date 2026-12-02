@@ -13,7 +13,10 @@
           :header="editing.id ? t('SECURITY_POSTURE.RULES.EDIT_SOURCE', { name: editing.name }) : t('SECURITY_POSTURE.RULES.ADD_A_SOURCE')"
           icon="lucide-git-branch"
         >
-          <div class="sp-form sp-card-body">
+          <div
+            ref="formEl"
+            class="sp-form sp-card-body"
+          >
             <VcSelect
               v-model="editing.kind"
               :label="t('SECURITY_POSTURE.RULES.KIND')"
@@ -70,7 +73,7 @@
             <div class="sp-actions">
               <VcButton
                 :loading="busy === 'save'"
-                :disabled="!editing.name"
+                :disabled="!canSave"
                 @click="saveSource"
                 >{{ t("SECURITY_POSTURE.RULES.SAVE_AND_CHECK") }}</VcButton
               >
@@ -90,54 +93,69 @@
           {{ t("SECURITY_POSTURE.RULES.NO_SOURCES") }}
         </p>
 
-        <article
-          v-for="s in sources"
-          :key="s.id"
-          class="sp-card"
-          :data-tour="s.kind === 'GitHubRepository' ? 'source-github' : 'source'"
+        <section
+          v-for="group in groups"
+          :key="group.key"
+          class="sp-source-group"
         >
-          <div class="sp-source__header">
-            <h4>{{ s.name }}</h4>
-            <VcStatus :variant="sourceStatus(s).variant">{{ sourceStatus(s).label }}</VcStatus>
-          </div>
-          <p v-if="s.id === 'custom'">{{ t("SECURITY_POSTURE.RULES.CUSTOM_SOURCE_NOTE_BLADE") }}</p>
-          <p v-else>
-            {{ kinds.find((k) => k.value === s.kind)?.label ?? s.kind }}<template v-if="s.location"> · {{ s.location }}</template
-            ><template v-if="s.path"> / {{ s.path }}</template><template v-if="s.ref"> @ {{ s.ref }}</template
-            ><template v-if="s.hasToken"> · {{ t("SECURITY_POSTURE.RULES.TOKEN_SAVED_SHORT") }}</template>
-          </p>
-          <p v-if="s.lastCheckedDate">
-            {{ t("SECURITY_POSTURE.RULES.CHECKED_WHEN", { when: relative(s.lastCheckedDate) }) }}<template v-if="s.lastStatus">: {{ s.lastStatus }}</template>
-          </p>
-          <div
-            v-if="canManage"
-            class="sp-actions"
+          <h3 class="sp-section-title">{{ group.label }}</h3>
+          <article
+            v-for="s in group.items"
+            :key="s.id"
+            class="sp-card"
+            :data-tour="s.kind === 'GitHubRepository' ? 'source-github' : 'source'"
           >
-            <VcButton
-              v-if="s.kind !== 'Builtin' && s.id !== 'custom'"
-              size="sm"
-              variant="outline"
-              icon="lucide-refresh-cw"
-              :loading="busy === s.id"
-              @click="check(s.id!)"
-              >{{ t("SECURITY_POSTURE.RULES.CHECK_NOW") }}</VcButton
+            <div class="sp-source__header">
+              <h4>{{ s.name }}</h4>
+              <VcStatus :variant="sourceStatus(s).variant">{{ sourceStatus(s).label }}</VcStatus>
+            </div>
+            <p v-if="s.id === 'custom'">{{ t("SECURITY_POSTURE.RULES.CUSTOM_SOURCE_NOTE_BLADE") }}</p>
+            <p
+              v-else
+              class="sp-source__meta"
             >
-            <VcButton
-              v-if="!s.isSystem"
-              size="sm"
-              variant="ghost"
-              @click="edit(s)"
-              >{{ t("SECURITY_POSTURE.RULES.EDIT") }}</VcButton
+              <span>{{ kindLabel(s.kind) }}</span>
+              <span
+                v-if="fullLocation(s)"
+                class="sp-source__location"
+                :title="fullLocation(s)"
+                >{{ shortLocation(s) }}</span
+              >
+              <span v-if="s.hasToken">{{ t("SECURITY_POSTURE.RULES.TOKEN_SAVED_SHORT") }}</span>
+            </p>
+            <p v-if="s.lastCheckedDate">
+              {{ t("SECURITY_POSTURE.RULES.CHECKED_WHEN", { when: relative(s.lastCheckedDate) }) }}<template v-if="s.lastStatus">: {{ s.lastStatus }}</template>
+            </p>
+            <div
+              v-if="canManage"
+              class="sp-actions"
             >
-            <VcButton
-              v-if="!s.isSystem"
-              size="sm"
-              variant="ghost"
-              @click="remove(s)"
-              >{{ t("SECURITY_POSTURE.RULES.DELETE") }}</VcButton
-            >
-          </div>
-        </article>
+              <VcButton
+                v-if="s.kind !== 'Builtin' && s.id !== 'custom'"
+                size="sm"
+                variant="outline"
+                icon="lucide-refresh-cw"
+                :loading="busy === s.id"
+                @click="check(s.id!)"
+                >{{ t("SECURITY_POSTURE.RULES.CHECK_NOW") }}</VcButton
+              >
+              <VcButton
+                v-if="!s.isSystem"
+                size="sm"
+                variant="ghost"
+                @click="edit(s)"
+                >{{ t("SECURITY_POSTURE.RULES.EDIT") }}</VcButton
+              >
+              <VcButton
+                v-if="!s.isSystem"
+                size="sm"
+                variant="ghost"
+                @click="remove(s)"
+                >{{ t("SECURITY_POSTURE.RULES.DELETE") }}</VcButton
+              >
+            </div>
+          </article>
+        </section>
       </div>
     </VcContainer>
   </VcBlade>
@@ -146,15 +164,16 @@
 <script setup lang="ts">
 import { notification, useBlade, usePermissions, usePopup, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade, VcButton, VcCard, VcContainer, VcHint, VcInput, VcSelect, VcStatus, VcSwitch } from "@vc-shell/framework/ui";
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { api, type RuleSource } from "../api";
 import { relative } from "../format";
 import { t } from "../i18n";
+import { useRefreshOnReturn } from "../refresh-on-return";
 import { sourceKinds, sourceStatus } from "../rule-options";
 
 defineBlade({ url: "/security-rule-sources", name: "SecurityPostureRuleSources", permissions: ["security-posture:read"] });
 
-const { callParent } = useBlade();
+const { callParent, options } = useBlade<{ add?: RuleSource["kind"] }>();
 const { hasAccess } = usePermissions();
 const { showConfirmation } = usePopup();
 const canManage = computed(() => hasAccess("security-posture:manage"));
@@ -175,6 +194,32 @@ const busy = ref<string>();
 const sources = ref<RuleSource[]>([]);
 const editing = ref<RuleSource>();
 const tokenInput = ref("");
+const formEl = ref<HTMLElement>();
+
+// Rule packs first (what runs), then the vulnerability data the supply-chain check reads.
+const PACK_KINDS: RuleSource["kind"][] = ["Builtin", "LocalFolder", "Feed", "GitHubRepository"];
+const groups = computed(() =>
+  [
+    { key: "packs", label: t("SECURITY_POSTURE.RULES.GROUP_RULE_PACKS"), items: sources.value.filter((s) => PACK_KINDS.includes(s.kind)) },
+    { key: "vulnerabilities", label: t("SECURITY_POSTURE.RULES.GROUP_VULNERABILITY_DATA"), items: sources.value.filter((s) => !PACK_KINDS.includes(s.kind)) },
+  ].filter((g) => g.items.length),
+);
+
+const kindLabel = (kind: string) => kinds.value.find((k) => k.value === kind)?.label ?? kind;
+
+/** owner/repo / folder @ ref, or the URL or folder as it was entered */
+function fullLocation(s: RuleSource) {
+  return [s.location, s.path ? `/ ${s.path}` : "", s.ref ? `@ ${s.ref}` : ""].filter(Boolean).join(" ");
+}
+
+/** Long URLs and paths keep their start and end; the full value is in the title. */
+function shortLocation(s: RuleSource, max = 48) {
+  const full = fullLocation(s).replace(/^https?:\/\//i, "");
+  return full.length <= max ? full : `${full.slice(0, 20)}…${full.slice(-(max - 21))}`;
+}
+
+// A GitHub repository needs only the repository: the name falls back to it.
+const canSave = computed(() => !!(editing.value?.name?.trim() || (editing.value?.kind === "GitHubRepository" && editing.value.location?.trim())));
 
 const needsLocation = computed(() => editing.value && editing.value.kind !== "GitHubAdvisories");
 const locationLabel = computed(
@@ -238,10 +283,22 @@ const check = (id: string) =>
       : t("SECURITY_POSTURE.RULES.CHECK_FAILED_NOTICE", { status: s.lastStatus }),
   );
 
-function startNew() {
+function startNew(kind: RuleSource["kind"] = "GitHubRepository") {
   tokenInput.value = "";
-  editing.value = { name: "", kind: "GitHubRepository", enabled: true, autoActivate: false, priority: 50 };
+  editing.value = { name: "", kind, enabled: true, autoActivate: false, priority: 50 };
 }
+
+/** Opened with { add: kind } (e.g. "Connect a GitHub repository" on the Rules blade): the add form is ready to type in. */
+async function openAddFromOptions() {
+  const kind = options.value?.add;
+  if (!kind || !canManage.value) return;
+  startNew(kind);
+  await nextTick();
+  // the first text field after the kind select (the name)
+  formEl.value?.querySelector<HTMLInputElement>(".vc-input input")?.focus();
+}
+
+watch(() => options.value?.add, openAddFromOptions);
 
 function edit(source: RuleSource) {
   tokenInput.value = "";
@@ -250,7 +307,8 @@ function edit(source: RuleSource) {
 
 async function saveSource() {
   if (!editing.value) return;
-  const source = { ...editing.value, token: tokenInput.value ? tokenInput.value : undefined };
+  const name = editing.value.name?.trim() || editing.value.location?.trim() || "";
+  const source = { ...editing.value, name, token: tokenInput.value ? tokenInput.value : undefined };
   busy.value = "save";
   try {
     const saved = await api.saveSource(source);
@@ -279,12 +337,16 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     icon: "lucide-plus",
     isVisible: canManage.value,
     disabled: !!editing.value,
-    clickHandler: startNew,
+    clickHandler: () => startNew(),
   },
-  { id: "refresh", title: t("SECURITY_POSTURE.RULES.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
 ]);
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  void openAddFromOptions();
+});
+
+useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">
@@ -292,6 +354,30 @@ onMounted(load);
 
 .sp-card-body {
   padding: 4px 16px 16px;
+}
+
+.sp-source-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sp-source__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+
+  > span + span::before {
+    content: "·";
+    margin-inline-end: 6px;
+  }
+}
+
+.sp-source__location {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
 }
 
 .sp-source__header {

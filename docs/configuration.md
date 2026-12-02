@@ -31,6 +31,21 @@ All settings are global and live in **Settings › Security Posture**.
 
 See [Lab and demo](lab-and-demo.md).
 
+### Guard
+
+Change the level on the Guard screen or through `PUT api/security-posture/guard/level`, not here: lowering it needs another person's approval. See [Security Guard](security-guard.md).
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `SecurityPosture.Guard.Level` | Integer | `1` | Guard level: `0` Observe, `1` Guarded, `2` Strict, `3` Lockdown. |
+| `SecurityPosture.Guard.BreakGlassUsers` | Text | empty | Comma-separated user names that are always let through (recorded with reason `break-glass`) and can sign in during lockdown. Lockdown needs at least one. |
+| `SecurityPosture.Guard.TrustedClients` | Text | empty | Comma-separated OAuth client ids of integrations let through below lockdown (recorded with reason `trusted client`). |
+| `SecurityPosture.Guard.PermitMinutes` | Integer | `30` | How long the requester may repeat an approved operation, once. |
+| `SecurityPosture.Guard.LockdownHours` | Integer | `24` | Lockdown length when the level request gives none; then the level goes back to `2` Strict. |
+| `SecurityPosture.Guard.LockdownUntil` | Date | empty | Internal: when the current lockdown ends. |
+| `SecurityPosture.Guard.SignInPerMinute` | Integer | `10` | Level 2 and 3: password sign-in attempts per IP address per minute. |
+| `SecurityPosture.Guard.SecurityApiPerMinute` | Integer | `60` | Level 2 and 3: changes to users, roles, API keys and applications per user per minute. |
+
 ### Configuration keys
 
 | Key | Default | What it does |
@@ -45,7 +60,7 @@ See [Lab and demo](lab-and-demo.md).
 | `SecurityPosture.ScheduledAssessment` | `SecurityPosture.ScheduledAssessment.Cron` | Full assessment with trigger `schedule` |
 | `SecurityPosture.ChangeWatch` | every 10 minutes, fixed | Collects facts and assesses only when their hash differs from the last assessment |
 | `SecurityPosture.FeedCheck` | `SecurityPosture.Rules.FeedCheck.Cron` | Checks every enabled source except **Custom rules** |
-| `SecurityPosture.Maintenance` | `30 2 * * *`, fixed | Expires risk acceptances past their end date (the finding opens again), expires change requests pending for more than 7 days, deletes history past `RetentionDays` |
+| `SecurityPosture.Maintenance` | `30 2 * * *`, fixed | Expires risk acceptances past their end date (the finding opens again), expires change requests pending for more than 7 days, ends a lockdown whose time is up (level back to `2` Strict), expires guard requests pending for more than 7 days and unused permits, deletes history past `RetentionDays` |
 
 ## When an assessment runs
 
@@ -54,7 +69,7 @@ See [Lab and demo](lab-and-demo.md).
 | `startup` | Once per module version and day, after the platform has started |
 | `schedule` | The scheduled assessment |
 | `change` | The change watch saw new facts; a platform setting outside `SecurityPosture.*` changed; a user changed; a fix was applied or rolled back |
-| `manual` | **Assess now** or `POST /api/security-posture/assessments` |
+| `manual` | **Scan now** or `POST /api/security-posture/assessments` |
 | `agent` | The MCP tool `run_assessment` |
 | `rule-pack` | A rule pack version was activated |
 | `emulator` | A Lab scenario started |

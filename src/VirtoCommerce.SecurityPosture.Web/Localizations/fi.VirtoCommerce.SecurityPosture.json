@@ -60,6 +60,40 @@
           "title": "Aktiivinen emulaattoriskenaario",
           "description": "Skenaario, jonka Tietoturva-näkymät näyttävät todellisten tietojen sijaan; tyhjä, kun mikään skenaario ei ole käynnissä."
         }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Vahdin taso",
+          "description": "0 Tarkkailu: valvotut toiminnot vain kirjataan. 1 Suojattu: käyttöoikeuksien korotukset vaativat toisen henkilön hyväksynnän. 2 Tiukka: useimmat riskialttiit toiminnot vaativat hyväksynnän, ja kirjautumisella ja tietoturva-API:lla on käyttörajoitus. 3 Täyssulku: valvotut toiminnot estetään ja vain hätäkäyttötilit (break-glass) voivat kirjautua. Muuta tasoa Vahti-näkymässä; laskeminen vaatii toisen henkilön hyväksynnän."
+        },
+        "BreakGlassUsers": {
+          "title": "Hätäkäyttötilit (break-glass)",
+          "description": "Pilkuilla erotetut käyttäjänimet, jotka vahti päästää aina läpi (jokainen käyttökerta kirjataan) ja jotka voivat kirjautua myös täyssulun aikana. Täyssulku vaatii vähintään yhden."
+        },
+        "TrustedClients": {
+          "title": "Luotetut integraatiot",
+          "description": "Pilkuilla erotetut integraatioiden OAuth-asiakastunnukset, kuten ERP-synkronointi, jotka vahti päästää läpi täyssulkua alemmilla tasoilla. Jokainen käyttökerta kirjataan."
+        },
+        "PermitMinutes": {
+          "title": "Hyväksynnän voimassaolo (minuuttia)",
+          "description": "Kuinka kauan pyytäjä voi toistaa hyväksytyn toiminnon, kerran."
+        },
+        "LockdownHours": {
+          "title": "Täyssulun kesto (tuntia)",
+          "description": "Täyssulku päättyy itsestään näin monen tunnin jälkeen, ja taso palaa tasolle Tiukka."
+        },
+        "LockdownUntil": {
+          "title": "Täyssulku päättyy",
+          "description": "Vahti asettaa tämän, kun täyssulku alkaa; älä muuta sitä."
+        },
+        "SignInPerMinute": {
+          "title": "Kirjautumisyrityksiä minuutissa",
+          "description": "Tasolta Tiukka ylöspäin: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Tietoturvamuutoksia minuutissa",
+          "description": "Tasolta Tiukka ylöspäin: sallitut muutokset käyttäjiin, rooleihin, API-avaimiin ja sovelluksiin käyttäjää kohden minuutissa."
+        }
       }
     }
   }

@@ -50,6 +50,23 @@
               placeholder="identity.administratorCount <= 3"
               class="sp-mono"
             />
+            <div
+              class="sp-examples"
+              role="group"
+              :aria-label="t('SECURITY_POSTURE.RULES.CEL_EXAMPLES')"
+            >
+              <span class="sp-examples__label">{{ t("SECURITY_POSTURE.RULES.CEL_EXAMPLES") }}</span>
+              <button
+                v-for="e in EXAMPLES"
+                :key="e.cel"
+                type="button"
+                class="sp-chip sp-example"
+                :title="e.cel"
+                @click="useExample(e)"
+              >
+                {{ e.title }}
+              </button>
+            </div>
             <VcHint
               >{{ t("SECURITY_POSTURE.RULES.CEL_HINT_FACTS") }} <code>item</code>{{ t("SECURITY_POSTURE.RULES.CEL_HINT_EXAMPLE") }}
               <code>item.ageDays &lt;= 180</code>.</VcHint
@@ -126,6 +143,20 @@ const ASSETS = computed(() => [
 const categories = computed(categoryOptions);
 const severities = computed(severityOptions);
 
+// Facts as the collector names them (see Data/Rules/vc-best-practices.yaml and rules/facts/*.json).
+const EXAMPLES = computed(() => [
+  { title: t("SECURITY_POSTURE.RULES.EXAMPLE_ADMINS"), cel: "identity.administratorCount <= 3", asset: "installation", category: "IdentityAccess" },
+  { title: t("SECURITY_POSTURE.RULES.EXAMPLE_SWAGGER"), cel: "!configuration.swaggerEnabled", asset: "installation", category: "ApplicationHardening" },
+  { title: t("SECURITY_POSTURE.RULES.EXAMPLE_PASSWORD"), cel: "identity.password.requiredLength >= 12", asset: "installation", category: "IdentityAccess" },
+  { title: t("SECURITY_POSTURE.RULES.EXAMPLE_API_KEYS"), cel: "item.ageDays <= 180", asset: "apiKey", category: "ApiIntegrations" },
+]);
+
+/** Fills the check (and the title, if still empty) from an example; the result of a previous test no longer applies. */
+function useExample(e: { title: string; cel: string; asset: string; category: string }) {
+  custom.value = { ...custom.value, cel: e.cel, asset: e.asset, category: e.category, title: custom.value.title || e.title };
+  testResult.value = undefined;
+}
+
 const busy = ref<string>();
 const custom = ref({ id: "CUSTOM-001", title: "", category: "IdentityAccess", severity: "medium", asset: "installation", cel: "", guidance: "" });
 const testResult = ref<{ valid: boolean; error?: string; results: { asset: string; outcome: string }[] }>();
@@ -186,6 +217,25 @@ async function stageRule() {
   @container (max-width: 520px) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.sp-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+
+  &__label {
+    font-size: 12px;
+    color: var(--fg-2, #737373);
+  }
+}
+
+[dir] .sp-chip.sp-example {
+  padding: 4px 10px;
+  min-height: 32px;
+  font-size: 12px;
 }
 
 .sp-mono textarea {

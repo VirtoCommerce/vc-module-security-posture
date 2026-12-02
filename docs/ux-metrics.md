@@ -98,3 +98,24 @@ The GitHub source on a local test installation (platform 3.1107) reaches GitHub 
 - Every screen at 375 px after the changes; one defect (a cut-off field label in Custom rule) fixed.
 - Clicks did not change for T1–T10; T7 (review a rule update) and T9 (connect a GitHub repository) now start from a widget on the Rules screen, still 2 and 4 clicks.
 - The GitHub repository source read `rules/index.json` from a branch on github.com and staged the pack version end to end.
+
+### R5 (Security Guard, 1 Dec 2026, local test installation, platform 3.1107)
+
+Real operations through the platform API, as an administrator, at level 1 (Guarded) unless said otherwise:
+
+| Scenario | Result |
+|---|---|
+| Storefront-style customer registration | Allowed, nothing recorded |
+| Customer account made a backoffice Manager and Administrator | Stopped, GR-0001/GR-0007 (VC-GUARD-001), repeating it reuses the waiting request |
+| `platform:security:update` added to a role | Stopped, GR-0002 (VC-GUARD-004) |
+| API key for the administrator | Stopped, GR-0003 (VC-GUARD-007) |
+| Module install | Stopped, GR-0005 (VC-GUARD-010); let through and recorded for a break-glass account |
+| A security setting changed | Recorded (VC-GUARD-011) |
+| Guard level through the platform settings API | Refused (403) |
+| First break-glass account named | Recorded (VC-GUARD-015); adding oneself later needs approval (GR-0006, VC-GUARD-014) |
+| Lockdown (level 3, 1 hour) | Backoffice sign-in refused with the lockdown message; customer and unknown names reach the normal password check; break-glass changes go through; break-glass ended the lockdown alone |
+| Level 2 (Strict) | 11th sign-in attempt in a minute from one address → 429 with Retry-After; lowering to 1 waits for a second person (GR-0004) |
+
+Visual pass, desktop and 375 px, English, Russian: Guard screen (levels, who is let through, events), Guard rules (action per level), Approvals (guard requests), Overview (guard line, waiting count). Fixed on the way: approval card badges squeezed on a phone, the waiting count missed guard requests, names broken inside the "Who" column, summaries that didn't say what changes ("account type Customer → Manager; make an Administrator").
+
+Not checked here: approving a request as a second person and repeating the operation with the permit (covered by tests; needs a second signed-in person).

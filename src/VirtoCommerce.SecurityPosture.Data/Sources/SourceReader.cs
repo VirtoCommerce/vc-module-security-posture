@@ -182,13 +182,24 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
 
     // ---------- GitHub repository: index.json lists packs and OSV advisories ----------
 
+    /// <summary>Where a repository keeps its rules when no folder is given and index.json isn't at the root (Virto's own layout).</summary>
+    public const string DefaultRulesFolder = "rules";
+
     private async Task ReadGitHubRepositoryAsync(RuleSource source, string token, SourceContent content, CancellationToken cancellationToken)
     {
         using var client = Client(token);
         var basePath = string.IsNullOrWhiteSpace(source.Path) ? "" : source.Path.Trim('/') + "/";
         Task<string> Raw(string path) => GitHubRawAsync(client, source, token, basePath + path, cancellationToken);
 
-        using var index = JsonDocument.Parse(await Raw("index.json"));
+        // No folder given: the root first, then the rules folder, so people don't have to know the layout.
+        var indexJson = basePath.Length == 0 ? await GitHubRawAsync(client, source, token, "index.json", cancellationToken, allowMissing: true) : null;
+        if (indexJson is null && basePath.Length == 0)
+        {
+            basePath = DefaultRulesFolder + "/";
+        }
+        indexJson ??= await Raw("index.json");
+
+        using var index = JsonDocument.Parse(indexJson);
         if (index.RootElement.TryGetProperty("packs", out var packs))
         {
             foreach (var p in packs.EnumerateArray().Select(x => x.GetString()).Where(x => x is not null))
@@ -205,7 +216,8 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         }
     }
 
-    private static async Task<string> GitHubRawAsync(HttpClient client, RuleSource source, string token, string path, CancellationToken cancellationToken)
+    /// <summary>A file's raw content; null for a missing file when <paramref name="allowMissing"/> is set, otherwise a missing file throws.</summary>
+    private static async Task<string> GitHubRawAsync(HttpClient client, RuleSource source, string token, string path, CancellationToken cancellationToken, bool allowMissing = false)
     {
         var url = $"https://api.github.com/repos/{source.Location}/contents/{path}" + (string.IsNullOrEmpty(source.Ref) ? "" : $"?ref={Uri.EscapeDataString(source.Ref)}");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -213,6 +225,10 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         using var response = await client.SendAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
+            if (allowMissing)
+            {
+                return null;
+            }
             throw new InvalidOperationException(GitHubNotFoundMessage(source, token, path));
         }
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)

@@ -9,7 +9,7 @@ export interface TourNavigator {
   openBlade(target: { route: string; workspace: string; blades?: { name: string; param?: string; options?: unknown }[] }): void;
 }
 
-type View = "overview" | "findings" | "finding" | "approvals" | "compliance" | "rules" | "rule-sources" | "history" | "lab";
+type View = "overview" | "findings" | "finding" | "approvals" | "guard" | "compliance" | "rules" | "rule-sources" | "history" | "lab";
 
 export interface TourStep {
   view: View;
@@ -24,6 +24,7 @@ const VIEWS: Record<Exclude<View, "finding" | "history" | "rule-sources">, { rou
   overview: { route: "/security-posture", workspace: "SecurityPostureOverview" },
   findings: { route: "/security-findings", workspace: "SecurityPostureFindings" },
   approvals: { route: "/security-approvals", workspace: "SecurityPostureApprovals" },
+  guard: { route: "/security-guard", workspace: "SecurityPostureGuard" },
   compliance: { route: "/security-compliance", workspace: "SecurityPostureCompliance" },
   rules: { route: "/security-rules", workspace: "SecurityPostureRules" },
   lab: { route: "/security-lab", workspace: "SecurityPostureLab" },
@@ -80,6 +81,22 @@ export const STEPS: TourStep[] = [
     target: "approval",
     fallback: "approvals-page",
     id: "APPROVAL",
+  },
+  {
+    view: "approvals",
+    target: "guard-requests",
+    fallback: "approvals-page",
+    id: "GUARD_REQUESTS",
+  },
+  {
+    view: "guard",
+    target: "guard-levels",
+    id: "GUARD_LEVELS",
+  },
+  {
+    view: "guard",
+    target: "guard-events",
+    id: "GUARD_EVENTS",
   },
   {
     view: "compliance",
@@ -155,9 +172,17 @@ async function open(view: View) {
   currentView = view;
 }
 
+// Blade widgets are rendered by the shell, which doesn't pass data-tour through; they are found by their widget id.
+const WIDGET_ANCHORS: Record<string, string> = {
+  "guard-rules-widget": "SecurityPostureGuardRulesWidget",
+  "finding-history": "SecurityPostureFindingHistoryWidget",
+};
+
 /** the first visible match: in a list (approvals, sources) the top item */
 export function findAnchor(name: string): HTMLElement | undefined {
-  const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].filter((e) => {
+  const widget = WIDGET_ANCHORS[name];
+  const selector = widget ? `[data-tour="${name}"], [data-widget-id="${widget}"]` : `[data-tour="${name}"]`;
+  const all = [...document.querySelectorAll<HTMLElement>(selector)].filter((e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   });

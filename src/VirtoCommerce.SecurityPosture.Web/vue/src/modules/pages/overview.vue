@@ -12,6 +12,34 @@
         class="sp-overview"
       >
         <VcBanner
+          v-if="tourHint"
+          variant="info"
+        >
+          <span class="sp-tour-hint">
+            <span class="sp-tour-hint__text">
+              <VcIcon
+                icon="lucide-presentation"
+                size="m"
+              />
+              {{ t("SECURITY_POSTURE.OVERVIEW.TOUR_HINT") }}
+            </span>
+            <span class="sp-tour-hint__actions">
+              <VcButton
+                size="sm"
+                @click="closeTourHint(true)"
+                >{{ t("SECURITY_POSTURE.OVERVIEW.TOUR_HINT_START") }}</VcButton
+              >
+              <VcButton
+                size="sm"
+                variant="outline"
+                @click="closeTourHint(false)"
+                >{{ t("SECURITY_POSTURE.OVERVIEW.TOUR_HINT_DISMISS") }}</VcButton
+              >
+            </span>
+          </span>
+        </VcBanner>
+
+        <VcBanner
           v-if="summary.scenarioId"
           variant="warning"
           icon="lucide-flask-conical"
@@ -19,6 +47,28 @@
           {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
           {{ hasAccess("security-posture:manage") ? t("SECURITY_POSTURE.OVERVIEW.EMULATOR_STOP") : t("SECURITY_POSTURE.OVERVIEW.EMULATOR_STOP_ADMIN") }}
         </VcBanner>
+
+        <!-- Security Guard in lockdown: the first thing anyone opening Security sees -->
+        <button
+          v-if="guardLevel === 3"
+          type="button"
+          class="sp-guard-alarm"
+          role="alert"
+          @click="openWorkspace('SecurityPostureGuard')"
+        >
+          <VcIcon
+            icon="lucide-siren"
+            size="m"
+          />
+          <span>
+            <b>{{ t("SECURITY_POSTURE.OVERVIEW.GUARD_LOCKDOWN") }}</b>
+            {{
+              guard?.lockdownUntil
+                ? t("SECURITY_POSTURE.OVERVIEW.GUARD_LOCKDOWN_UNTIL", { date: formatDateTime(guard.lockdownUntil) })
+                : t("SECURITY_POSTURE.OVERVIEW.GUARD_LOCKDOWN_OPEN")
+            }}
+          </span>
+        </button>
 
         <VcBanner
           v-if="!summary.lastAssessment"
@@ -44,6 +94,20 @@
               {{ t("SECURITY_POSTURE.OVERVIEW.ASSESSED", { when: relative(summary.lastAssessment?.completedDate) }) }}
               <template v-if="summary.lastAssessment"> ({{ triggerLabel(summary.lastAssessment.trigger) }})</template>
             </p>
+            <button
+              v-if="guard"
+              type="button"
+              class="sp-guard-chip"
+              :class="`sp-guard-chip--${guardLevel}`"
+              data-tour="guard-chip"
+              @click="openWorkspace('SecurityPostureGuard')"
+            >
+              <VcIcon
+                :icon="LEVEL_ICONS[guardLevel]"
+                size="xs"
+              />
+              {{ guardLine }}
+            </button>
             <div class="sp-kpis" data-tour="kpis">
               <button
                 v-for="kpi in kpis"
@@ -206,14 +270,15 @@
 
 <script setup lang="ts">
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcContainer, VcIcon } from "@vc-shell/framework/ui";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon } from "@vc-shell/framework/ui";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { api, type PostureSummary } from "../api";
+import { api, guardLevelIndex, type GuardStatus, type PostureSummary } from "../api";
 import FindingList from "../components/FindingList.vue";
 import ScoreRing from "../components/ScoreRing.vue";
 import { startTour } from "../tour/tour";
 import { t } from "../i18n";
-import { ASK_AGENT_PROMPTS, CATEGORY_ICONS, CATEGORY_LABELS, copyText, daysUntil, formatDate, relative, scoreTone } from "../format";
+import { ASK_AGENT_PROMPTS, CATEGORY_ICONS, CATEGORY_LABELS, copyText, daysUntil, formatDate, formatDateTime, relative, scoreTone } from "../format";
+import { LEVEL_ICONS, levelName } from "../guard-format";
 
 defineBlade({ url: "/security-posture", name: "SecurityPostureOverview", isWorkspace: true, permissions: ["security-posture:read"] });
 
@@ -226,9 +291,22 @@ const running = ref(false);
 
 const loadError = ref<string>();
 
+// Security Guard's level and last week, next to the score; a server without the Guard API just doesn't show it
+const guard = ref<GuardStatus>();
+const guardLevel = computed(() => guardLevelIndex(guard.value?.level));
+const guardLine = computed(() => {
+  const stopped = (guard.value?.lastWeek.Block ?? 0) + (guard.value?.lastWeek.RequireApproval ?? 0);
+  return t("SECURITY_POSTURE.OVERVIEW.GUARD_LINE", { level: guardLevel.value, name: levelName(guardLevel.value), count: stopped });
+});
+
+async function loadGuard() {
+  guard.value = await api.guardStatus().catch(() => undefined);
+}
+
 async function load() {
   loading.value = true;
   loadError.value = undefined;
+  void loadGuard();
   try {
     summary.value = await api.summary();
   } catch (error) {
@@ -271,6 +349,7 @@ const deltaClass = computed(() => {
 function dueLabel(days?: number): string | undefined {
   if (days === undefined) return undefined;
   if (days < 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days });
+  if (days === 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_TODAY");
   return t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days });
 }
 
@@ -288,7 +367,10 @@ function triggerLabel(trigger: string) {
   );
 }
 
-const waiting = computed(() => (summary.value ? summary.value.pendingChanges + summary.value.pendingRiskAcceptances : 0));
+// fixes, risk acceptances and Security Guard requests all wait in Approvals
+const waiting = computed(() =>
+  summary.value ? summary.value.pendingChanges + summary.value.pendingRiskAcceptances + (guard.value?.pendingRequests ?? 0) : 0,
+);
 
 const kpis = computed(() => {
   const s = summary.value;
@@ -314,7 +396,6 @@ const actions = computed(() =>
       due: dueLabel(days),
       pastDue: a.pastDue,
       regressed: a.regressed,
-      points: a.points,
     };
   }),
 );
@@ -346,9 +427,29 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     clickHandler: runAssessment,
   },
   { id: "history", title: t("SECURITY_POSTURE.OVERVIEW.HISTORY"), icon: "lucide-history", clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }) },
-  { id: "refresh", title: t("SECURITY_POSTURE.OVERVIEW.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
-  { id: "tour", title: t("SECURITY_POSTURE.OVERVIEW.DEMO_TOUR"), icon: "lucide-presentation", clickHandler: () => startTour() },
+  // No Refresh: the screen reloads after a scan and when you come back to the window. The demo tour lives in Lab,
+  // and a first-visit hint below offers it once.
 ]);
+
+// First visit: offer the tour once; either answer hides it for good in this browser.
+const TOUR_HINT_KEY = "sp-tour-hint-seen";
+function readHintSeen() {
+  try {
+    return localStorage.getItem(TOUR_HINT_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+const tourHint = ref(!readHintSeen());
+function closeTourHint(start: boolean) {
+  tourHint.value = false;
+  try {
+    localStorage.setItem(TOUR_HINT_KEY, "1");
+  } catch {
+    // private window: the hint shows again next time, which is harmless
+  }
+  if (start) startTour();
+}
 
 exposeToChildren({ reload: load });
 
@@ -375,4 +476,96 @@ onBeforeUnmount(() => {
 
 <style lang="scss">
 @use "../styles/shared";
+
+.sp-tour-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  width: 100%;
+
+  &__text {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+
+    .vc-icon {
+      flex: none;
+      color: var(--primary-500, #3d7bd9);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+// two classes: the Admin Shell's `[dir] button` reset outranks a single class
+.sp-overview .sp-guard-alarm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--color-danger-500, #ff4a4a);
+  border-radius: 12px;
+  background: var(--color-danger-50, #fff1f1);
+  color: var(--color-danger-700, #b71414);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+
+  b {
+    margin-inline-end: 6px;
+    font-size: 14px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-danger-500, #ff4a4a);
+    outline-offset: 2px;
+  }
+}
+
+.sp-hero .sp-guard-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-default, #ebebeb);
+  border-radius: 999px;
+  background: var(--bg-subtle, #fafafa);
+  color: var(--fg-1, #404040);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 28px;
+
+  &:hover {
+    border-color: var(--color-primary-400, #5db4dc);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #319ed4);
+    outline-offset: 2px;
+  }
+
+  &--2 {
+    border-color: var(--color-warning-500, #f0ad4e);
+  }
+
+  &--3 {
+    border-color: var(--color-danger-500, #ff4a4a);
+    background: var(--color-danger-50, #fff1f1);
+    color: var(--color-danger-700, #b71414);
+  }
+
+  @container (max-width: 600px) {
+    align-self: center;
+  }
+}
 </style>

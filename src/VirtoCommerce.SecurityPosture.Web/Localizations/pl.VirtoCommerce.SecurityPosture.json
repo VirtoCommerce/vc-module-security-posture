@@ -60,6 +60,40 @@
           "title": "Aktywny scenariusz emulatora",
           "description": "Scenariusz, który ekrany Bezpieczeństwa pokazują zamiast rzeczywistych faktów; pusty, gdy żaden scenariusz nie jest uruchomiony."
         }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Poziom ochrony",
+          "description": "0 Obserwacja: chronione operacje są tylko rejestrowane. 1 Nadzór: eskalacje uprawnień wymagają zatwierdzenia przez drugą osobę. 2 Rygor: większość ryzykownych operacji wymaga zatwierdzenia, a logowanie i API bezpieczeństwa mają limity częstotliwości. 3 Blokada: chronione operacje są zablokowane i logować się mogą tylko konta awaryjne (break-glass). Poziom zmienia się na ekranie Strażnika; obniżenie wymaga zatwierdzenia przez inną osobę."
+        },
+        "BreakGlassUsers": {
+          "title": "Konta awaryjne (break-glass)",
+          "description": "Nazwy użytkowników rozdzielone przecinkami, które Strażnik zawsze przepuszcza (każde użycie jest rejestrowane) i które mogą się logować podczas blokady. Blokada wymaga co najmniej jednego."
+        },
+        "TrustedClients": {
+          "title": "Zaufane integracje",
+          "description": "Identyfikatory klientów OAuth (client id) integracji, np. synchronizacji z ERP, rozdzielone przecinkami, które Strażnik przepuszcza poniżej blokady. Każde użycie jest rejestrowane."
+        },
+        "PermitMinutes": {
+          "title": "Ważność zatwierdzenia (minuty)",
+          "description": "Jak długo wnioskodawca może jeden raz powtórzyć zatwierdzoną operację."
+        },
+        "LockdownHours": {
+          "title": "Czas trwania blokady (godziny)",
+          "description": "Blokada kończy się samoczynnie po tylu godzinach, a poziom wraca do Rygoru."
+        },
+        "LockdownUntil": {
+          "title": "Koniec blokady",
+          "description": "Ustawiane przez Strażnika po włączeniu blokady; nie zmieniaj."
+        },
+        "SignInPerMinute": {
+          "title": "Próby logowania na minutę",
+          "description": "Od poziomu Rygor wzwyż: dozwolona liczba prób logowania hasłem z jednego adresu IP na minutę."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Zmiany bezpieczeństwa na minutę",
+          "description": "Od poziomu Rygor wzwyż: dozwolona liczba zmian użytkowników, ról, kluczy API i aplikacji przez jednego użytkownika na minutę."
+        }
       }
     }
   }

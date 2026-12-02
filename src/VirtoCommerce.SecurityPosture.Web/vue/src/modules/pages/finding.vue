@@ -24,51 +24,105 @@
             variant="light-danger"
             >{{ t("SECURITY_POSTURE.FINDING.REGRESSED_TIMES", { count: f.regressionCount }) }}</VcStatus
           >
-          <span class="sp-note">{{ t("SECURITY_POSTURE.FINDING.POINTS_WHEN_FIXED", { points: details.points }) }}</span>
         </div>
 
-        <p class="sp-note">
-          <template v-if="f.isOpen">
-            {{ f.ownerName ? t("SECURITY_POSTURE.FINDING.OWNER_NAMED", { owner: f.ownerName }) : t("SECURITY_POSTURE.FINDING.NO_OWNER") }} ·
-            <span :class="{ 'sp-late': f.isPastDue }">{{ dueText }}</span> ·
-          </template>
-          {{ t("SECURITY_POSTURE.FINDING.SEEN", { first: formatDate(f.firstSeenDate), last: relative(f.lastSeenDate) }) }}
-        </p>
-
-        <!-- Primary actions: what the officer most often does next -->
-        <div
-          v-if="f.isOpen && !panel"
-          class="sp-actions" data-tour="finding-actions"
+        <!-- How to fix comes first: what to do, and the buttons to do it -->
+        <section
+          v-if="details.control?.remediation && (f.isOpen || !panel)"
+          class="sp-finding__fix"
+          :class="{ 'sp-finding__fix--open': f.isOpen }"
+          data-tour="finding-actions"
         >
-          <VcButton
-            v-if="details.canAutoFix && canRemediate"
-            icon="lucide-wand-sparkles"
-            @click="openFix"
-            >{{ t("SECURITY_POSTURE.FINDING.REQUEST_FIX") }}</VcButton
+          <h3 class="sp-section-title">
+            {{ t("SECURITY_POSTURE.FINDING.HOW_TO_FIX") }}<span class="sp-finding__fix-kind"> · {{ fixLabel }}</span>
+          </h3>
+          <p class="sp-text">{{ details.control.remediation.guidance }}</p>
+
+          <!-- who fixes it and by when; Change opens the same form as Assign -->
+          <div
+            v-if="f.isOpen"
+            class="sp-finding__who"
           >
-          <VcButton
-            v-if="canRemediate && !isMine"
-            variant="secondary"
-            icon="lucide-user-check"
-            :loading="busy"
-            @click="assignToMe"
-            >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_TO_ME") }}</VcButton
+            <span
+              class="sp-finding__avatar"
+              :class="{ 'sp-finding__avatar--none': !f.ownerName }"
+              aria-hidden="true"
+              >{{ f.ownerName ? f.ownerName[0].toUpperCase() : "?" }}</span
+            >
+            <span class="sp-finding__who-text">
+              <span class="sp-finding__who-label">{{ t("SECURITY_POSTURE.FINDING.OWNER") }}</span>
+              <b v-if="f.ownerName">{{ f.ownerName }}<template v-if="isMine"> ({{ t("SECURITY_POSTURE.FINDING.YOU") }})</template></b>
+              <b
+                v-else
+                class="sp-finding__who-none"
+                >{{ t("SECURITY_POSTURE.FINDING.NO_OWNER") }}</b
+              >
+            </span>
+            <span class="sp-finding__who-text">
+              <span class="sp-finding__who-label">{{ t("SECURITY_POSTURE.FINDING.DUE") }}</span>
+              <b :class="{ 'sp-late': f.isPastDue }">{{ dueText }}</b>
+            </span>
+            <button
+              v-if="canRemediate && f.ownerName && !panel"
+              type="button"
+              class="sp-link sp-finding__change"
+              @click="panel = 'assign'"
+            >
+              {{ t("SECURITY_POSTURE.FINDING.CHANGE") }}
+            </button>
+          </div>
+
+          <div
+            v-if="f.isOpen && !panel && (!f.ownerName || (details.canAutoFix && canRemediate))"
+            class="sp-actions"
           >
-          <VcButton
-            v-if="canRemediate"
-            variant="outline"
-            icon="lucide-users"
-            @click="panel = 'assign'"
-            >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_ELLIPSIS") }}</VcButton
+            <VcButton
+              v-if="details.canAutoFix && canRemediate"
+              icon="lucide-wand-sparkles"
+              @click="openFix"
+              >{{ t("SECURITY_POSTURE.FINDING.REQUEST_FIX") }}</VcButton
+            >
+            <VcButton
+              v-if="canRemediate && !f.ownerName"
+              :variant="details.canAutoFix && canRemediate ? 'secondary' : undefined"
+              icon="lucide-user-check"
+              :loading="busy"
+              @click="assignToMe"
+              >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_TO_ME") }}</VcButton
+            >
+            <VcButton
+              v-if="canRemediate && !f.ownerName"
+              variant="outline"
+              icon="lucide-users"
+              @click="panel = 'assign'"
+              >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_ELLIPSIS") }}</VcButton
+            >
+          </div>
+          <p
+            v-if="f.isOpen && !panel && (canTakeRisk || canApprove)"
+            class="sp-note sp-finding__other"
           >
-          <VcButton
-            v-if="canAcceptRisk && f.state !== 'FixProposed'"
-            variant="outline"
-            icon="lucide-shield-alert"
-            @click="openRisk"
-            >{{ t("SECURITY_POSTURE.FINDING.ACCEPT_RISK_ELLIPSIS") }}</VcButton
-          >
-        </div>
+            {{ t("SECURITY_POSTURE.FINDING.CANT_FIX_NOW") }}
+            <button
+              v-if="canTakeRisk"
+              type="button"
+              class="sp-link"
+              @click="openRisk"
+            >
+              {{ t("SECURITY_POSTURE.FINDING.ACCEPT_THE_RISK") }}
+            </button>
+            <template v-if="canTakeRisk && canApprove"> · </template>
+            <button
+              v-if="canApprove"
+              type="button"
+              class="sp-link"
+              :disabled="busy"
+              @click="markFalsePositive"
+            >
+              {{ t("SECURITY_POSTURE.FINDING.NOT_REAL") }}
+            </button>
+          </p>
+        </section>
 
         <!-- Request fix: preview of the change, then submit -->
         <VcCard
@@ -189,17 +243,14 @@
           </div>
         </VcCard>
 
-        <section class="sp-panel" data-tour="finding-why">
+        <section
+          v-if="whyItMatters || f.frameworks.length || f.externalUrl"
+          class="sp-panel"
+          data-tour="finding-why"
+        >
           <template v-if="whyItMatters">
             <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.WHY_IT_MATTERS") }}</h3>
             <p class="sp-text">{{ whyItMatters }}</p>
-          </template>
-          <template v-if="details.control?.remediation">
-            <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.HOW_TO_FIX") }}</h3>
-            <p class="sp-text">
-              <VcStatus :variant="fixVariant">{{ fixLabel }}</VcStatus>
-              {{ details.control.remediation.guidance }}
-            </p>
           </template>
           <div
             v-if="f.frameworks.length"
@@ -209,7 +260,7 @@
               v-for="fw in f.frameworks"
               :key="fw.framework + fw.ref"
               class="sp-tag"
-              >{{ fw.framework }} {{ fw.ref }}</span
+              >{{ frameworkLabel(fw.framework) }} · {{ fw.ref }}</span
             >
           </div>
           <a
@@ -260,13 +311,20 @@
           class="sp-panel"
         >
           <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.EVIDENCE") }}</h3>
-          <dl class="sp-kv">
+          <dl class="sp-kv sp-evidence">
             <template
-              v-for="[k, v] in evidence"
-              :key="k"
+              v-for="row in evidence"
+              :key="row.key"
             >
-              <dt>{{ evidenceLabel(k) }}</dt>
-              <dd>{{ evidenceValue(v) }}</dd>
+              <dt>{{ row.label }}</dt>
+              <dd :class="{ 'sp-evidence--bad': row.ok === false, 'sp-evidence--ok': row.ok === true }">
+                <b>{{ row.value }}</b>
+                <span
+                  v-if="row.expected"
+                  class="sp-evidence__expected"
+                  >{{ t("SECURITY_POSTURE.FINDING.EXPECTED", { value: row.expected }) }}</span
+                >
+              </dd>
             </template>
           </dl>
         </section>
@@ -317,26 +375,6 @@
           </div>
         </section>
 
-        <section class="sp-panel">
-          <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.HISTORY") }}</h3>
-          <ul class="sp-timeline" data-tour="finding-history">
-            <li
-              v-for="e in details.events"
-              :key="e.id"
-            >
-              <span
-                class="sp-timeline__dot"
-                :class="dotClass(e)"
-              ></span>
-              <div>
-                <div>{{ eventLabel(e.type) }}<template v-if="e.comment"> — {{ e.comment }}</template></div>
-                <div class="sp-timeline__meta">
-                  {{ formatDateTime(e.createdDate) }} · {{ e.actor }}<template v-if="e.client"> · {{ e.client }}</template>
-                </div>
-              </div>
-            </li>
-          </ul>
-        </section>
       </div>
       <div
         v-else-if="loadError"
@@ -361,10 +399,10 @@
 </template>
 
 <script setup lang="ts">
-import { notification, useBlade, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
+import { notification, useBlade, useBladeWidgets, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcCard, VcContainer, VcInput, VcSelect, VcStatus, VcTextarea } from "@vc-shell/framework/ui";
 import { computed, ref, watch } from "vue";
-import { api, type ChangeRequest, type FindingDetails, type FindingEvent } from "../api";
+import { api, type ChangeRequest, type FindingDetails } from "../api";
 import {
   changeVariant,
   daysUntil,
@@ -372,16 +410,17 @@ import {
   evidenceValue,
   formatDate,
   formatDateTime,
-  relative,
   severityVariant,
   STATE_LABELS,
   stateVariant,
 } from "../format";
+import { expectationsFromCel, expectedText, frameworkLabel, meets } from "../evidence-check";
 import { t } from "../i18n";
+import { useRefreshOnReturn } from "../refresh-on-return";
 
 defineBlade({ url: "/security-finding", name: "SecurityPostureFinding", permissions: ["security-posture:read"] });
 
-const { param, callParent, closeSelf } = useBlade();
+const { param, callParent, openBlade } = useBlade();
 const { hasAccess } = usePermissions();
 const { user } = useUser();
 
@@ -407,13 +446,45 @@ const whyItMatters = computed(() => {
 const canRemediate = computed(() => hasAccess("security-posture:remediate"));
 const canAcceptRisk = computed(() => hasAccess("security-posture:accept-risk"));
 const canApprove = computed(() => hasAccess("security-posture:approve"));
+const canAssess = computed(() => hasAccess("security-posture:assess"));
+const canTakeRisk = computed(() => canAcceptRisk.value && details.value?.finding.state !== "FixProposed");
+const checking = ref(false);
+
+/** runs the checks again; a fixed finding closes by itself */
+async function checkAgain() {
+  checking.value = true;
+  try {
+    await api.runAssessment();
+    await load();
+    callParent("reload");
+    notification.success(details.value?.finding.isOpen ? t("SECURITY_POSTURE.FINDING.STILL_OPEN") : t("SECURITY_POSTURE.FINDING.NOW_RESOLVED"));
+  } catch (error) {
+    notification.error((error as Error).message);
+  } finally {
+    checking.value = false;
+  }
+}
+
+async function markFalsePositive() {
+  busy.value = true;
+  try {
+    await api.falsePositive(f.value.id);
+    await afterChange(t("SECURITY_POSTURE.FINDING.MARKED_FALSE_POSITIVE"));
+  } catch (error) {
+    notification.error((error as Error).message);
+  } finally {
+    busy.value = false;
+  }
+}
 const isMine = computed(() => !!f.value.ownerName && f.value.ownerName === user.value?.userName);
 
 const dueText = computed(() => {
   const days = daysUntil(f.value.dueDate);
   if (days === undefined) return t("SECURITY_POSTURE.FINDING.NO_DUE_DATE");
-  if (days < 0) return t("SECURITY_POSTURE.FINDING.DAYS_LATE", { days: -days });
-  return t("SECURITY_POSTURE.FINDING.DUE_IN", { days, date: formatDate(f.value.dueDate) });
+  const date = formatDate(f.value.dueDate);
+  if (days < 0) return `${date} · ${t("SECURITY_POSTURE.FINDING.DAYS_LATE", { days: -days })}`;
+  if (days === 0) return `${date} · ${t("SECURITY_POSTURE.FINDING.TODAY")}`;
+  return `${date} · ${t("SECURITY_POSTURE.FINDING.IN_DAYS", { days })}`;
 });
 
 const SEVERITY_KEYS: Record<string, string> = {
@@ -424,7 +495,19 @@ const SEVERITY_KEYS: Record<string, string> = {
 };
 const severityLabel = (severity: string) => (SEVERITY_KEYS[severity] ? t(SEVERITY_KEYS[severity]) : severity);
 
-const evidence = computed(() => Object.entries(details.value?.finding.evidence ?? {}).filter(([k]) => !k.startsWith("advisory.")));
+/** the asset's own id and name are in the header already */
+const HIDDEN_EVIDENCE = new Set(["item.id", "item.name"]);
+/** what the check saw, with what the control expects next to it; what fails comes first */
+const evidence = computed(() => {
+  const expectations = expectationsFromCel(details.value?.control?.check.cel);
+  return Object.entries(details.value?.finding.evidence ?? {})
+    .filter(([k]) => !k.startsWith("advisory.") && !HIDDEN_EVIDENCE.has(k))
+    .map(([key, value]) => {
+      const e = expectations.get(key);
+      return { key, label: evidenceLabel(key), value: evidenceValue(value), expected: e ? expectedText(e) : undefined, ok: e ? meets(value, e) : undefined };
+    })
+    .sort((a, b) => Number(a.ok !== false) - Number(b.ok !== false));
+});
 
 const fixLabel = computed(
   () =>
@@ -436,37 +519,8 @@ function safeUrl(url?: string): string | undefined {
   return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : undefined;
 }
 
-const FIX_VARIANTS: Record<string, "success" | "info-dark"> = { automatic: "success", hosting: "info-dark" };
-const fixVariant = computed(() => FIX_VARIANTS[details.value?.control?.remediation.kind ?? ""] ?? "info");
 
-const EVENT_LABELS: Record<string, string> = {
-  Opened: "SECURITY_POSTURE.FINDING.EVENT_OPENED",
-  Regressed: "SECURITY_POSTURE.FINDING.EVENT_REGRESSED",
-  Resolved: "SECURITY_POSTURE.FINDING.EVENT_RESOLVED",
-  Assigned: "SECURITY_POSTURE.FINDING.EVENT_ASSIGNED",
-  FixProposed: "SECURITY_POSTURE.FINDING.EVENT_FIX_PROPOSED",
-  FixApplied: "SECURITY_POSTURE.FINDING.EVENT_FIX_APPLIED",
-  FixFailed: "SECURITY_POSTURE.FINDING.EVENT_FIX_FAILED",
-  FixRejected: "SECURITY_POSTURE.FINDING.EVENT_FIX_REJECTED",
-  FixRolledBack: "SECURITY_POSTURE.FINDING.EVENT_FIX_ROLLED_BACK",
-  VerifyFailed: "SECURITY_POSTURE.FINDING.EVENT_VERIFY_FAILED",
-  RiskAcceptanceRequested: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTANCE_REQUESTED",
-  RiskAccepted: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTED",
-  RiskAcceptanceRejected: "SECURITY_POSTURE.FINDING.EVENT_RISK_ACCEPTANCE_REJECTED",
-  MarkedFalsePositive: "SECURITY_POSTURE.FINDING.EVENT_MARKED_FALSE_POSITIVE",
-  Reopened: "SECURITY_POSTURE.FINDING.EVENT_REOPENED",
-  FalsePositiveExpired: "SECURITY_POSTURE.FINDING.EVENT_FALSE_POSITIVE_EXPIRED",
-  Imported: "SECURITY_POSTURE.FINDING.EVENT_IMPORTED",
-};
-const eventLabel = (type: string) => (EVENT_LABELS[type] ? t(EVENT_LABELS[type]) : type);
 
-function dotClass(e: FindingEvent) {
-  if (e.type === "Regressed" || e.type === "Opened" || e.type === "FixFailed" || e.type === "FalsePositiveExpired") return "sp-timeline__dot--bad";
-  if (e.type === "Resolved" || e.type === "FixApplied" || e.type === "RiskAccepted") return "sp-timeline__dot--good";
-  if (e.actorType === "Agent") return "sp-timeline__dot--agent";
-  if (e.actorType === "System") return "sp-timeline__dot--system";
-  return "";
-}
 
 const loadError = ref<string>();
 
@@ -579,17 +633,13 @@ watch(panel, async (value) => {
 });
 
 const toolbar = computed<IBladeToolbar[]>(() => [
-  { id: "refresh", title: t("SECURITY_POSTURE.OVERVIEW.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
   {
-    id: "false-positive",
-    title: t("SECURITY_POSTURE.FINDING.FALSE_POSITIVE"),
-    icon: "lucide-circle-slash",
-    // an approver's decision, not the requester's; it expires after 180 days
-    isVisible: !!details.value?.finding.isOpen && canApprove.value,
-    clickHandler: async () => {
-      await api.falsePositive(f.value.id);
-      await afterChange(t("SECURITY_POSTURE.FINDING.MARKED_FALSE_POSITIVE"));
-    },
+    id: "scan",
+    title: checking.value ? t("SECURITY_POSTURE.OVERVIEW.ASSESSING") : t("SECURITY_POSTURE.OVERVIEW.ASSESS_NOW"),
+    icon: "lucide-play",
+    isVisible: canAssess.value,
+    disabled: checking.value,
+    clickHandler: checkAgain,
   },
   {
     id: "reopen",
@@ -601,14 +651,175 @@ const toolbar = computed<IBladeToolbar[]>(() => [
       await afterChange(t("SECURITY_POSTURE.FINDING.REOPENED"));
     },
   },
-  { id: "close", title: t("SECURITY_POSTURE.FINDING.CLOSE"), icon: "lucide-x", clickHandler: () => closeSelf() },
 ]);
 
 watch(param, load, { immediate: true });
+
+useRefreshOnReturn(load);
+
+// History: a widget with the number of events; it opens them as a grid
+const historyCount = computed(() => details.value?.events.length ?? 0);
+useBladeWidgets([
+  {
+    id: "SecurityPostureFindingHistoryWidget",
+    icon: "lucide-history",
+    title: "SECURITY_POSTURE.FINDING.HISTORY",
+    badge: historyCount,
+    loading,
+    onClick: () => details.value && openBlade({ name: "SecurityPostureFindingHistory", param: details.value.finding.id }),
+    onRefresh: load,
+  },
+]);
 </script>
 
 <style lang="scss">
 @use "../styles/shared";
+
+.sp-finding {
+  &__meta {
+    flex-basis: 100%;
+  }
+
+  &__fix {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--border-default, #ebebeb);
+    border-radius: 12px;
+
+    &--open {
+      border-color: var(--primary-200, #bfd5f5);
+      background: var(--primary-50, #f2f7fd);
+    }
+
+    > * {
+      margin: 0;
+    }
+
+    .sp-actions {
+      margin-top: 4px;
+    }
+
+    // setting names like IdentityOptions__Lockout__DefaultLockoutTimeSpan would run off a phone screen
+    .sp-text {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg-surface, #fff);
+    border: 1px solid var(--primary-100, #dbe8fa);
+  }
+
+  &__avatar {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-inline-end: -12px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-700, #1d4f99);
+    background: var(--primary-100, #dbe8fa);
+
+    &--none {
+      color: var(--neutrals-500, #6b7280);
+      background: var(--neutrals-100, #f3f4f6);
+    }
+  }
+
+  &__who-text {
+    display: inline-flex;
+    flex-direction: column;
+    line-height: 1.3;
+
+    b {
+      font-size: 14px;
+      font-weight: 600;
+    }
+  }
+
+  &__who-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--neutrals-500, #6b7280);
+  }
+
+  &__who-none {
+    color: var(--neutrals-500, #6b7280);
+  }
+
+  [dir] &__change,
+  &__change {
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  &__fix-kind {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--neutrals-500, #6b7280);
+  }
+
+  // "Can't fix it now?" sits apart from the buttons, under a hairline
+  &__other {
+    padding-top: 10px;
+    border-top: 1px solid var(--primary-100, #dbe8fa);
+
+    [dir] & .sp-link,
+    .sp-link {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+    }
+  }
+
+}
+
+.sp-evidence {
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+  }
+
+  b {
+    font-weight: 600;
+  }
+
+  &--bad b {
+    color: var(--color-danger-600, #ed2020);
+  }
+
+  &--ok b {
+    color: var(--color-success-600, #357a50);
+  }
+
+  &__expected {
+    font-size: 12px;
+    color: var(--neutrals-500, #6b7280);
+  }
+}
 
 .sp-card-body {
   padding: 4px 16px 16px;

@@ -60,6 +60,40 @@
           "title": "Scénario d'émulation actif",
           "description": "Le scénario que les écrans de sécurité affichent à la place des faits réels ; vide lorsqu'aucun scénario n'est en cours."
         }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Niveau du gardien",
+          "description": "0 Observation : les opérations surveillées sont seulement journalisées. 1 Protégé : les élévations de privilèges nécessitent l'approbation d'une deuxième personne. 2 Strict : la plupart des opérations risquées nécessitent une approbation, et la connexion ainsi que l'API de sécurité sont limitées en débit. 3 Verrouillage : les opérations surveillées sont bloquées et seuls les comptes d'urgence (break-glass) peuvent se connecter. Modifiez-le sur l'écran du gardien ; l'abaisser nécessite l'approbation d'une autre personne."
+        },
+        "BreakGlassUsers": {
+          "title": "Comptes d'urgence (break-glass)",
+          "description": "Noms d'utilisateur séparés par des virgules que le gardien laisse toujours passer (chaque utilisation est journalisée) et qui peuvent encore se connecter pendant un verrouillage. Le verrouillage en exige au moins un."
+        },
+        "TrustedClients": {
+          "title": "Intégrations de confiance",
+          "description": "ID de clients OAuth séparés par des virgules pour les intégrations, comme une synchronisation ERP, que le gardien laisse passer en dessous du verrouillage. Chaque utilisation est journalisée."
+        },
+        "PermitMinutes": {
+          "title": "Validité de l'approbation (minutes)",
+          "description": "Durée pendant laquelle le demandeur peut répéter une opération approuvée, une seule fois."
+        },
+        "LockdownHours": {
+          "title": "Durée du verrouillage (heures)",
+          "description": "Un verrouillage prend fin automatiquement après ce nombre d'heures, et le niveau revient à Strict."
+        },
+        "LockdownUntil": {
+          "title": "Fin du verrouillage",
+          "description": "Défini par le gardien au démarrage d'un verrouillage ; ne le modifiez pas."
+        },
+        "SignInPerMinute": {
+          "title": "Tentatives de connexion par minute",
+          "description": "À partir de Strict : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Modifications de sécurité par minute",
+          "description": "À partir de Strict : modifications des utilisateurs, rôles, clés API et applications autorisées par utilisateur et par minute."
+        }
       }
     }
   }

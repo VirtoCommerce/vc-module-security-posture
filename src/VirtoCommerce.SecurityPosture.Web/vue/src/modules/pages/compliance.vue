@@ -173,6 +173,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { api, type EvidencePack, type FrameworkCoverage, type RequirementCoverage } from "../api";
 import { formatDate } from "../format";
 import { t } from "../i18n";
+import { useRefreshOnReturn } from "../refresh-on-return";
 
 defineBlade({ url: "/security-compliance", name: "SecurityPostureCompliance", isWorkspace: true, permissions: ["security-posture:read"] });
 
@@ -272,10 +273,11 @@ function openControl(controlId: string) {
 }
 
 const toolbar = computed<IBladeToolbar[]>(() => [
-  { id: "refresh", title: t("SECURITY_POSTURE.COMPLIANCE.REFRESH"), icon: "lucide-refresh-cw", clickHandler: load },
 ]);
 
 onMounted(load);
+
+useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">

@@ -29,6 +29,8 @@ public class SecurityPostureDbContext : DbContextBase
     public DbSet<ProfileEntity> Profiles { get; set; }
     public DbSet<EvidencePackEntity> EvidencePacks { get; set; }
     public DbSet<UxEventEntity> UxEvents { get; set; }
+    public DbSet<GuardEventEntity> GuardEvents { get; set; }
+    public DbSet<GuardRequestEntity> GuardRequests { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -64,6 +66,14 @@ public class SecurityPostureDbContext : DbContextBase
 
         modelBuilder.Entity<UxEventEntity>().ToEntityTable("SecurityPostureUxEvent");
         modelBuilder.Entity<UxEventEntity>().HasIndex(x => new { x.TaskId, x.Iteration });
+
+        modelBuilder.Entity<GuardEventEntity>().ToEntityTable("SecurityPostureGuardEvent");
+        modelBuilder.Entity<GuardEventEntity>().HasIndex(x => x.CreatedDate);
+
+        modelBuilder.Entity<GuardRequestEntity>().ToAuditableEntityTable("SecurityPostureGuardRequest");
+        modelBuilder.Entity<GuardRequestEntity>().HasIndex(x => x.CreatedDate);
+        modelBuilder.Entity<GuardRequestEntity>().HasIndex(x => x.State);
+        modelBuilder.Entity<GuardRequestEntity>().HasIndex(x => x.Fingerprint);
 
         switch (Database.ProviderName)
         {

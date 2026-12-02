@@ -367,7 +367,7 @@ onBeforeUnmount(() => {
 
   &__keys {
     margin: 8px 0 0;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--sp-tour-fg-2);
     text-align: right;
     opacity: 0.8;

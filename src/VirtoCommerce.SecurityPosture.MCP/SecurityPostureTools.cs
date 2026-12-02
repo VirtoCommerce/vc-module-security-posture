@@ -49,6 +49,7 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     private const int OwnerSearchTake = 5;
     private const int RiskAcceptanceEndHour = 23;
     private const int DefaultEvidencePeriodDays = 90;
+    private const int GuardPendingRows = 20;
 
     // the OAuth client of the agent: the client_id claim, then the authorized party, then the presenter
     private static readonly string[] _clientClaimTypes = ["client_id", "azp", "oi_prst"];
@@ -506,5 +507,36 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         {
             throw new McpException(ex.Message);
         }
+    }
+
+    [McpServerTool(Name = "guard_status", ReadOnly = true, Destructive = false, Idempotent = true)]
+    [Authorize(Permissions.Read)]
+    [Description("Security Guard now: the guard level (0 Observe, 1 Guarded, 2 Strict, 3 Lockdown), when a lockdown ends, the break-glass accounts " +
+        "and trusted integrations, the requests waiting for a second person, and what the guard recorded, stopped for approval or blocked in the last 7 days.")]
+    public async Task<object> GetGuardStatus(IGuardService guardService)
+    {
+        await CountAsync("guard_status");
+        var status = await guardService.GetStatusAsync();
+        var pending = await guardService.SearchRequestsAsync(new GuardRequestSearchCriteria { States = [GuardRequestState.Pending], Take = GuardPendingRows });
+        return new
+        {
+            level = (int)status.Level,
+            level_name = status.Level.ToString(),
+            lockdown_until = status.LockdownUntil,
+            break_glass_accounts = status.BreakGlassUsers,
+            trusted_clients = status.TrustedClients,
+            permit_minutes = status.PermitMinutes,
+            active_rules = status.Rules.Count,
+            pending_requests = status.PendingRequests,
+            pending = pending.Results.Select(r => new
+            {
+                r.Id, r.Number, r.Kind, r.Operation, rule = r.RuleId, r.Summary, requested_by = r.RequestedBy, requested = r.CreatedDate, expires = r.ExpiresDate,
+            }),
+            pending_level_change = status.PendingLevelRequest is null ? null : new
+            {
+                status.PendingLevelRequest.Number, requested_by = status.PendingLevelRequest.RequestedBy, to_level = status.PendingLevelRequest.Level?.ToString(),
+            },
+            last_7_days = status.LastWeek,
+        };
     }
 }

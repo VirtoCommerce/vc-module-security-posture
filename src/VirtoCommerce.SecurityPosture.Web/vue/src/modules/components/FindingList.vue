@@ -34,12 +34,6 @@
             >{{ t("SECURITY_POSTURE.FINDING_LIST.REGRESSED") }}</VcStatus
           >
           <VcStatus :variant="severityVariant(item.severity)">{{ severityLabel(item.severity) }}</VcStatus>
-          <span
-            v-if="item.points"
-            class="sp-findings__points"
-            :title="t('SECURITY_POSTURE.FINDING_LIST.POINTS_TITLE', { points: item.points })"
-            >+{{ item.points }}</span
-          >
         </span>
       </button>
     </li>
@@ -61,7 +55,6 @@ export interface FindingListItem {
   due?: string;
   pastDue?: boolean;
   regressed?: boolean;
-  points?: number;
 }
 
 defineProps<{ items: FindingListItem[]; activeId?: string }>();
@@ -177,13 +170,6 @@ const severityLabel = (severity: string) => (SEVERITY_KEYS[severity] ? t(SEVERIT
     justify-content: flex-end;
     flex: none;
     max-width: 45%;
-  }
-
-  &__points {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--color-success-600, #357a50);
-    font-variant-numeric: tabular-nums;
   }
 }
 </style>

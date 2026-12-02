@@ -83,6 +83,24 @@ States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejecte
 
 Each pack stores the SHA-256 of its content and the hash of the previous pack, so the packs form a hash chain. Lab scenario findings are never included.
 
+## Security Guard
+
+Base route `api/security-posture/guard`; see [Security Guard](security-guard.md).
+
+| Method | Endpoint | Permission | Purpose |
+|---|---|---|---|
+| `GET` | `/guard/status` | `read` | Level, lockdown end, break-glass accounts, trusted clients, permit minutes, active guard rules, pending requests, the waiting level request, counts of the last 7 days by action |
+| `PUT` | `/guard/level` | `manage` | Raise the level at once, or ask to lower it (`level`, `comment`, `hours` for lockdown). Lowering waits for another person's approval; a break-glass account may leave lockdown alone. Lockdown is refused without a break-glass account |
+| `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
+| `POST` | `/guard/requests/search` | `read` | Guard requests by states and requester; newest first, `take` up to 200 |
+| `GET` | `/guard/requests/{id}` | `read` | One guard request |
+| `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester. An operation request becomes a one-time permit for `PermitMinutes`; a level request applies the level |
+| `POST` | `/guard/requests/{id}/reject` | `approve` | Reject (`comment`). Not by the requester |
+| `GET` | `/guard/rules` | `read` | Active guard rules: the built-in `vc-guard` pack plus the `guards:` of active rule packs |
+| `POST` | `/guard/sessions/revoke` | `manage` | Sign out every backoffice user except the break-glass accounts (new security stamp); returns `{ "count": n }` |
+
+Request numbers (`GR-0001`) continue from the highest one given. States: `Pending` (expires after 7 days), `Approved`, `Rejected`, `Used`, `Expired`.
+
 ## Profile
 
 | Method | Endpoint | Permission | Purpose |
@@ -119,5 +137,7 @@ The module publishes these domain events through the platform event bus. The Web
 | `AssessmentCompletedEvent` | A stored assessment completes or fails | `Assessment` |
 | `ChangeRequestStateChangedEvent` | A fix is requested, approved (applied or failed), rejected or rolled back | `ChangeRequest` |
 | `RulePackActivatedEvent` | A rule pack version is activated | `PackVersion` |
+| `GuardDecisionEvent` | Security Guard recorded (`Notify`), stopped for approval (`RequireApproval`) or blocked (`Block`) an operation | `Decision`, `GuardEvent` |
+| `GuardRequestStateChangedEvent` | A guard request was created, approved, rejected, used or expired | `Request` |
 
 The module handles two platform events: `ObjectSettingChangedEvent` (settings outside `SecurityPosture.*`) and `UserChangedEvent`. Both start an assessment; see [Configuration](configuration.md#the-change-watch).

@@ -28,6 +28,23 @@ export const severityLabel = (severity: string) => {
   return key ? t(key) : severity;
 };
 
+const SEVERITY_VARIANTS: Record<string, "danger" | "warning" | "info"> = { critical: "danger", high: "danger", medium: "warning", low: "info" };
+
+/** VcStatus variant of a severity: critical and high are danger, medium warning, low (and unknown) info. */
+export const severityVariant = (severity: string) => SEVERITY_VARIANTS[severity?.toLowerCase()] ?? "info";
+
+const FIX_KEYS: Record<string, string> = {
+  automatic: "SECURITY_POSTURE.FINDING.FIX_AUTOMATIC",
+  guided: "SECURITY_POSTURE.FINDING.FIX_GUIDED",
+  hosting: "SECURITY_POSTURE.FINDING.FIX_HOSTING",
+};
+
+/** How a control's finding is fixed, in the UI language; an unknown kind is shown as it is. */
+export const fixLabel = (kind?: string) => {
+  const key = FIX_KEYS[kind?.toLowerCase() ?? ""];
+  return key ? t(key) : (kind ?? "");
+};
+
 export const severityOptions = () => SEVERITIES.map((s) => ({ value: s, label: severityLabel(s) }));
 
 export const categoryOptions = () => CATEGORIES.map((c) => ({ value: c as string, label: CATEGORY_LABELS[c as string] ?? c }));

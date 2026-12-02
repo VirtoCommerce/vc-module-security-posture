@@ -33,6 +33,16 @@
         "priority": 20
       },
       {
+        "id": "securityPostureMyFindings",
+        "sectionId": "security",
+        "title": "My findings",
+        "titleKey": "SECURITY_POSTURE.MENU.MY_FINDINGS",
+        "icon": "lucide-user-check",
+        "route": "/security-my-findings",
+        "permission": "security-posture:read",
+        "priority": 15
+      },
+      {
         "id": "securityPostureApprovals",
         "sectionId": "security",
         "title": "Approvals",
@@ -41,6 +51,16 @@
         "route": "/security-approvals",
         "permission": "security-posture:read",
         "priority": 30
+      },
+      {
+        "id": "securityPostureGuard",
+        "sectionId": "security",
+        "title": "Guard",
+        "titleKey": "SECURITY_POSTURE.MENU.GUARD",
+        "icon": "lucide-shield-half",
+        "route": "/security-guard",
+        "permission": "security-posture:read",
+        "priority": 35
       },
       {
         "id": "securityPostureCompliance",

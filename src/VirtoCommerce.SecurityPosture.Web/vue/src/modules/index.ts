@@ -1,4 +1,4 @@
-// Security Posture in the Admin Shell: the Security section (overview, findings, approvals, compliance, rules, lab),
+// Security Posture in the Admin Shell: the Security section (overview, findings, approvals, guard, compliance, rules, lab),
 // a Home widget, menu counters and findings in the global search.
 import { defineAppModule, registerDashboardWidget } from "@vc-shell/framework";
 import { createApp, markRaw, type App } from "vue";
@@ -78,6 +78,24 @@ export default {
         return critical.totalCount + regressed.totalCount;
       },
     });
+    // the counter needs the signed-in user's id; it is read once and kept
+    let me: Promise<string | undefined> | undefined;
+    const myId = () =>
+      (me ??= fetch("/api/platform/security/currentuser", { credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((u) => u?.id as string | undefined)
+        .catch(() => undefined));
+    counters?.register({
+      itemId: "securityPostureMyFindings",
+      hint: "SECURITY_POSTURE.MENU.COUNTER_MY_FINDINGS",
+      permission: "security-posture:read",
+      tone: "total",
+      hideWhenZero: true,
+      count: async () => {
+        const id = await myId();
+        return id ? (await api.findings({ onlyOpen: true, ownerId: id, take: 0 })).totalCount : 0;
+      },
+    });
     counters?.register({
       itemId: "securityPostureApprovals",
       hint: "SECURITY_POSTURE.MENU.COUNTER_APPROVALS",
@@ -85,8 +103,13 @@ export default {
       tone: "attention",
       hideWhenZero: true,
       count: async () => {
-        const [changes, risks] = await Promise.all([api.changes(["PendingApproval"]), api.risks(["Pending"])]);
-        return changes.totalCount + risks.totalCount;
+        // Guard requests count too; a server without the Guard API keeps the other two
+        const [changes, risks, guard] = await Promise.all([
+          api.changes(["PendingApproval"]),
+          api.risks(["Pending"]),
+          api.guardRequests({ states: ["Pending"], take: 0 }).catch(() => ({ totalCount: 0 })),
+        ]);
+        return changes.totalCount + risks.totalCount + guard.totalCount;
       },
     });
 

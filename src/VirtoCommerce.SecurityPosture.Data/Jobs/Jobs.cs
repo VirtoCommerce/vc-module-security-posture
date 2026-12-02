@@ -91,12 +91,13 @@ public class FeedCheckJob(IRuleSourceService sources, ISettingsManager settings)
     }
 }
 
-/// <summary>Expires risk acceptances and stale change requests; trims history past retention.</summary>
-public class MaintenanceJob(IRiskAcceptanceService risks, SecurityPostureDbContext db, ISettingsManager settings) : IBackgroundJobHandler<MaintenancePayload>
+/// <summary>Expires risk acceptances and stale change requests, ends a lockdown whose time is up, expires guard requests; trims history past retention.</summary>
+public class MaintenanceJob(IRiskAcceptanceService risks, IGuardService guard, SecurityPostureDbContext db, ISettingsManager settings) : IBackgroundJobHandler<MaintenancePayload>
 {
     public async Task Execute(MaintenancePayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         await risks.ExpireDueAsync();
+        await guard.ExpireAsync();
         var days = await settings.GetValueAsync<int>(ModuleConstants.Settings.General.RetentionDays);
         var cutoff = DateTime.UtcNow.AddDays(-Math.Max(days, 30));
         await db.Assessments.Where(x => x.CreatedDate < cutoff).ExecuteDeleteAsync(cancellationToken);

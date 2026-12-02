@@ -279,6 +279,9 @@ public class RuleSourceEntity : AuditableEntity
     public DateTime? LastCheckedDate { get; set; }
     [StringLength(2048)] public string LastStatus { get; set; }
     public bool LastCheckSucceeded { get; set; }
+    /// <summary>Who last saved the source's settings. ModifiedBy can't be used for four eyes: every check saves the row
+    /// and the platform then stamps the check's account (a background job or whoever pressed Check now) on it.</summary>
+    [StringLength(256)] public string ConfiguredBy { get; set; }
 
     public RuleSource ToModel() => new()
     {
@@ -286,6 +289,7 @@ public class RuleSourceEntity : AuditableEntity
         Name = Name, Kind = Enum.Parse<RuleSourceKind>(Kind), Location = Location, Path = Path, Ref = Ref,
         HasToken = !string.IsNullOrEmpty(ProtectedToken), Enabled = Enabled, AutoActivate = AutoActivate, Priority = Priority,
         IsSystem = IsSystem, LastCheckedDate = LastCheckedDate, LastStatus = LastStatus, LastCheckSucceeded = LastCheckSucceeded,
+        ConfiguredBy = ConfiguredBy ?? CreatedBy,
     };
 }
 

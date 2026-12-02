@@ -60,6 +60,40 @@
           "title": "Aktivt emulatorscenario",
           "description": "Scenarioet som Sikkerhet-skjermene viser i stedet for faktiske data; tomt når ingen scenario kjører."
         }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Beskyttelsesnivå",
+          "description": "0 Observasjon: beskyttede operasjoner registreres bare. 1 Overvåking: rettighetseskaleringer krever godkjenning fra en ny person. 2 Streng: de fleste risikable operasjoner krever godkjenning, og pålogging og sikkerhets-API-et har hastighetsbegrensning. 3 Nedstenging: beskyttede operasjoner blokkeres, og bare nødtilgangskontoer (break-glass) kan logge på. Endre det på Vakt-skjermen; senking krever godkjenning fra en annen person."
+        },
+        "BreakGlassUsers": {
+          "title": "Nødtilgangskontoer (break-glass)",
+          "description": "Kommaseparerte brukernavn som vakten alltid slipper gjennom (all bruk registreres), og som fortsatt kan logge på under nedstenging. Nedstenging krever minst én."
+        },
+        "TrustedClients": {
+          "title": "Klarerte integrasjoner",
+          "description": "Kommaseparerte OAuth-klient-ID-er for integrasjoner, for eksempel en ERP-synkronisering, som vakten slipper gjennom under nedstenging. All bruk registreres."
+        },
+        "PermitMinutes": {
+          "title": "Godkjenning gyldig i (minutter)",
+          "description": "Hvor lenge den som ba om det, kan gjenta en godkjent operasjon, én gang."
+        },
+        "LockdownHours": {
+          "title": "Varighet for nedstenging (timer)",
+          "description": "En nedstenging avsluttes av seg selv etter så mange timer, og nivået går tilbake til Streng."
+        },
+        "LockdownUntil": {
+          "title": "Nedstenging avsluttes",
+          "description": "Angis av vakten når en nedstenging starter; ikke endre den."
+        },
+        "SignInPerMinute": {
+          "title": "Påloggingsforsøk per minutt",
+          "description": "Fra Streng og oppover: tillatte påloggingsforsøk med passord per IP-adresse per minutt."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Sikkerhetsendringer per minutt",
+          "description": "Fra Streng og oppover: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
+        }
       }
     }
   }

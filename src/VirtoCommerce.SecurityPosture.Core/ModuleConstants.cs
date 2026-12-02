@@ -154,6 +154,98 @@ public static class ModuleConstants
             }
         }
 
+        public static class Guard
+        {
+            public const string GroupName = "Security Posture|Guard";
+            public const int DefaultLevel = 1;
+            public const int DefaultPermitMinutes = 30;
+            public const int DefaultLockdownHours = 24;
+            public const int DefaultSignInPerMinute = 10;
+            public const int DefaultSecurityApiPerMinute = 60;
+
+            /// <summary>The current guard level (0 Observe, 1 Guarded, 2 Strict, 3 Lockdown); changed through the Guard API only.</summary>
+            public static SettingDescriptor Level { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.Level",
+                GroupName = GroupName,
+                ValueType = SettingValueType.Integer,
+                DefaultValue = DefaultLevel,
+            };
+
+            /// <summary>Comma-separated user names that are always let through and may sign in during lockdown.</summary>
+            public static SettingDescriptor BreakGlassUsers { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.BreakGlassUsers",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = "",
+            };
+
+            /// <summary>Comma-separated OAuth client ids of integrations that are let through below lockdown.</summary>
+            public static SettingDescriptor TrustedClients { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.TrustedClients",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = "",
+            };
+
+            public static SettingDescriptor PermitMinutes { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.PermitMinutes",
+                GroupName = GroupName,
+                ValueType = SettingValueType.PositiveInteger,
+                DefaultValue = DefaultPermitMinutes,
+            };
+
+            public static SettingDescriptor LockdownHours { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.LockdownHours",
+                GroupName = GroupName,
+                ValueType = SettingValueType.PositiveInteger,
+                DefaultValue = DefaultLockdownHours,
+            };
+
+            /// <summary>Internal: when the current lockdown ends on its own.</summary>
+            public static SettingDescriptor LockdownUntil { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.LockdownUntil",
+                GroupName = GroupName,
+                ValueType = SettingValueType.DateTime,
+            };
+
+            public static SettingDescriptor SignInPerMinute { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.SignInPerMinute",
+                GroupName = GroupName,
+                ValueType = SettingValueType.PositiveInteger,
+                DefaultValue = DefaultSignInPerMinute,
+            };
+
+            public static SettingDescriptor SecurityApiPerMinute { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.SecurityApiPerMinute",
+                GroupName = GroupName,
+                ValueType = SettingValueType.PositiveInteger,
+                DefaultValue = DefaultSecurityApiPerMinute,
+            };
+
+            public static IEnumerable<SettingDescriptor> AllGuardSettings
+            {
+                get
+                {
+                    yield return Level;
+                    yield return BreakGlassUsers;
+                    yield return TrustedClients;
+                    yield return PermitMinutes;
+                    yield return LockdownHours;
+                    yield return LockdownUntil;
+                    yield return SignInPerMinute;
+                    yield return SecurityApiPerMinute;
+                }
+            }
+        }
+
         public static IEnumerable<SettingDescriptor> AllSettings
         {
             get
@@ -169,6 +261,11 @@ public static class ModuleConstants
                 }
 
                 foreach (var s in Emulator.AllEmulatorSettings)
+                {
+                    yield return s;
+                }
+
+                foreach (var s in Guard.AllGuardSettings)
                 {
                     yield return s;
                 }

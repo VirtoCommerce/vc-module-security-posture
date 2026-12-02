@@ -1,6 +1,8 @@
 export { default as SecurityPostureOverview } from "./overview.vue";
 export { default as SecurityPostureFindings } from "./findings.vue";
+export { default as SecurityPostureMyFindings } from "./my-findings.vue";
 export { default as SecurityPostureFinding } from "./finding.vue";
+export { default as SecurityPostureFindingHistory } from "./finding-history.vue";
 export { default as SecurityPostureApprovals } from "./approvals.vue";
 export { default as SecurityPostureCompliance } from "./compliance.vue";
 export { default as SecurityPostureRules } from "./rules.vue";
@@ -9,3 +11,5 @@ export { default as SecurityPostureRuleControls } from "./rule-controls.vue";
 export { default as SecurityPostureRuleCustom } from "./rule-custom.vue";
 export { default as SecurityPostureAssessments } from "./assessments.vue";
 export { default as SecurityPostureLab } from "./lab.vue";
+export { default as SecurityPostureGuard } from "./guard.vue";
+export { default as SecurityPostureGuardRules } from "./guard-rules.vue";

@@ -57,6 +57,7 @@ import { api, type Finding, type FindingSearch, type FindingState, type Severity
 import FindingList from "../components/FindingList.vue";
 import { CATEGORIES, CATEGORY_LABELS, daysUntil } from "../format";
 import { t } from "../i18n";
+import { useRefreshOnReturn } from "../refresh-on-return";
 
 defineBlade({ url: "/security-findings", name: "SecurityPostureFindings", isWorkspace: true, permissions: ["security-posture:read"] });
 
@@ -190,11 +191,10 @@ function queueReload() {
   });
 }
 
-const POINTS: Record<Severity, number> = { Critical: 10, High: 5, Medium: 2, Low: 1 };
-
 function dueLabel(days?: number): string | undefined {
   if (days === undefined) return undefined;
   if (days < 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days });
+  if (days === 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_TODAY");
   return t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days });
 }
 
@@ -210,7 +210,6 @@ const rows = computed(() =>
       due: f.isOpen ? dueLabel(days) : undefined,
       pastDue: f.isPastDue,
       regressed: f.state === "Regressed",
-      points: f.isOpen ? POINTS[f.severity] : undefined,
     };
   }),
 );
@@ -219,7 +218,7 @@ function openFinding(id: string) {
   openBlade({ name: "SecurityPostureFinding", param: id });
 }
 
-const toolbar = computed<IBladeToolbar[]>(() => [{ id: "refresh", title: t("SECURITY_POSTURE.OVERVIEW.REFRESH"), icon: "lucide-refresh-cw", clickHandler: reload }]);
+const toolbar = computed<IBladeToolbar[]>(() => []);
 
 exposeToChildren({ reload });
 
@@ -238,6 +237,8 @@ watch(
 );
 
 onMounted(queueReload);
+
+useRefreshOnReturn(reload);
 </script>
 
 <style lang="scss">

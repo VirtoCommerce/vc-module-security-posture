@@ -45,7 +45,7 @@ Agent tool calls are counted the same way (channel `mcp`). `GET /api/security-po
 
 ## Demo tour
 
-The **Demo tour** button is in the toolbar of **Overview** and of **Lab**. The tour opens each screen, highlights one part of it and shows a caption next to it. It only opens screens and switches the Rules tab; it clicks nothing else and changes nothing.
+The **Demo tour** button is in the toolbar of **Lab**. The Overview offers the tour once, on the first visit in a browser. The tour opens each screen, highlights one part of it and shows a caption next to it. It only opens screens and switches the Rules tab; it clicks nothing else and changes nothing.
 
 | # | Screen | Shows |
 |---|---|---|
@@ -59,15 +59,18 @@ The **Demo tour** button is in the toolbar of **Overview** and of **Lab**. The t
 | 8 | Finding | Why it matters and how to fix it |
 | 9 | Finding | The history: who found, assigned, fixed and verified it |
 | 10 | Approvals | Four-eyes approval with before and after |
-| 11 | Compliance | Coverage per framework |
-| 12 | Compliance | Hash-chained evidence packs |
-| 13 | Rules › Updates | Rule packs as code, staged with a dry-run diff |
-| 14 | Rules › Sources | A GitHub repository as a rule source; advisories from GitHub, OSV and KEV |
-| 15 | Assessment history | Every run with its trigger |
-| 16 | Overview | **Ask your AI agent**: the same posture through MCP |
-| 17 | Lab | Scenarios for demos and tests |
+| 11 | Approvals | Security Guard requests: risky operations waiting for a second person |
+| 12 | Security Guard | The four levels: Observe, Guarded, Strict, Lockdown |
+| 13 | Security Guard | Every guarded operation: blocked, sent for approval, recorded, let through |
+| 14 | Compliance | Coverage per framework |
+| 15 | Compliance | Hash-chained evidence packs |
+| 16 | Rules › Updates | Rule packs as code, staged with a dry-run diff |
+| 17 | Rules › Sources | A GitHub repository as a rule source; advisories from GitHub, OSV and KEV |
+| 18 | Scan history | Every run with its trigger |
+| 19 | Overview | **Ask your AI agent**: the same posture through MCP |
+| 20 | Lab | Scenarios for demos and tests |
 
-The finding steps use the first open finding. When nothing waits for approval, step 10 shows the Approvals screen itself; when there is no GitHub repository source, step 14 shows the first source.
+The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when there is no GitHub repository source, step 17 shows the first source.
 
 Controls:
 
@@ -93,7 +96,7 @@ Preparation, on a demo or staging installation (not production):
 
 The demo (about 15 minutes):
 
-1. **Tour.** Select **Demo tour** on the Overview and play it with **Autoplay**, or step through it with the arrow keys while you talk.
+1. **Tour.** Select **Demo tour** in Lab and play it with **Autoplay**, or step through it with the arrow keys while you talk.
 2. **Regression.** Open a Regressed finding: the history shows when it was fixed and when it came back.
 3. **Fix with approval.** As the officer, request the MFA fix. Sign in as the approver in another browser, open **Approvals**, show the before and after, and approve. The finding becomes Fixed, then Resolved after the verification run. Nothing real changed: the scenario is emulated.
 4. **Agent.** In Claude (connected to `/admin/mcp`), ask "Did anything regress since yesterday?" and "Request the fix for the MFA finding." The agent asks for confirmation; the request waits for the approver.

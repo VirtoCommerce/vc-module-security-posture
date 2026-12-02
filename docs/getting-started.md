@@ -56,7 +56,7 @@ Then select **Check** on each source. See [Rule and advisory sources](rule-sourc
 
 ## 4. Run the first assessment
 
-Open **Security › Security posture** and select **Assess now** (needs `security-posture:assess`). The overview shows:
+Open **Security › Security posture** and select **Scan now** (needs `security-posture:assess`). The overview shows:
 
 * the score against the target (`SecurityPosture.ScoreTarget`, default 85) and its change over the last week;
 * open findings by severity, regressions and findings past their due date;
@@ -100,7 +100,7 @@ Walk the security officer through the weekly routine:
 4. **Compliance**: coverage per framework and evidence packs for auditors.
 5. **Rules**: review staged rule updates before activating them.
 
-The built-in **Demo tour** (Overview toolbar) shows the same path in 17 steps. See [Lab and demo](lab-and-demo.md).
+The built-in **Demo tour** (Lab toolbar; the Overview offers it once on the first visit) shows the same path in 20 steps. See [Lab and demo](lab-and-demo.md).
 
 ## Hosting notes
 

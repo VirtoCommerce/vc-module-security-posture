@@ -113,6 +113,7 @@ public class RuleSourceService(
         }
         entity.ModifiedBy = actor;
         entity.ModifiedDate = clock.UtcNow;
+        entity.ConfiguredBy = actor;
     }
 
     public async Task DeleteSourceAsync(string id)
@@ -346,14 +347,11 @@ public class RuleSourceService(
 
     private async Task<PackDiff> ComputeDiffAsync(ParsedRulePack pack, RulePackVersionEntity active, IList<string> ignored, CancellationToken cancellationToken)
     {
-        var diff = new PackDiff { PreviousVersion = active?.Version };
-        foreach (var id in ignored)
-        {
-            diff.ChangeNotes.Add($"{id}: ignored; only Virto's own sources can define VC- controls.");
-        }
+        var diff = new PackDiff { PreviousVersion = active?.Version, Ignored = ignored.ToList() };
+        // Ignored controls never run, in this version or the active one, so they are neither added, changed nor removed.
         var oldControls = active is null ? new List<Control>() : RulePackParser.Parse(active.Content).Controls.ToList();
-        var oldMap = oldControls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
-        var newMap = pack.Controls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var oldMap = oldControls.Where(c => !ignored.Contains(c.Id, StringComparer.OrdinalIgnoreCase)).ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var newMap = pack.Controls.Where(c => !ignored.Contains(c.Id, StringComparer.OrdinalIgnoreCase)).ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
         diff.Added = newMap.Keys.Except(oldMap.Keys, StringComparer.OrdinalIgnoreCase).ToList();
         diff.Removed = oldMap.Keys.Except(newMap.Keys, StringComparer.OrdinalIgnoreCase).ToList();
         // Compare what the rule says, not the pack stamp every control carries (its pack version always differs).
@@ -378,8 +376,9 @@ public class RuleSourceService(
             var facts = await collector.CollectAsync(await emulator.GetActiveScenarioIdAsync(), cancellationToken);
             var all = await controlRegistry.GetActiveControlsAsync();
             var current = all.ToList();
-            var proposed = all.Where(c => !string.Equals(c.PackId, pack.Id, StringComparison.OrdinalIgnoreCase))
-                .Concat(pack.Controls.Where(c => !ignored.Contains(c.Id, StringComparer.OrdinalIgnoreCase))).ToList();
+            // The registry keeps the built-in control wherever the pack's VC- control is ignored, so the dry run does the same.
+            var proposed = all.Where(c => !string.Equals(c.PackId, pack.Id, StringComparison.OrdinalIgnoreCase) || ignored.Contains(c.Id, StringComparer.OrdinalIgnoreCase))
+                .Concat(newMap.Values).ToList();
             var (scoreBefore, failingBefore) = DryRun(current, facts, evaluator, profile);
             var (scoreAfter, failingAfter) = DryRun(proposed, facts, evaluator, profile);
             diff.ScoreBefore = scoreBefore;
@@ -464,7 +463,7 @@ public class RuleSourceService(
         }
         var source = version.SourceId is null ? null : await db.RuleSources.AsNoTracking().FirstOrDefaultAsync(x => x.Id == version.SourceId);
         if (source is not null && source.Kind != nameof(RuleSourceKind.Builtin)
-            && string.Equals(source.ModifiedBy ?? source.CreatedBy, actor, StringComparison.OrdinalIgnoreCase))
+            && string.Equals(source.ConfiguredBy ?? source.CreatedBy, actor, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException("You configured this source; another person must activate its packs.");
         }

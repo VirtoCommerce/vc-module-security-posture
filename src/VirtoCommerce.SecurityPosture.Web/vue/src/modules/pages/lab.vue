@@ -209,6 +209,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { api, type EmulatorState, type TaskMetric } from "../api";
 import { copyText } from "../format";
 import { t } from "../i18n";
+import { useRefreshOnReturn } from "../refresh-on-return";
 import { currentTask, endTask, recordMcpRun, startTask, type RunningTask } from "../telemetry";
 import { startTour } from "../tour/tour";
 
@@ -325,7 +326,6 @@ async function recordAgent(taskId: string, tools: string[]) {
 }
 
 const toolbar: IBladeToolbar[] = [
-  { id: "refresh", title: computed(() => t("SECURITY_POSTURE.LAB.REFRESH")), icon: "lucide-refresh-cw", clickHandler: load },
   { id: "tour", title: computed(() => t("SECURITY_POSTURE.LAB.DEMO_TOUR")), icon: "lucide-presentation", clickHandler: () => startTour() },
 ];
 
@@ -343,6 +343,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("security-posture:task", onTask);
   window.clearInterval(ticker);
 });
+
+useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">
