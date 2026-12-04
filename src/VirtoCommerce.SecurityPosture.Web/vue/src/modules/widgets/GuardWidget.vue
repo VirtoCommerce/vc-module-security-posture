@@ -1,0 +1,157 @@
+<template>
+  <DashboardWidgetCard
+    :header="t('SECURITY_POSTURE.GUARD.TITLE')"
+    icon="lucide-shield-alert"
+    :loading="loading"
+  >
+    <template #content>
+      <!-- one glance: what is happening now (large), the mode in force, then the last week's counts -->
+      <button
+        v-if="status"
+        type="button"
+        class="sp-kpi-widget sp-guard-widget"
+        @click="situation.approvals ? openApprovals() : open()"
+      >
+        <span class="sp-guard-widget__mode">
+          <span
+            class="sp-guard-widget__chip"
+            :class="`sp-guard-widget__chip--${mode}`"
+            >{{ modeName(mode) }}</span
+          >
+        </span>
+        <span
+          class="sp-guard-widget__now"
+          :class="`sp-guard-widget__now--${situation.tone}`"
+        >
+          <b v-if="situation.count !== undefined">{{ situation.count }}</b>
+          {{ situation.text }}
+        </span>
+
+        <span
+          class="sp-kpi-widget__stats"
+          :title="t('SECURITY_POSTURE.WIDGET.GUARD_LAST_WEEK')"
+        >
+          <span>
+            <b :class="{ 'sp-kpi-widget__bad': blocked }">{{ blocked }}</b>
+            {{ t("SECURITY_POSTURE.WIDGET.GUARD_BLOCKED") }}
+          </span>
+          <span>
+            <b>{{ status.lastWeek.RequireApproval ?? 0 }}</b>
+            {{ t("SECURITY_POSTURE.WIDGET.GUARD_APPROVAL") }}
+          </span>
+          <span>
+            <b>{{ status.lastWeek.Notify ?? 0 }}</b>
+            {{ t("SECURITY_POSTURE.WIDGET.GUARD_RECORDED") }}
+          </span>
+        </span>
+      </button>
+    </template>
+  </DashboardWidgetCard>
+</template>
+
+<script setup lang="ts">
+import { DashboardWidgetCard, useBlade } from "@vc-shell/framework";
+import { computed, onMounted, ref } from "vue";
+import { api, guardLevelIndex, type GuardStatus } from "../api";
+import { CUSTOM_MODE, modeName } from "../guard-format";
+import { t } from "../i18n";
+
+const { openBlade } = useBlade();
+const status = ref<GuardStatus>();
+const loading = ref(false);
+
+/** what is in force: a level 0..3, or Custom (4); lockdown wins over custom */
+const mode = computed(() => {
+  const level = guardLevelIndex(status.value?.level);
+  return status.value?.customMode && level !== 3 ? CUSTOM_MODE : level;
+});
+const blocked = computed(() => status.value?.lastWeek.Block ?? 0);
+
+/** the one thing to know now, most urgent first */
+const situation = computed<{ tone: "danger" | "warn" | "ok"; text: string; count?: number; approvals?: boolean }>(() => {
+  const s = status.value;
+  if (!s) return { tone: "ok", text: "" };
+  if (mode.value === 3) return { tone: "danger", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_LOCKDOWN") };
+  if (s.pendingRequests) return { tone: "warn", count: s.pendingRequests, text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_WAITING", {}, s.pendingRequests), approvals: true };
+  if (!s.breakGlassUsers.length) return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_NO_BREAK_GLASS") };
+  if (mode.value === 0) return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_OBSERVE") };
+  return { tone: "ok", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_QUIET") };
+});
+
+onMounted(async () => {
+  loading.value = true;
+  try {
+    status.value = await api.guardStatus();
+  } catch {
+    // no Guard API on this server, or no access: the card stays empty
+  } finally {
+    loading.value = false;
+  }
+});
+
+function open() {
+  openBlade({ name: "SecurityPostureGuard", isWorkspace: true });
+}
+
+function openApprovals() {
+  openBlade({ name: "SecurityPostureApprovals", isWorkspace: true });
+}
+</script>
+
+<style lang="scss">
+[dir] .sp-guard-widget,
+.sp-guard-widget {
+  gap: 8px;
+
+  &__chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-primary-700, #1f6a94);
+    background: var(--color-primary-50, #eef7fc);
+
+    &--0 {
+      color: var(--neutrals-700, #374151);
+      background: var(--neutrals-100, #f3f4f6);
+    }
+
+    &--2 {
+      color: var(--color-warning-700, #8a5a07);
+      background: var(--color-warning-50, #fdf6e7);
+    }
+
+    &--3 {
+      color: #fff;
+      background: var(--color-danger-600, #ed2020);
+    }
+  }
+
+  &__now {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--neutrals-900, #111827);
+
+    b {
+      font-size: 28px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-inline-end: 4px;
+    }
+
+    &--warn b {
+      color: var(--color-warning-600, #c27c0e);
+    }
+
+    &--danger {
+      color: var(--color-danger-600, #ed2020);
+    }
+
+    &--ok {
+      color: var(--color-success-700, #2b6141);
+    }
+  }
+}
+</style>

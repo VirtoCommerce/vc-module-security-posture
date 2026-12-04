@@ -8,6 +8,7 @@ import * as blades from "./pages";
 import { startListening } from "./telemetry";
 import DemoTour from "./tour/DemoTour.vue";
 import { setTourNavigator } from "./tour/tour";
+import GuardWidget from "./widgets/GuardWidget.vue";
 import PostureWidget from "./widgets/PostureWidget.vue";
 
 const appModule = defineAppModule({ blades, locales });
@@ -18,6 +19,16 @@ registerDashboardWidget({
   component: markRaw(PostureWidget),
   size: { width: 4, height: 3 },
   position: { x: 0, y: 27 },
+  permissions: ["security-posture:read"],
+});
+
+// Security Guard next to it: the mode in force and what waits for a second person
+registerDashboardWidget({
+  id: "SecurityGuardWidget",
+  name: "Security Guard",
+  component: markRaw(GuardWidget),
+  size: { width: 4, height: 3 },
+  position: { x: 4, y: 27 },
   permissions: ["security-posture:read"],
 });
 

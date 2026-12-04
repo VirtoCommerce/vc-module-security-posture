@@ -86,6 +86,14 @@
           "title": "Fin du verrouillage",
           "description": "Défini par le gardien au démarrage d'un verrouillage ; ne le modifiez pas."
         },
+        "CustomMode": {
+          "title": "Règles personnalisées actives",
+          "description": "Défini dans l'écran Guard : chaque règle fait ce que l'opérateur a choisi ; le reste comme en Guarded. Ne le modifiez pas ici."
+        },
+        "CustomActions": {
+          "title": "Actions des règles personnalisées",
+          "description": "Défini dans l'écran Guard : l'action choisie par règle. Ne la modifiez pas ici."
+        },
         "SignInPerMinute": {
           "title": "Tentatives de connexion par minute",
           "description": "À partir de Strict : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."

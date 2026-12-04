@@ -5,8 +5,9 @@ import { i18n } from "@vc-shell/framework";
 type Named = Record<string, unknown>;
 
 /** Translated text; reactive in templates and computed values, so a language switch updates the screen. */
-export function t(key: string, named?: Named): string {
-  return i18n.global.t(key, named ?? {}) as string;
+export function t(key: string, named?: Named, plural?: number): string {
+  // a plural form is chosen by count: "one | many" in the locale file
+  return (plural === undefined ? i18n.global.t(key, named ?? {}) : i18n.global.t(key, named ?? {}, plural)) as string;
 }
 
 /** The current UI language, for dates and numbers (Intl). */

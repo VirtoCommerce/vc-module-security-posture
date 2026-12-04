@@ -86,6 +86,14 @@
           "title": "锁定结束时间",
           "description": "锁定开始时由守卫设置；请勿更改。"
         },
+        "CustomMode": {
+          "title": "自定义规则已开启",
+          "description": "在 Guard 界面设置：每条规则按操作员的选择执行；其余与 Guarded 相同。请勿在此修改。"
+        },
+        "CustomActions": {
+          "title": "自定义规则的动作",
+          "description": "在 Guard 界面设置：每条规则选择的动作。请勿在此修改。"
+        },
         "SignInPerMinute": {
           "title": "每分钟登录尝试次数",
           "description": "“严格”及以上级别：每个 IP 地址每分钟允许的密码登录尝试次数。"

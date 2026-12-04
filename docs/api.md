@@ -89,8 +89,9 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `GET` | `/guard/status` | `read` | Level, lockdown end, break-glass accounts, trusted clients, permit minutes, active guard rules, pending requests, the waiting level request, counts of the last 7 days by action |
+| `GET` | `/guard/status` | `read` | Level, lockdown end, break-glass accounts, trusted clients, permit minutes, active guard rules, pending requests, the waiting level request, custom mode and its actions, the waiting custom request, counts of the last 7 days by action and by rule |
 | `PUT` | `/guard/level` | `manage` | Raise the level at once, or ask to lower it (`level`, `comment`, `hours` for lockdown). Lowering waits for another person's approval; a break-glass account may leave lockdown alone. Lockdown is refused without a break-glass account |
+| `PUT` | `/guard/custom` | `manage` | Custom mode on or off and the action per rule (`enabled`, `actions` of `ruleId` + `Notify`/`RequireApproval`/`Block`, `comment`). Applies at once unless a rule gets weaker; then it waits for another person's approval |
 | `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
 | `POST` | `/guard/requests/search` | `read` | Guard requests by states and requester; newest first, `take` up to 200 |
 | `GET` | `/guard/requests/{id}` | `read` | One guard request |

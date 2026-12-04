@@ -327,7 +327,7 @@ import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-
 import { computed, onMounted, ref } from "vue";
 import { api, guardLevelIndex, type ChangeRequest, type GuardRequest, type RiskAcceptance } from "../api";
 import { changeVariant, daysUntil, evidenceLabel, evidenceValue, formatDate, formatDateTime, relative, severityVariant, STATE_LABELS } from "../format";
-import { operationLabel, requestSummary, sameUser } from "../guard-format";
+import { actionLabel, operationLabel, requestSummary, ruleKey, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -354,16 +354,19 @@ const RISKS: Record<string, { key: string; tone: "danger" | "warning" | "info"; 
   "role.changing": { key: "RISK_ROLE", tone: "danger", rank: 0 },
   "user.impersonating": { key: "RISK_IMPERSONATION", tone: "danger", rank: 0 },
   "guard.level": { key: "RISK_LEVEL", tone: "danger", rank: 1 },
+  "guard.custom": { key: "RISK_CUSTOM", tone: "danger", rank: 1 },
   "apikey.saving": { key: "RISK_APIKEY", tone: "warning", rank: 2 },
   "oauthapp.saving": { key: "RISK_OAUTH", tone: "warning", rank: 2 },
   "setting.saving": { key: "RISK_SETTING", tone: "warning", rank: 3 },
   "module.changing": { key: "RISK_MODULE", tone: "warning", rank: 3 },
 };
 function guardRisk(g: GuardRequest) {
-  const risk = RISKS[g.kind === "level" ? "guard.level" : (g.operation ?? "")];
+  const risk = RISKS[g.kind === "level" ? "guard.level" : g.kind === "custom" ? "guard.custom" : (g.operation ?? "")];
   return risk ? { label: t(`SECURITY_POSTURE.APPROVALS.${risk.key}`), tone: risk.tone, rank: risk.rank } : { label: t("SECURITY_POSTURE.APPROVALS.RISK_OTHER"), tone: "info" as const, rank: 4 };
 }
 
+/** guard rule titles by id, for custom-rules requests */
+const ruleTitles = ref(new Map<string, string>());
 /** fields the server adds to explain a request, not changes in themselves */
 const DERIVED = new Set(["state", "privileged", "ownerPrivileged", "addedRoles", "addedPrivilegedPermissions", "securityNames", "guardNames", "firstBreakGlass", "action"]);
 const fieldLabel = (key: string) => {
@@ -373,6 +376,7 @@ const fieldLabel = (key: string) => {
 const show = (v: unknown) => (v === "" || v === null || v === undefined ? "—" : evidenceValue(v));
 /** what changes: a list gets "+ added" and "− removed", a value "before → after" */
 function guardDiff(g: GuardRequest) {
+  if (g.kind === "custom") return customDiff(g);
   const before = (g.old ?? {}) as Record<string, unknown>;
   const after = (g.new ?? {}) as Record<string, unknown>;
   const rows: { key: string; label: string; from?: string; to: string }[] = [];
@@ -388,6 +392,25 @@ function guardDiff(g: GuardRequest) {
     } else {
       rows.push({ key, label: fieldLabel(key), from: show(a), to: show(b) });
     }
+  }
+  return rows;
+}
+
+/** custom rules: "Custom mode: off → on", then one row per rule id with Record/Approval/Block */
+function customDiff(g: GuardRequest) {
+  const before = (g.old ?? {}) as Record<string, unknown>;
+  const after = (g.new ?? {}) as Record<string, unknown>;
+  const onOff = (v: unknown) => (v === true ? t("SECURITY_POSTURE.APPROVALS.MODE_ON") : v === false ? t("SECURITY_POSTURE.APPROVALS.MODE_OFF") : show(v));
+  const rows: { key: string; label: string; from?: string; to: string }[] = [];
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const modeKey = keys.find((k) => k.toLowerCase() === "custommode");
+  if (modeKey && before[modeKey] !== after[modeKey]) {
+    rows.push({ key: modeKey, label: t("SECURITY_POSTURE.APPROVALS.CUSTOM_MODE"), from: onOff(before[modeKey]), to: onOff(after[modeKey]) });
+  }
+  for (const key of keys) {
+    const lower = key.toLowerCase();
+    if (lower === "custommode" || lower === "customactions" || JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
+    rows.push({ key, label: ruleTitles.value.get(ruleKey(key)) ? `${ruleTitles.value.get(ruleKey(key))} (${ruleKey(key)})` : ruleKey(key), from: before[key] === undefined ? undefined : actionLabel(before[key]), to: actionLabel(after[key]) });
   }
   return rows;
 }
@@ -410,9 +433,9 @@ const guardGroups = computed(() =>
     { key: "mine", title: t("SECURITY_POSTURE.APPROVALS.YOUR_REQUESTS"), items: pendingGuard.value.filter((g) => sameUser(g.requestedBy, user.value?.userName)) },
   ].filter((group) => group.items.length),
 );
-// approved operation requests are permits until used or expired; approved level requests apply at once
+// approved operation requests are permits until used or expired; approved level and custom-rules requests apply at once
 const permits = computed(() =>
-  guard.value.filter((g) => g.state === "Approved" && g.kind !== "level" && !g.usedDate && (!g.expiresDate || new Date(g.expiresDate).getTime() > Date.now())),
+  guard.value.filter((g) => g.state === "Approved" && g.kind !== "level" && g.kind !== "custom" && !g.usedDate && (!g.expiresDate || new Date(g.expiresDate).getTime() > Date.now())),
 );
 const pendingCount = computed(() => pendingChanges.value.length + pendingRisks.value.length + pendingGuard.value.length);
 const guardSummary = (g: GuardRequest) => requestSummary(g, guardLevelIndex);
@@ -464,6 +487,13 @@ async function load() {
     changes.value = c.results;
     risks.value = r.results;
     guard.value = g?.results ?? [];
+    if (!ruleTitles.value.size && guard.value.some((x) => x.kind === "custom")) {
+      // custom-rules requests name rules by id; show their titles next to them
+      api
+        .guardRules()
+        .then((rules) => (ruleTitles.value = new Map(rules.map((x) => [x.id.toUpperCase(), x.title]))))
+        .catch(() => undefined);
+    }
     guardLoaded.value = !!g;
   } catch (error) {
     notification.error(t("SECURITY_POSTURE.APPROVALS.LOAD_FAILED", { error: (error as Error).message }));
@@ -497,6 +527,7 @@ const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => t(
 
 function guardApproved(request: GuardRequest): string {
   if (request.kind === "level") return t("SECURITY_POSTURE.APPROVALS.GUARD_LEVEL_APPROVED");
+  if (request.kind === "custom") return t("SECURITY_POSTURE.APPROVALS.GUARD_CUSTOM_APPROVED");
   return t("SECURITY_POSTURE.APPROVALS.GUARD_APPROVED", { user: request.requestedBy, date: formatDateTime(request.expiresDate) });
 }
 const approveGuard = (g: GuardRequest) => decide(g.id, () => api.approveGuardRequest(g.id), (_, result) => guardApproved(result as GuardRequest));

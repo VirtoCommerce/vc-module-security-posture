@@ -86,6 +86,14 @@
           "title": "Ende des Lockdowns",
           "description": "Wird vom Wächter beim Start eines Lockdowns gesetzt; nicht ändern."
         },
+        "CustomMode": {
+          "title": "Eigene Regeln aktiv",
+          "description": "Wird in der Guard-Ansicht gesetzt: Jede Regel tut, was der Bediener gewählt hat; der Rest wie bei Guarded. Hier nicht ändern."
+        },
+        "CustomActions": {
+          "title": "Aktionen eigener Regeln",
+          "description": "Wird in der Guard-Ansicht gesetzt: die gewählte Aktion je Regel. Hier nicht ändern."
+        },
         "SignInPerMinute": {
           "title": "Anmeldeversuche pro Minute",
           "description": "Ab Streng: zulässige Anmeldeversuche mit Passwort pro IP-Adresse und Minute."

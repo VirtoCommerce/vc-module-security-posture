@@ -4,7 +4,7 @@
     :subtitle="subtitle"
     :toolbar-items="toolbar"
     :loading="loading"
-    width="60%"
+    width="50%"
   >
     <VcContainer>
       <div class="sp-page sp-guard">
@@ -28,6 +28,7 @@
           v-if="status && inLockdown"
           class="sp-guard-lockdown"
           role="alert"
+          data-tour="guard-levels"
         >
           <VcIcon
             icon="lucide-siren"
@@ -44,320 +45,115 @@
             v-if="canManage && !pendingLevel"
             variant="danger"
             icon="lucide-lock-open"
-            @click="requestEndLockdown"
+            @click="openMode(1)"
             >{{ isBreakGlass ? t("SECURITY_POSTURE.GUARD.END_LOCKDOWN_NOW") : t("SECURITY_POSTURE.GUARD.REQUEST_END_LOCKDOWN") }}</VcButton
           >
         </section>
 
-        <VcBanner
-          v-if="pendingLevel"
-          variant="info"
-          icon="lucide-hourglass"
-        >
-          {{
-            t("SECURITY_POSTURE.GUARD.LEVEL_REQUEST_WAITING", {
-              level: levelName(guardLevelIndex(pendingLevel.level)),
-              number: pendingLevel.number,
-              user: pendingLevel.requestedBy,
-              when: relative(pendingLevel.createdDate),
-            })
-          }}
-          <button
-            type="button"
-            class="sp-link"
-            @click="openApprovals"
-          >
-            {{ t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS") }}
-          </button>
-        </VcBanner>
-
-        <VcBanner
-          v-if="noBreakGlass"
-          variant="warning"
-          icon="lucide-triangle-alert"
-        >
-          {{ t("SECURITY_POSTURE.GUARD.NO_BREAK_GLASS") }}
-        </VcBanner>
-
-        <!-- Levels -->
+        <!-- The mode in force, in one sentence, and the one way to change it -->
         <section
-          v-if="status"
-          class="sp-panel"
+          v-if="status && !inLockdown"
+          class="sp-gh"
+          :class="`sp-gh--${currentMode}`"
           data-tour="guard-levels"
         >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.GUARD.LEVELS") }}</h3>
-            <span class="sp-note">{{ canManage ? t("SECURITY_POSTURE.GUARD.LEVELS_HINT") : t("SECURITY_POSTURE.GUARD.LEVELS_READ_ONLY") }}</span>
-          </header>
-          <div
-            class="sp-guard-levels"
-            role="radiogroup"
-            :aria-label="t('SECURITY_POSTURE.GUARD.LEVELS')"
-          >
-            <button
-              v-for="i in [0, 1, 2, 3]"
-              :key="i"
-              type="button"
-              role="radio"
-              class="sp-guard-level"
-              :class="[`sp-guard-level--${i}`, { 'sp-guard-level--current': i === level, 'sp-guard-level--chosen': i === chosen }]"
-              :aria-checked="i === level"
-              :disabled="!canChoose(i)"
-              :title="levelBlockedReason(i)"
-              @click="choose(i)"
+          <VcIcon
+            class="sp-gh__icon"
+            :icon="MODE_ICONS[currentMode]"
+            size="xl"
+          />
+          <div class="sp-gh__text">
+            <span class="sp-gh__label">{{ t("SECURITY_POSTURE.GUARD.MODE_IN_FORCE") }}</span>
+            <h2 class="sp-gh__name">{{ modeName(currentMode) }}</h2>
+            <p class="sp-gh__what">{{ modeText(currentMode) }}</p>
+            <p
+              v-if="pending"
+              class="sp-gh__pending"
             >
-              <span class="sp-guard-level__head">
-                <VcIcon
-                  :icon="LEVEL_ICONS[i]"
-                  size="s"
-                />
-                <span class="sp-guard-level__name">{{ levelName(i) }}</span>
-                <span class="sp-guard-level__number">{{ i }}</span>
-              </span>
-              <span class="sp-guard-level__text">{{ levelText(i) }}</span>
-              <span
-                v-if="i === level"
-                class="sp-guard-level__tag"
-                >{{ t("SECURITY_POSTURE.GUARD.CURRENT") }}</span
-              >
-              <span
-                v-else-if="pendingLevel && guardLevelIndex(pendingLevel.level) === i"
-                class="sp-guard-level__tag sp-guard-level__tag--pending"
-                >{{ t("SECURITY_POSTURE.GUARD.REQUESTED_TAG", { number: pendingLevel.number }) }}</span
-              >
-            </button>
-          </div>
-
-          <!-- Lockdown: hours and a warning -->
-          <div
-            v-if="chosen === 3"
-            class="sp-guard-confirm sp-guard-confirm--danger"
-          >
-            <h4>{{ t("SECURITY_POSTURE.GUARD.LOCKDOWN_CONFIRM_TITLE") }}</h4>
-            <VcBanner
-              variant="danger"
-              icon="lucide-octagon-alert"
-            >
-              {{ t("SECURITY_POSTURE.GUARD.LOCKDOWN_WARNING", { users: status.breakGlassUsers.join(", ") }) }}
-            </VcBanner>
-            <div class="sp-guard-confirm__fields">
-              <VcInput
-                v-model="hours"
-                type="number"
-                :label="t('SECURITY_POSTURE.GUARD.LOCKDOWN_HOURS')"
+              <VcIcon
+                icon="lucide-hourglass"
+                size="s"
               />
-              <VcInput
-                v-model="comment"
-                :label="t('SECURITY_POSTURE.GUARD.COMMENT')"
-                :placeholder="t('SECURITY_POSTURE.GUARD.LOCKDOWN_COMMENT_PLACEHOLDER')"
-              />
-            </div>
-            <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.LOCKDOWN_ENDS", { date: lockdownEndPreview }) }}</p>
-            <div class="sp-actions">
-              <VcButton
-                variant="danger"
-                icon="lucide-lock"
-                :disabled="!validHours"
-                :loading="busy === 'level'"
-                @click="change(3)"
-                >{{ t("SECURITY_POSTURE.GUARD.START_LOCKDOWN") }}</VcButton
-              >
-              <VcButton
-                variant="ghost"
-                @click="chosen = undefined"
-                >{{ t("SECURITY_POSTURE.GUARD.CANCEL") }}</VcButton
-              >
-            </div>
-          </div>
-
-          <!-- Lowering: one person asks, another approves (break-glass may leave lockdown alone) -->
-          <div
-            v-else-if="chosen !== undefined && chosen < level"
-            class="sp-guard-confirm"
-          >
-            <h4>{{ t("SECURITY_POSTURE.GUARD.LOWER_TITLE", { level: levelName(chosen) }) }}</h4>
-            <p class="sp-note">
-              {{ lowersAtOnce ? t("SECURITY_POSTURE.GUARD.LOWER_BREAK_GLASS") : t("SECURITY_POSTURE.GUARD.LOWER_EXPLAINED") }}
+              {{ t("SECURITY_POSTURE.GUARD.PENDING_LINE", { number: pending.number, summary: pendingSummary(pending), user: pending.requestedBy, when: relative(pending.createdDate) }) }}
             </p>
-            <VcInput
-              v-model="comment"
-              :label="t('SECURITY_POSTURE.GUARD.COMMENT')"
-              :placeholder="t('SECURITY_POSTURE.GUARD.LOWER_COMMENT_PLACEHOLDER')"
-            />
-            <div class="sp-actions">
-              <VcButton
-                icon="lucide-send"
-                :loading="busy === 'level'"
-                @click="change(chosen)"
-                >{{ lowersAtOnce ? t("SECURITY_POSTURE.GUARD.LOWER_NOW") : t("SECURITY_POSTURE.GUARD.ASK_APPROVAL") }}</VcButton
-              >
-              <VcButton
-                variant="ghost"
-                @click="chosen = undefined"
-                >{{ t("SECURITY_POSTURE.GUARD.CANCEL") }}</VcButton
-              >
-            </div>
           </div>
+          <VcButton
+            class="sp-gh__change"
+            variant="outline"
+            icon="lucide-sliders-horizontal"
+            @click="openMode()"
+            >{{ canManage ? t("SECURITY_POSTURE.GUARD.CHANGE_MODE") : t("SECURITY_POSTURE.GUARD.SEE_MODES") }}</VcButton
+          >
         </section>
 
-        <!-- Who is let through -->
+        <!-- What needs a person now, most urgent first, each with the step that settles it -->
         <section
           v-if="status"
           class="sp-panel"
         >
           <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.GUARD.LET_THROUGH") }}</h3>
+            <h3>{{ t("SECURITY_POSTURE.GUARD.STEPS_TITLE") }}</h3>
           </header>
-          <dl class="sp-kv">
-            <dt>{{ t("SECURITY_POSTURE.GUARD.BREAK_GLASS") }}</dt>
-            <dd>
-              <span
-                v-if="status.breakGlassUsers.length"
-                class="sp-guard-names"
-              >
-                <span
-                  v-for="u in status.breakGlassUsers"
-                  :key="u"
-                  class="sp-guard-name"
-                  >{{ u }}</span
-                >
-              </span>
-              <span
-                v-else
-                class="sp-guard-missing"
-                >{{ t("SECURITY_POSTURE.GUARD.NONE_SET") }}</span
-              >
-            </dd>
-            <dt>{{ t("SECURITY_POSTURE.GUARD.TRUSTED_CLIENTS") }}</dt>
-            <dd>
-              <span
-                v-if="status.trustedClients.length"
-                class="sp-guard-names"
-              >
-                <span
-                  v-for="c in status.trustedClients"
-                  :key="c"
-                  class="sp-guard-name"
-                  >{{ c }}</span
-                >
-              </span>
-              <template v-else>{{ t("SECURITY_POSTURE.GUARD.NONE") }}</template>
-            </dd>
-            <dt>{{ t("SECURITY_POSTURE.GUARD.PERMITS") }}</dt>
-            <dd>{{ t("SECURITY_POSTURE.GUARD.PERMIT_MINUTES", { minutes: status.permitMinutes }) }}</dd>
-          </dl>
-          <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.WHERE_TO_CHANGE") }}</p>
-
-          <div
-            v-if="canManage && level >= 2"
-            class="sp-guard-signout"
-          >
-            <div>
-              <b>{{ t("SECURITY_POSTURE.GUARD.SIGN_OUT_TITLE") }}</b>
-              <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.SIGN_OUT_TEXT") }}</p>
-            </div>
-            <VcButton
-              variant="outline"
-              icon="lucide-log-out"
-              :loading="busy === 'signout'"
-              @click="signOutEveryone"
-              >{{ t("SECURITY_POSTURE.GUARD.SIGN_OUT_BUTTON") }}</VcButton
+          <ul class="sp-gsteps">
+            <li
+              v-for="(s, i) in steps"
+              :key="s.id"
+              class="sp-gsteps__item"
+              :class="`sp-gsteps__item--${s.tone}`"
             >
-          </div>
+              <VcIcon
+                class="sp-gsteps__icon"
+                :icon="s.icon"
+                size="m"
+              />
+              <span class="sp-gsteps__text">
+                <b>{{ s.title }}</b>
+                <span>{{ s.text }}</span>
+              </span>
+              <VcButton
+                v-if="s.action"
+                class="sp-gsteps__action"
+                :variant="i === 0 && s.tone !== 'ok' ? 'primary' : 'outline'"
+                @click="s.action.run"
+                >{{ s.action.label }}</VcButton
+              >
+            </li>
+          </ul>
         </section>
 
-        <!-- Recent guard events -->
+        <!-- The last week in three counts; each opens the events with that outcome -->
         <section
+          v-if="status"
           class="sp-panel"
           data-tour="guard-events"
         >
           <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.GUARD.EVENTS") }}</h3>
-            <span
-              v-if="status"
-              class="sp-note"
-              >{{ weekLine }}</span
+            <h3>{{ t("SECURITY_POSTURE.GUARD.LAST_WEEK") }}</h3>
+            <button
+              type="button"
+              class="sp-link"
+              @click="openEvents()"
             >
+              {{ t("SECURITY_POSTURE.GUARD.ALL_EVENTS") }}
+            </button>
           </header>
-          <VcSearchBar
-            v-model="bar"
-            :fields="fields"
-            :placeholder="t('SECURITY_POSTURE.GUARD.EVENTS_SEARCH')"
-            :result-count="eventsLoading ? undefined : total"
-            storage-key="sp-guard-events"
-          />
           <div
-            v-if="events.length"
-            class="sp-scroll"
+            class="sp-kpis sp-guard-kpis sp-guard-kpis--3"
+            role="group"
+            :aria-label="t('SECURITY_POSTURE.GUARD.STATS_LABEL')"
           >
-            <table class="sp-table sp-table--stack sp-guard-events">
-              <thead>
-                <tr>
-                  <th>{{ t("SECURITY_POSTURE.GUARD.COL_ACTION") }}</th>
-                  <th>{{ t("SECURITY_POSTURE.GUARD.COL_WHAT") }}</th>
-                  <th>{{ t("SECURITY_POSTURE.GUARD.COL_WHO") }}</th>
-                  <th>{{ t("SECURITY_POSTURE.GUARD.COL_WHEN") }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="e in events"
-                  :key="e.id"
-                >
-                  <td :data-label="t('SECURITY_POSTURE.GUARD.COL_ACTION')">
-                    <span class="sp-guard-events__badge">
-                      <VcStatus :variant="actionVariant(e.action)">{{ eventLabel(e) }}</VcStatus>
-                      <span
-                        v-if="e.afterTheFact"
-                        class="sp-note"
-                        >{{ t("SECURITY_POSTURE.GUARD.AFTER_THE_FACT") }}</span
-                      >
-                    </span>
-                  </td>
-                  <td :data-label="t('SECURITY_POSTURE.GUARD.COL_WHAT')">
-                    <span class="sp-guard-events__what">
-                      <b v-if="e.ruleTitle || e.ruleId">{{ e.ruleTitle ?? e.ruleId }}</b>
-                      <span>{{ e.summary ?? [operationLabel(e.operation), e.targetName ?? e.targetKey].filter(Boolean).join(": ") }}</span>
-                      <span class="sp-note">{{ operationLabel(e.operation) }}<template v-if="e.ruleId"> · {{ e.ruleId }}</template> · {{ levelName(guardLevelIndex(e.level)) }}</span>
-                    </span>
-                  </td>
-                  <td
-                    class="sp-guard-events__who"
-                    :data-label="t('SECURITY_POSTURE.GUARD.COL_WHO')"
-                  >
-                    <span class="sp-guard-events__what">
-                      <span>{{ e.actor ?? t("SECURITY_POSTURE.GUARD.ANONYMOUS") }}</span>
-                      <span
-                        v-if="e.client || e.ipAddress"
-                        class="sp-note"
-                        >{{ [e.client, e.ipAddress].filter(Boolean).join(" · ") }}</span
-                      >
-                    </span>
-                  </td>
-                  <td
-                    class="sp-guard-events__when"
-                    :data-label="t('SECURITY_POSTURE.GUARD.COL_WHEN')"
-                  >
-                    <span :title="formatDateTime(e.createdDate)">{{ relative(e.createdDate) }}</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <button
+              v-for="s in stats"
+              :key="s.action"
+              type="button"
+              class="sp-kpi"
+              :class="[`sp-kpi--${s.tone}`, { 'sp-kpi--zero': !s.value }]"
+              @click="openEvents(s.action)"
+            >
+              <span class="sp-kpi__value">{{ s.value }}</span>
+              <span class="sp-kpi__label">{{ s.label }}</span>
+            </button>
           </div>
-          <p
-            v-else-if="!eventsLoading"
-            class="sp-empty"
-          >
-            {{ filtered ? t("SECURITY_POSTURE.GUARD.EVENTS_NO_MATCH") : t("SECURITY_POSTURE.GUARD.EVENTS_EMPTY") }}
-          </p>
-          <button
-            v-if="events.length < total"
-            type="button"
-            class="sp-link"
-            @click="loadMore"
-          >
-            {{ t("SECURITY_POSTURE.GUARD.SHOW_MORE", { count: Math.min(PAGE, total - events.length) }) }}
-          </button>
         </section>
       </div>
     </VcContainer>
@@ -365,46 +161,44 @@
 </template>
 
 <script setup lang="ts">
-import { notification, useBlade, useBladeWidgets, usePermissions, usePopup, useUser, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState, type SearchBarValue } from "@vc-shell/framework/ui";
-import { computed, onMounted, ref, watch } from "vue";
-import { api, GUARD_ACTIONS, GUARD_OPERATIONS, guardLevelIndex, revokedCount, type GuardAction, type GuardEvent, type GuardEventSearch, type GuardStatus } from "../api";
+// Security Guard: what is in force, what needs a person now and the last week. Changing the mode, who is let
+// through, the events and the rules each open in their own blade.
+import { useBlade, useBladeWidgets, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon } from "@vc-shell/framework/ui";
+import { computed, onMounted, ref } from "vue";
+import { api, guardLevelIndex, type GuardAction, type GuardRequest, type GuardStatus } from "../api";
 import { formatDateTime, relative } from "../format";
-import { actionVariant, eventLabel, LEVEL_ICONS, levelKey, levelName, levelText, operationLabel, sameUser } from "../guard-format";
+import { CUSTOM_MODE, levelName, MODE_ICONS, modeName, modeText, requestSummary, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
 defineBlade({ url: "/security-guard", name: "SecurityPostureGuard", isWorkspace: true, permissions: ["security-posture:read"] });
 
-const PAGE = 25;
-const DEFAULT_LOCKDOWN_HOURS = 24;
-
 const { openBlade, exposeToChildren } = useBlade();
 const { hasAccess } = usePermissions();
 const { user } = useUser();
-const { showConfirmation } = usePopup();
 
 const status = ref<GuardStatus>();
 const loading = ref(false);
 const loadError = ref<string>();
-const busy = ref<"level" | "signout">();
 
 const canManage = computed(() => hasAccess("security-posture:manage"));
 const level = computed(() => guardLevelIndex(status.value?.level));
 const inLockdown = computed(() => level.value === 3);
+const customOn = computed(() => !!status.value?.customMode && !inLockdown.value);
+/** what is in force: a level 0..3, or Custom (4) */
+const currentMode = computed(() => (customOn.value ? CUSTOM_MODE : level.value));
 const pendingLevel = computed(() => status.value?.pendingLevelRequest ?? undefined);
-const noBreakGlass = computed(() => !!status.value && !status.value.breakGlassUsers.length);
+/** a change of the mode itself that waits for a second person */
+const pending = computed(() => pendingLevel.value ?? status.value?.pendingCustomRequest ?? undefined);
+const pendingSummary = (r: GuardRequest) => requestSummary(r, guardLevelIndex);
 const isBreakGlass = computed(() => !!status.value?.breakGlassUsers.some((u) => sameUser(u, user.value?.userName)));
 
-const subtitle = computed(() => (status.value ? t("SECURITY_POSTURE.GUARD.SUBTITLE", { level: level.value, name: levelName(level.value) }) : ""));
-
-const weekLine = computed(() =>
-  t("SECURITY_POSTURE.GUARD.WEEK_LINE", {
-    blocked: status.value?.lastWeek.Block ?? 0,
-    waiting: status.value?.lastWeek.RequireApproval ?? 0,
-    recorded: status.value?.lastWeek.Notify ?? 0,
-  }),
-);
+const subtitle = computed(() => {
+  if (!status.value) return "";
+  if (customOn.value) return t("SECURITY_POSTURE.GUARD.SUBTITLE_CUSTOM");
+  return t("SECURITY_POSTURE.GUARD.SUBTITLE", { level: level.value, name: levelName(level.value) });
+});
 
 async function load() {
   loading.value = true;
@@ -418,215 +212,292 @@ async function load() {
   }
 }
 
-// ---- Level -----------------------------------------------------------------------------------------------------
+// ---- What needs a person ---------------------------------------------------------------------------------------
 
-/** the level a panel is open for: lockdown (hours + warning) or a lower level (a request) */
-const chosen = ref<number>();
-const hours = ref<string | number | Date | null | undefined>(DEFAULT_LOCKDOWN_HOURS);
-const comment = ref<string | number | Date | null | undefined>("");
-
-const hoursValue = computed(() => Number(hours.value));
-const validHours = computed(() => Number.isFinite(hoursValue.value) && hoursValue.value >= 1 && hoursValue.value <= 24 * 30);
-const lockdownEndPreview = computed(() => (validHours.value ? formatDateTime(new Date(Date.now() + hoursValue.value * 3_600_000).toISOString()) : "—"));
-// a break-glass account may leave lockdown alone; everything else lowered waits for another person
-const lowersAtOnce = computed(() => inLockdown.value && isBreakGlass.value);
-
-function levelBlockedReason(index: number): string | undefined {
-  if (!canManage.value) return t("SECURITY_POSTURE.GUARD.NEEDS_MANAGE");
-  if (index === 3 && noBreakGlass.value) return t("SECURITY_POSTURE.GUARD.NO_BREAK_GLASS_SHORT");
-  return undefined;
+interface Step {
+  id: string;
+  tone: "danger" | "warn" | "ok";
+  icon: string;
+  title: string;
+  text: string;
+  action?: { label: string; run: () => void };
 }
 
-function canChoose(index: number): boolean {
-  return canManage.value && index !== level.value && !(index === 3 && noBreakGlass.value) && busy.value !== "level";
-}
-
-async function choose(index: number) {
-  if (!canChoose(index)) return;
-  comment.value = "";
-  if (index === 3) {
-    hours.value = status.value?.lockdownHours ?? DEFAULT_LOCKDOWN_HOURS;
-    chosen.value = 3;
-    return;
-  }
-  if (index > level.value) {
-    chosen.value = undefined;
-    const ok = await showConfirmation(t("SECURITY_POSTURE.GUARD.RAISE_CONFIRM", { level: levelName(index), text: levelText(index) }));
-    if (ok) await change(index);
-    return;
-  }
-  chosen.value = index;
-}
-
-function requestEndLockdown() {
-  // back to the default level; another card can still be picked before sending
-  void choose(1);
-}
-
-async function change(index: number) {
-  busy.value = "level";
-  try {
-    const text = String(comment.value ?? "").trim();
-    const result = await api.setGuardLevel({
-      level: levelKey(index),
-      comment: text || undefined,
-      hours: index === 3 ? hoursValue.value : undefined,
+const steps = computed<Step[]>(() => {
+  const s = status.value;
+  if (!s) return [];
+  const list: Step[] = [];
+  if (s.pendingRequests) {
+    list.push({
+      id: "waiting",
+      tone: "warn",
+      icon: "lucide-hourglass",
+      title: t("SECURITY_POSTURE.GUARD.STEP_WAITING_TITLE", { count: s.pendingRequests }),
+      text: t("SECURITY_POSTURE.GUARD.STEP_WAITING_TEXT"),
+      action: { label: t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS"), run: openApprovals },
     });
-    status.value = result;
-    chosen.value = undefined;
-    const now = guardLevelIndex(result.level);
-    if (now === index) {
-      notification.success(t("SECURITY_POSTURE.GUARD.LEVEL_CHANGED", { level: levelName(index) }));
-    } else if (result.pendingLevelRequest) {
-      notification.success(t("SECURITY_POSTURE.GUARD.LEVEL_REQUESTED", { level: levelName(index), number: result.pendingLevelRequest.number }));
-    }
-    if (index === 3) void reloadEvents();
-  } catch (error) {
-    notification.error((error as Error).message);
-  } finally {
-    busy.value = undefined;
   }
-}
-
-async function signOutEveryone() {
-  const users = status.value?.breakGlassUsers.join(", ") || t("SECURITY_POSTURE.GUARD.NONE");
-  if (!(await showConfirmation(t("SECURITY_POSTURE.GUARD.SIGN_OUT_CONFIRM", { users })))) return;
-  busy.value = "signout";
-  try {
-    const count = revokedCount(await api.revokeGuardSessions());
-    notification.success(count === undefined ? t("SECURITY_POSTURE.GUARD.SIGNED_OUT") : t("SECURITY_POSTURE.GUARD.SIGNED_OUT_COUNT", { count }));
-  } catch (error) {
-    notification.error((error as Error).message);
-  } finally {
-    busy.value = undefined;
+  if (!s.breakGlassUsers.length) {
+    list.push({
+      id: "break-glass",
+      tone: "warn",
+      icon: "lucide-key-round",
+      title: t("SECURITY_POSTURE.GUARD.STEP_BREAK_GLASS_TITLE"),
+      text: t("SECURITY_POSTURE.GUARD.STEP_BREAK_GLASS_TEXT"),
+      action: { label: t("SECURITY_POSTURE.GUARD.STEP_BREAK_GLASS_ACTION"), run: openAccess },
+    });
   }
-}
+  if (currentMode.value === 0) {
+    list.push({
+      id: "observe",
+      tone: "warn",
+      icon: "lucide-eye",
+      title: t("SECURITY_POSTURE.GUARD.STEP_OBSERVE_TITLE"),
+      text: t("SECURITY_POSTURE.GUARD.STEP_OBSERVE_TEXT"),
+      action: canManage.value ? { label: t("SECURITY_POSTURE.GUARD.STEP_OBSERVE_ACTION"), run: () => openMode(1) } : undefined,
+    });
+  }
+  const blocked = s.lastWeek.Block ?? 0;
+  if (blocked) {
+    list.push({
+      id: "blocked",
+      tone: "danger",
+      icon: "lucide-ban",
+      title: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TITLE", { count: blocked }),
+      text: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TEXT"),
+      action: { label: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_ACTION"), run: () => openEvents("Block") },
+    });
+  }
+  if (!list.length) {
+    list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.GUARD.STEP_QUIET_TITLE"), text: t("SECURITY_POSTURE.GUARD.STEP_QUIET_TEXT") });
+  }
+  return list;
+});
 
+const stats = computed(() => [
+  { action: "Block" as GuardAction, tone: "danger", value: status.value?.lastWeek.Block ?? 0, label: t("SECURITY_POSTURE.WIDGET.GUARD_BLOCKED") },
+  { action: "RequireApproval" as GuardAction, tone: "warn", value: status.value?.lastWeek.RequireApproval ?? 0, label: t("SECURITY_POSTURE.WIDGET.GUARD_APPROVAL") },
+  { action: "Notify" as GuardAction, tone: "info", value: status.value?.lastWeek.Notify ?? 0, label: t("SECURITY_POSTURE.WIDGET.GUARD_RECORDED") },
+]);
+
+// ---- Blades ----------------------------------------------------------------------------------------------------
+
+/** mode: the mode to show first (0..3, 4 = Custom) */
+const openMode = (mode?: number) => openBlade({ name: "SecurityPostureGuardMode", options: { mode } });
+const openAccess = () => openBlade({ name: "SecurityPostureGuardAccess" });
+const openEvents = (action?: GuardAction) => openBlade({ name: "SecurityPostureGuardEvents", options: { action } });
+const openRules = () => openBlade({ name: "SecurityPostureGuardRules", options: { level: level.value } });
 function openApprovals() {
   openBlade({ name: "SecurityPostureApprovals", isWorkspace: true });
 }
 
-// ---- Events ----------------------------------------------------------------------------------------------------
+const accessCount = computed(() => (status.value ? status.value.breakGlassUsers.length + status.value.trustedClients.length : 0));
+const weekCount = computed(() => {
+  const w = status.value?.lastWeek;
+  return w ? (w.Block ?? 0) + (w.RequireApproval ?? 0) + (w.Notify ?? 0) : 0;
+});
 
-const ACTION_FILTER_KEYS: Record<GuardAction, string> = {
-  Block: "SECURITY_POSTURE.GUARD.ACTION_BLOCK",
-  RequireApproval: "SECURITY_POSTURE.GUARD.ACTION_APPROVAL",
-  Notify: "SECURITY_POSTURE.GUARD.ACTION_NOTIFY",
-  Allow: "SECURITY_POSTURE.GUARD.ACTION_ALLOW",
-};
-
-const fields = computed<SearchBarField[]>(() => [
-  {
-    id: "action",
-    label: t("SECURITY_POSTURE.GUARD.FILTER_ACTION"),
-    filter: { options: GUARD_ACTIONS.map((a) => ({ value: a, label: t(ACTION_FILTER_KEYS[a]) })), multiple: true },
-  },
-  {
-    id: "operation",
-    label: t("SECURITY_POSTURE.GUARD.FILTER_OPERATION"),
-    filter: { options: GUARD_OPERATIONS.map((o) => ({ value: o, label: operationLabel(o) })) },
-  },
-]);
-
-const bar = ref<SearchBarState>({ search: "", values: {} });
-const events = ref<GuardEvent[]>([]);
-const total = ref(0);
-const eventsLoading = ref(false);
-
-function list(v: SearchBarValue): string[] {
-  if (Array.isArray(v)) return v.map(String);
-  return typeof v === "string" && v ? [v] : [];
-}
-
-const filtered = computed(() => !!bar.value.search.trim() || Object.values(bar.value.values).some((v) => list(v).length));
-
-function criteria(skip: number): GuardEventSearch {
-  const actions = list(bar.value.values.action) as GuardAction[];
-  return {
-    keyword: bar.value.search.trim() || undefined,
-    actions: actions.length ? actions : undefined,
-    operation: list(bar.value.values.operation)[0],
-    skip,
-    take: PAGE,
-  };
-}
-
-let eventsRequest = 0;
-async function reloadEvents() {
-  const id = ++eventsRequest;
-  eventsLoading.value = true;
-  try {
-    const result = await api.guardEvents(criteria(0));
-    if (id !== eventsRequest) return;
-    events.value = result.results;
-    total.value = result.totalCount;
-  } catch (error) {
-    if (id === eventsRequest) notification.error(t("SECURITY_POSTURE.GUARD.EVENTS_LOAD_FAILED", { error: (error as Error).message }));
-  } finally {
-    if (id === eventsRequest) eventsLoading.value = false;
-  }
-}
-
-async function loadMore() {
-  const id = eventsRequest;
-  try {
-    const result = await api.guardEvents(criteria(events.value.length));
-    if (id === eventsRequest) events.value = [...events.value, ...result.results];
-  } catch (error) {
-    notification.error(t("SECURITY_POSTURE.GUARD.EVENTS_LOAD_FAILED", { error: (error as Error).message }));
-  }
-}
-
-// the bar restores its saved filters while it sets up: one load for all of that
-let queued = false;
-function queueReloadEvents() {
-  if (queued) return;
-  queued = true;
-  queueMicrotask(() => {
-    queued = false;
-    void reloadEvents();
-  });
-}
-watch(() => JSON.stringify([bar.value.search, bar.value.values]), queueReloadEvents);
-
-// ---- Rules widget, toolbar -------------------------------------------------------------------------------------
-
-const openRules = () => openBlade({ name: "SecurityPostureGuardRules", options: { level: level.value } });
-const rulesBadge = computed(() => status.value?.rules.length ?? 0);
-
-// Title is a translation key: the widget bar translates it. The tour finds this widget by its id
+// Titles are translation keys: the widget bar translates them. The tour finds the rules widget by its id
 // (tour.ts maps the "guard-rules-widget" anchor to [data-widget-id]).
 useBladeWidgets([
   {
     id: "SecurityPostureGuardRulesWidget",
     icon: "lucide-list-checks",
     title: "SECURITY_POSTURE.GUARD.RULES_WIDGET",
-    badge: rulesBadge,
+    badge: computed(() => status.value?.rules.length ?? 0),
     loading,
     onClick: openRules,
     onRefresh: load,
   },
+  {
+    id: "SecurityPostureGuardAccessWidget",
+    icon: "lucide-key-round",
+    title: "SECURITY_POSTURE.GUARD.ACCESS_WIDGET",
+    badge: accessCount,
+    loading,
+    onClick: openAccess,
+    onRefresh: load,
+  },
+  {
+    id: "SecurityPostureGuardEventsWidget",
+    icon: "lucide-scroll-text",
+    title: "SECURITY_POSTURE.GUARD.EVENTS_WIDGET",
+    badge: weekCount,
+    loading,
+    onClick: () => openEvents(),
+    onRefresh: load,
+  },
 ]);
 
-async function refresh() {
-  await Promise.all([load(), reloadEvents()]);
-}
+exposeToChildren({ reload: load });
 
-exposeToChildren({ reload: refresh });
+const toolbar = computed<IBladeToolbar[]>(() => []);
 
-const toolbar = computed<IBladeToolbar[]>(() => [
-]);
+onMounted(load);
 
-onMounted(() => {
-  void load();
-  queueReloadEvents();
-});
-
-useRefreshOnReturn(refresh);
+useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">
 @use "../styles/shared";
+
+// ---- Guard screen: the mode in force, what needs a person, the last week ----
+
+.sp-gh {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--color-primary-200, #b6dcf0);
+  border-radius: 12px;
+  background: var(--color-primary-50, #eef7fc);
+
+  &__icon {
+    flex: none;
+    color: var(--color-primary-600, #2a85b8);
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__label {
+    font-size: 12px;
+    color: var(--neutrals-600, #4b5563);
+  }
+
+  &__name {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  &__what {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--neutrals-700, #374151);
+  }
+
+  &__pending {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--color-warning-700, #8a5a07);
+  }
+
+  &__change {
+    flex: none;
+  }
+
+  // Observe lets everything through: grey; Strict: amber
+  &--0 {
+    border-color: var(--neutrals-200, #e5e7eb);
+    background: var(--neutrals-50, #f9fafb);
+
+    .sp-gh__icon {
+      color: var(--neutrals-500, #6b7280);
+    }
+  }
+
+  &--2 {
+    border-color: var(--color-warning-200, #f6dca8);
+    background: var(--color-warning-50, #fdf6e7);
+
+    .sp-gh__icon {
+      color: var(--color-warning-600, #c27c0e);
+    }
+  }
+
+  @container (max-width: 520px) {
+    flex-wrap: wrap;
+
+    &__change {
+      width: 100%;
+    }
+  }
+}
+
+.sp-gsteps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--neutrals-200, #e5e7eb);
+    border-radius: 10px;
+    background: var(--bg-surface, #fff);
+
+    &--warn {
+      border-color: var(--color-warning-200, #f6dca8);
+      background: var(--color-warning-50, #fdf6e7);
+
+      .sp-gsteps__icon {
+        color: var(--color-warning-600, #c27c0e);
+      }
+    }
+
+    &--danger {
+      border-color: var(--color-danger-200, #f9c4c4);
+      background: var(--color-danger-50, #fff1f1);
+
+      .sp-gsteps__icon {
+        color: var(--color-danger-600, #ed2020);
+      }
+    }
+
+    &--ok .sp-gsteps__icon {
+      color: var(--color-success-600, #357a50);
+    }
+  }
+
+  &__icon {
+    flex: none;
+  }
+
+  // the text keeps at least 220px; when the row can't fit the button too, the button wraps under the text
+  &__text {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    line-height: 1.45;
+
+    b {
+      font-size: 14px;
+    }
+
+    span {
+      color: var(--neutrals-700, #374151);
+    }
+  }
+
+  &__action {
+    flex: none;
+  }
+
+}
+
+.sp-kpis.sp-guard-kpis.sp-guard-kpis--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 
 .sp-guard-lockdown {
   display: flex;
@@ -657,17 +528,32 @@ useRefreshOnReturn(refresh);
   }
 }
 
-.sp-guard-levels {
-  display: grid;
+// four tiles in a row; two by two in a narrow blade or on a phone
+.sp-kpis.sp-guard-kpis {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  margin-top: 0;
 
-  @container (max-width: 860px) {
+  @container (max-width: 560px) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  @container (max-width: 420px) {
-    grid-template-columns: minmax(0, 1fr);
+[dir] .sp-guard-kpis .sp-kpi--on {
+  border-color: var(--color-primary-500, #319ed4);
+  box-shadow: 0 0 0 1px var(--color-primary-500, #319ed4);
+}
+
+.sp-guard-levels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+
+  @container (max-width: 900px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @container (max-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -677,8 +563,8 @@ useRefreshOnReturn(refresh);
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
-  padding: 12px 14px;
+  gap: 4px;
+  padding: 10px 12px;
   border: 1px solid var(--border-default, #ebebeb);
   border-radius: 12px;
   background: var(--bg-subtle, #fafafa);
@@ -688,21 +574,13 @@ useRefreshOnReturn(refresh);
   cursor: pointer;
   min-height: 44px;
 
-  &:hover:not(:disabled) {
+  &:hover {
     border-color: var(--border-strong, #d4d4d4);
   }
 
   &:focus-visible {
     outline: 2px solid var(--color-primary-500, #319ed4);
     outline-offset: 2px;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-
-  &:disabled:not(.sp-guard-level--current) {
-    opacity: 0.65;
   }
 }
 
@@ -713,47 +591,74 @@ useRefreshOnReturn(refresh);
     gap: 8px;
   }
 
+  &__preview {
+    color: var(--color-primary-500, #319ed4);
+  }
+
   &__name {
     flex: 1;
     min-width: 0;
     font-weight: 700;
     font-size: 14px;
     color: var(--fg-strong, #171717);
-  }
-
-  &__number {
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    color: var(--fg-2, #737373);
+    overflow-wrap: anywhere;
   }
 
   &__text {
     font-size: 12px;
     line-height: 1.4;
     color: var(--fg-2, #737373);
+
+    // a phone or a narrow blade: the name and the tags are enough, the panel below explains
+    @container (max-width: 560px) {
+      display: none;
+    }
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: auto;
+
+    &:empty {
+      display: none;
+    }
   }
 
   &__tag {
-    align-self: flex-start;
     padding: 1px 8px;
     border-radius: 999px;
     font-size: 12px;
+    white-space: nowrap;
     font-weight: 700;
     background: var(--color-primary-500, #319ed4);
     color: var(--fg-on-primary, #fff);
+
+    &--muted {
+      font-weight: 600;
+      background: var(--bg-muted, #f5f5f5);
+      color: var(--fg-1, #404040);
+    }
 
     &--pending {
       background: var(--color-warning-100, #fdf0dc);
       color: var(--color-warning-700, #b5751a);
     }
   }
+}
 
-  &--chosen {
-    border-style: dashed;
-  }
+// the card being previewed: a filled background; the one in force: a coloured ring
+/* the mode being previewed: a dashed ring, so it reads apart from the solid "current" ring */
+.sp-guard-levels .sp-guard-level--chosen {
+  background: var(--color-primary-50, #eef7fc);
+  border-color: var(--color-primary-500, #319ed4);
+  border-style: dashed;
+  box-shadow: 0 0 0 1px var(--color-primary-200, #b6dcf0);
 }
 
 .sp-guard-levels .sp-guard-level--current {
+  border-style: solid;
   border-color: var(--color-primary-500, #319ed4);
   box-shadow: 0 0 0 1px var(--color-primary-500, #319ed4);
   background: var(--bg-surface, #fff);
@@ -763,12 +668,13 @@ useRefreshOnReturn(refresh);
   border-color: var(--color-danger-500, #ff4a4a);
   box-shadow: 0 0 0 1px var(--color-danger-500, #ff4a4a);
 
-  .sp-guard-level__tag {
+  .sp-guard-level__tag:first-child {
     background: var(--color-danger-600, #ed2020);
   }
 }
 
-.sp-guard-confirm {
+// the preview of the selected mode
+.sp-gp {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -781,20 +687,314 @@ useRefreshOnReturn(refresh);
     border-color: var(--color-danger-500, #ff4a4a);
   }
 
-  h4 {
+  h4,
+  h5 {
     margin: 0;
-    font-size: 14px;
     font-weight: 700;
     color: var(--fg-strong, #171717);
   }
 
+  h4 {
+    font-size: 14px;
+  }
+
+  h5 {
+    font-size: 13px;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  &__facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 16px;
+    align-items: start;
+
+    @container (max-width: 600px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  &__count {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+
+    b {
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__kv {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    margin: 0;
+    font-size: 13px;
+
+    dt {
+      color: var(--fg-2, #737373);
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__compare {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-default, #ebebeb);
+  }
+
+  &__changes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 12px;
+      align-items: center;
+      font-size: 13px;
+
+      @container (max-width: 520px) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
+
+  &__rule {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    align-items: baseline;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__fromto {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--fg-2, #737373);
+  }
+
+  &__dir {
+    font-size: 12px;
+    font-weight: 700;
+
+    &--up {
+      color: var(--color-primary-600, #2a86b5);
+    }
+
+    &--down {
+      color: var(--color-danger-600, #ed2020);
+    }
+  }
+
+  &__act {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-default, #ebebeb);
+
+    > p {
+      margin: 0;
+    }
+  }
+
+  &__second {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-warning-700, #b5751a);
+  }
+
+  &__pending {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--color-warning-50, #fef7ec);
+    color: var(--fg-1, #404040);
+    font-size: 13px;
+
+    > span {
+      flex: 1 1 220px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
   &__fields {
     display: grid;
-    grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
     gap: 10px;
 
     @container (max-width: 520px) {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+// the custom editor: rule, Guarded's action for reference, the choice, last 7 days
+.sp-gc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-default, #ebebeb);
+
+  &__table {
+    td {
+      vertical-align: middle;
+    }
+  }
+
+  &__rule {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__row--changed td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-primary-500, #319ed4);
+    padding-inline-start: 10px;
+  }
+
+  &__row--weaker td:first-child {
+    box-shadow: inset 3px 0 0 var(--color-warning-500, #f0ad4e);
+  }
+
+  &__ref-inline {
+    display: none;
+  }
+
+  // narrow blade or phone: Guarded's action moves under the rule, the count goes
+  @container (max-width: 520px) {
+    &__ref,
+    &__week {
+      display: none;
+    }
+
+    &__ref-inline {
+      display: inline;
+    }
+  }
+}
+
+[dir] .sp-gc .sp-gc__select {
+  min-height: 32px;
+  min-width: 112px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-default, #ebebeb);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #319ed4);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.8;
+  }
+
+  option {
+    background: var(--bg-surface, #fff);
+    color: var(--fg-1, #404040);
+  }
+}
+
+// who is let through: two lists side by side, one under the other when narrow
+.sp-gl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 20px;
+
+  @container (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  h5 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--fg-strong, #171717);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__add {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+
+    > :first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__result {
+    margin: 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+
+    &--success {
+      color: var(--color-success-700, #265b3b);
+    }
+
+    &--info {
+      color: var(--color-warning-700, #b5751a);
+      font-weight: 600;
+    }
+
+    &--danger {
+      color: var(--color-danger-700, #b71414);
     }
   }
 }
@@ -806,15 +1006,52 @@ useRefreshOnReturn(refresh);
 }
 
 .sp-guard-name {
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px 1px 8px;
   border-radius: 6px;
   border: 1px solid var(--border-default, #ebebeb);
   background: var(--bg-subtle, #fafafa);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+[dir] .sp-guard-name .sp-guard-name__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-2, #737373);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-danger-50, #fff1f1);
+    color: var(--color-danger-700, #b71414);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #319ed4);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
 }
 
 .sp-guard-missing {
+  margin: 0;
+  font-size: 13px;
   color: var(--color-danger-600, #ed2020);
   font-weight: 600;
 }
@@ -835,6 +1072,10 @@ useRefreshOnReturn(refresh);
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+.sp-guard-events-panel {
+  scroll-margin-top: 8px;
 }
 
 .sp-guard-events {
@@ -861,6 +1102,29 @@ useRefreshOnReturn(refresh);
     .sp-guard-events__what {
       overflow-wrap: normal;
     }
+  }
+}
+
+// what became of the request behind an event: "→ Approved by tomas.berg"
+.sp-guard-outcome {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--success {
+    color: var(--color-success-700, #265b3b);
+  }
+
+  &--danger {
+    color: var(--color-danger-700, #b71414);
+  }
+
+  &--warning {
+    color: var(--color-warning-700, #b5751a);
+  }
+
+  &--info {
+    color: var(--fg-2, #737373);
   }
 }
 </style>

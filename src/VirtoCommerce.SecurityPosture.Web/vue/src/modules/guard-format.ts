@@ -10,6 +10,33 @@ export const levelName = (index: number) => t(`SECURITY_POSTURE.GUARD.LEVEL_${in
 export const levelText = (index: number) => t(`SECURITY_POSTURE.GUARD.LEVEL_${index}_TEXT`);
 export const levelKey = (index: number): GuardLevel => GUARD_LEVELS[Math.max(0, Math.min(3, index))];
 
+/** Modes the Guard screen offers: the four levels (0..3) and Custom (4: per-rule actions, otherwise as Guarded). */
+export const CUSTOM_MODE = 4;
+export const GUARD_MODES = [0, 1, 2, 3, CUSTOM_MODE];
+export const MODE_ICONS = [...LEVEL_ICONS, "lucide-sliders-horizontal"];
+export const modeName = (mode: number) => (mode === CUSTOM_MODE ? t("SECURITY_POSTURE.GUARD.CUSTOM_NAME") : levelName(mode));
+export const modeText = (mode: number) => (mode === CUSTOM_MODE ? t("SECURITY_POSTURE.GUARD.CUSTOM_TEXT") : levelText(mode));
+
+/** The actions a person can choose for a rule in custom mode (the server doesn't accept Allow). */
+export const CUSTOM_ACTIONS: GuardAction[] = ["Notify", "RequireApproval", "Block"];
+
+/** How strict an action is, as the server compares them: a lower number lets more through. */
+export function actionStrength(action: GuardAction | undefined): number {
+  switch (action) {
+    case "Block":
+      return 3;
+    case "RequireApproval":
+      return 2;
+    case "Notify":
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+/** Rule ids as people read them; the platform may camel-case them in dictionaries ("vC-GUARD-002"). */
+export const ruleKey = (id: string | undefined) => (id ?? "").toUpperCase();
+
 const ACTION_KEYS: Record<GuardAction, string> = {
   Block: "SECURITY_POSTURE.GUARD.ACTION_BLOCK",
   RequireApproval: "SECURITY_POSTURE.GUARD.ACTION_APPROVAL",
@@ -20,6 +47,13 @@ const ACTION_KEYS: Record<GuardAction, string> = {
 /** A rule's action, as the matrix shows it: "Block", "Approval", "Record", "Allow". */
 export function actionShort(action: GuardAction): string {
   return t(`${ACTION_KEYS[action] ?? ACTION_KEYS.Notify}_SHORT`);
+}
+
+/** The short word for an action given by name in any case ("notify", "RequireApproval"); other text as it is. */
+export function actionLabel(value: unknown): string {
+  const name = String(value ?? "");
+  const action = (Object.keys(ACTION_KEYS) as GuardAction[]).find((a) => a.toLowerCase() === name.toLowerCase());
+  return action ? actionShort(action) : name;
 }
 
 /** An event's badge: "Blocked", "Waiting for approval", "Recorded", "Allowed: break-glass". */
@@ -82,9 +116,21 @@ export function ruleAction(rule: GuardRule, level: number): GuardAction {
 
 /** What a request asks for, in a sentence; the server's summary when it has one. */
 export function requestSummary(request: GuardRequest, levelOf: (value: GuardRequest["level"]) => number): string {
+  if (request.kind === "custom") return customRequestSummary(request);
   if (request.summary) return request.summary;
   if (request.kind === "level" && request.level !== undefined) return t("SECURITY_POSTURE.GUARD.LOWER_TO", { level: levelName(levelOf(request.level)) });
   return [operationLabel(request.operation), request.targetName ?? request.targetKey].filter(Boolean).join(": ");
+}
+
+const CUSTOM_META_KEYS = ["custommode", "customactions"];
+
+/** A custom-rules request: "Custom guard rules: 2 rules change" or "Turn the custom guard rules off". */
+export function customRequestSummary(request: GuardRequest): string {
+  const after = request.new ?? {};
+  const modeKey = Object.keys(after).find((k) => k.toLowerCase() === "custommode");
+  if (modeKey && after[modeKey] === false) return t("SECURITY_POSTURE.GUARD.CUSTOM_REQUEST_OFF");
+  const count = Object.keys(after).filter((k) => !CUSTOM_META_KEYS.includes(k.toLowerCase())).length;
+  return count ? t("SECURITY_POSTURE.GUARD.CUSTOM_REQUEST_SUMMARY", { count }, count) : t("SECURITY_POSTURE.GUARD.CUSTOM_REQUEST_ON");
 }
 
 export function sameUser(a?: string, b?: string): boolean {

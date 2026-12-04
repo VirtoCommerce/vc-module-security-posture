@@ -86,6 +86,14 @@
           "title": "Nedstenging avsluttes",
           "description": "Angis av vakten når en nedstenging starter; ikke endre den."
         },
+        "CustomMode": {
+          "title": "Egne regler på",
+          "description": "Settes i Guard-skjermen: hver regel gjør det operatøren valgte; resten som på Guarded. Ikke endre her."
+        },
+        "CustomActions": {
+          "title": "Handlinger for egne regler",
+          "description": "Settes i Guard-skjermen: valgt handling per regel. Ikke endre her."
+        },
         "SignInPerMinute": {
           "title": "Påloggingsforsøk per minutt",
           "description": "Fra Streng og oppover: tillatte påloggingsforsøk med passord per IP-adresse per minutt."

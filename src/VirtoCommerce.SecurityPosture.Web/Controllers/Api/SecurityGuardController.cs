@@ -42,6 +42,19 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
+    /// <summary>Turns custom mode on or off and sets the action per rule; weakening a rule waits for another person.</summary>
+    [HttpPut("custom")]
+    [Authorize(Permissions.Manage)]
+    public async Task<ActionResult<GuardStatus>> SetCustom([FromBody] GuardCustomRequest request)
+    {
+        if (request is null)
+        {
+            return BadRequest(new { message = "Give the custom rules." });
+        }
+        try { return Ok(await guardService.SetCustomAsync(request, UserName)); }
+        catch (InvalidOperationException ex) { return Problem(ex); }
+    }
+
     [HttpPost("events/search")]
     [Authorize(Permissions.Read)]
     public async Task<ActionResult<GuardEventSearchResult>> SearchEvents([FromBody] GuardEventSearchCriteria criteria)

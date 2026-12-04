@@ -86,6 +86,14 @@
           "title": "Koniec blokady",
           "description": "Ustawiane przez Strażnika po włączeniu blokady; nie zmieniaj."
         },
+        "CustomMode": {
+          "title": "Własne reguły włączone",
+          "description": "Ustawiane na ekranie Guard: każda reguła robi to, co wybrał operator; reszta jak na poziomie Guarded. Nie zmieniaj tutaj."
+        },
+        "CustomActions": {
+          "title": "Akcje własnych reguł",
+          "description": "Ustawiane na ekranie Guard: akcja wybrana dla każdej reguły. Nie zmieniaj tutaj."
+        },
         "SignInPerMinute": {
           "title": "Próby logowania na minutę",
           "description": "Od poziomu Rygor wzwyż: dozwolona liczba prób logowania hasłem z jednego adresu IP na minutę."

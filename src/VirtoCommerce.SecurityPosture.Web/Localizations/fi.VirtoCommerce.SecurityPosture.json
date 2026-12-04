@@ -86,6 +86,14 @@
           "title": "Täyssulku päättyy",
           "description": "Vahti asettaa tämän, kun täyssulku alkaa; älä muuta sitä."
         },
+        "CustomMode": {
+          "title": "Omat säännöt käytössä",
+          "description": "Asetetaan Guard-näkymässä: jokainen sääntö toimii operaattorin valinnan mukaan; muu kuten Guarded-tasolla. Älä muuta tässä."
+        },
+        "CustomActions": {
+          "title": "Omien sääntöjen toiminnot",
+          "description": "Asetetaan Guard-näkymässä: valittu toiminto säännöittäin. Älä muuta tässä."
+        },
         "SignInPerMinute": {
           "title": "Kirjautumisyrityksiä minuutissa",
           "description": "Tasolta Tiukka ylöspäin: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."

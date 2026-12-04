@@ -86,6 +86,14 @@
           "title": "Fine del blocco totale",
           "description": "Impostato dal guardiano all'avvio di un blocco totale; non modificarlo."
         },
+        "CustomMode": {
+          "title": "Regole personalizzate attive",
+          "description": "Impostato nella schermata Guard: ogni regola fa ciò che l'operatore ha scelto; il resto come in Guarded. Non modificarlo qui."
+        },
+        "CustomActions": {
+          "title": "Azioni delle regole personalizzate",
+          "description": "Impostato nella schermata Guard: l'azione scelta per regola. Non modificarla qui."
+        },
         "SignInPerMinute": {
           "title": "Tentativi di accesso al minuto",
           "description": "Da Rigoroso in su: tentativi di accesso con password consentiti per indirizzo IP al minuto."

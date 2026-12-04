@@ -86,6 +86,14 @@
           "title": "Nedstängningen upphör",
           "description": "Anges av vakten när en nedstängning startar; ändra den inte."
         },
+        "CustomMode": {
+          "title": "Egna regler på",
+          "description": "Ställs in i Guard-vyn: varje regel gör det operatören valt; resten som på Guarded. Ändra inte här."
+        },
+        "CustomActions": {
+          "title": "Åtgärder för egna regler",
+          "description": "Ställs in i Guard-vyn: den valda åtgärden per regel. Ändra inte här."
+        },
         "SignInPerMinute": {
           "title": "Inloggningsförsök per minut",
           "description": "Från Strikt och uppåt: tillåtna inloggningsförsök med lösenord per IP-adress och minut."

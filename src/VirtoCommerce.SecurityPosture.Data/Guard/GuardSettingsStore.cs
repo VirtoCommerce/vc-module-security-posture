@@ -18,6 +18,12 @@ public class GuardConfig
     public IList<string> TrustedClients { get; set; } = [];
     public int PermitMinutes { get; set; }
     public int LockdownHours { get; set; }
+    public bool CustomMode { get; set; }
+    public IDictionary<string, GuardAction> CustomActions { get; set; } = new Dictionary<string, GuardAction>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What a rule does now: the operator's choice in custom mode (below lockdown), otherwise the rule's action at the level.</summary>
+    public GuardAction ActionFor(GuardRule rule, GuardLevel level) =>
+        CustomMode && level != GuardLevel.Lockdown && CustomActions.TryGetValue(rule.Id, out var custom) ? custom : GuardRuleParser.ActionFor(rule, level);
 
     public bool IsBreakGlass(string userName) =>
         !string.IsNullOrEmpty(userName) && BreakGlassUsers.Contains(userName, StringComparer.OrdinalIgnoreCase);
@@ -55,17 +61,60 @@ public class GuardSettingsStore(ISettingsManager settingsManager)
             TrustedClients = ToList(Value(GuardSettings.TrustedClients)),
             PermitMinutes = Math.Max(1, ToInt(Value(GuardSettings.PermitMinutes), GuardSettings.DefaultPermitMinutes)),
             LockdownHours = Math.Max(1, ToInt(Value(GuardSettings.LockdownHours), GuardSettings.DefaultLockdownHours)),
+            CustomMode = ToBool(Value(GuardSettings.CustomMode)),
+            CustomActions = ParseActions(Value(GuardSettings.CustomActions)),
         };
     }
 
-    /// <summary>Writes the level and the lockdown end (null clears it).</summary>
-    public async Task WriteLevelAsync(GuardLevel level, DateTime? lockdownUntil)
+    /// <summary>Writes custom mode and the action per rule.</summary>
+    public async Task WriteCustomAsync(bool enabled, IDictionary<string, GuardAction> actions)
+    {
+        var modeEntry = await settingsManager.GetObjectSettingAsync(GuardSettings.CustomMode.Name);
+        modeEntry.Value = enabled;
+        var actionsEntry = await settingsManager.GetObjectSettingAsync(GuardSettings.CustomActions.Name);
+        actionsEntry.Value = FormatActions(actions);
+        await settingsManager.SaveObjectSettingsAsync([modeEntry, actionsEntry]);
+    }
+
+    internal static string FormatActions(IDictionary<string, GuardAction> actions) =>
+        string.Join(";", (actions ?? new Dictionary<string, GuardAction>()).OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x => $"{x.Key}={x.Value}"));
+
+    internal static IDictionary<string, GuardAction> ParseActions(object value)
+    {
+        var result = new Dictionary<string, GuardAction>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in (Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty).Split(_listSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = pair.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 && parts[0].Length > 0 && Enum.TryParse<GuardAction>(parts[1], true, out var action) && Enum.IsDefined(action))
+            {
+                result[parts[0]] = action;
+            }
+        }
+        return result;
+    }
+
+    private static bool ToBool(object value) => value switch
+    {
+        bool b => b,
+        string s => bool.TryParse(s, out var parsed) && parsed,
+        _ => false,
+    };
+
+    /// <summary>Writes the level and the lockdown end (null clears it); a chosen level ends custom mode unless asked to keep it.</summary>
+    public async Task WriteLevelAsync(GuardLevel level, DateTime? lockdownUntil, bool keepCustomMode = false)
     {
         var levelEntry = await settingsManager.GetObjectSettingAsync(GuardSettings.Level.Name);
         levelEntry.Value = (int)level;
         var untilEntry = await settingsManager.GetObjectSettingAsync(GuardSettings.LockdownUntil.Name);
         untilEntry.Value = lockdownUntil;
-        await settingsManager.SaveObjectSettingsAsync([levelEntry, untilEntry]);
+        var entries = new List<ObjectSettingEntry> { levelEntry, untilEntry };
+        if (!keepCustomMode)
+        {
+            var modeEntry = await settingsManager.GetObjectSettingAsync(GuardSettings.CustomMode.Name);
+            modeEntry.Value = false;
+            entries.Add(modeEntry);
+        }
+        await settingsManager.SaveObjectSettingsAsync(entries);
     }
 
     internal static IList<string> ToList(object value) =>

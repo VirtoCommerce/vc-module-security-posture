@@ -15,6 +15,7 @@ using VirtoCommerce.SecurityPosture.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Guard;
+using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 using VirtoCommerce.SecurityPosture.Data.Models;
 using VirtoCommerce.SecurityPosture.Data.Repositories;
 using Xunit;
@@ -299,6 +300,104 @@ public class GuardServiceTests
         Assert.Equal(GuardLevel.Guarded, status.Level);
         Assert.Null(status.PendingLevelRequest);
         Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
+    }
+
+    // ---------- custom rules ----------
+
+    [Fact]
+    public async Task Custom_StricterRule_AppliesAtOnce_AndDecidesTheAction()
+    {
+        using var harness = new GuardHarness();
+
+        // at Guarded "someone sets another user's password" is only recorded; custom makes it wait for approval
+        var status = await harness.Service.SetCustomAsync(new GuardCustomRequest
+        {
+            Enabled = true,
+            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-005", Action = GuardAction.RequireApproval }],
+        }, "alice");
+
+        Assert.True(status.CustomMode);
+        Assert.Null(status.PendingCustomRequest);
+        Assert.Equal(GuardLevel.Guarded, status.Level);
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("password-of-other"), Ct)).Action);
+        // the other rules keep their Guarded action
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+    }
+
+    [Fact]
+    public async Task Custom_WeakerRule_WaitsForAnotherPerson_ThenApplies()
+    {
+        using var harness = new GuardHarness();
+
+        var waiting = await harness.Service.SetCustomAsync(new GuardCustomRequest
+        {
+            Enabled = true,
+            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-002", Action = GuardAction.Notify }],
+            Comment = "bulk import",
+        }, "alice");
+
+        Assert.False(waiting.CustomMode);
+        Assert.NotNull(waiting.PendingCustomRequest);
+        Assert.Equal("RequireApproval", waiting.PendingCustomRequest.Old["VC-GUARD-002"]?.ToString());
+        Assert.Equal("Notify", waiting.PendingCustomRequest.New["VC-GUARD-002"]?.ToString());
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(waiting.PendingCustomRequest.Id, "alice", null));
+        await harness.Service.ApproveAsync(waiting.PendingCustomRequest.Id, "bob", null);
+
+        var status = await harness.Service.GetStatusAsync();
+        Assert.True(status.CustomMode);
+        Assert.Equal(GuardAction.Notify, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+    }
+
+    [Fact]
+    public async Task Custom_FromStrict_WaitsForAnotherPerson_EvenWithStricterRules()
+    {
+        // custom works as Guarded for the rest: leaving Strict drops the rate limits
+        using var harness = new GuardHarness();
+        harness.Settings.Set(GuardSettings.Level, 2);
+
+        var waiting = await harness.Service.SetCustomAsync(new GuardCustomRequest
+        {
+            Enabled = true,
+            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-002", Action = GuardAction.Block }],
+        }, "alice");
+
+        Assert.NotNull(waiting.PendingCustomRequest);
+        Assert.Equal(GuardLevel.Strict, waiting.Level);
+    }
+
+    [Fact]
+    public async Task Custom_ToALevelThatWeakensARule_WaitsForAnotherPerson()
+    {
+        using var harness = new GuardHarness();
+        await harness.Service.SetCustomAsync(new GuardCustomRequest
+        {
+            Enabled = true,
+            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-002", Action = GuardAction.Block }],
+        }, "alice");
+
+        // Strict asks for approval where custom blocks: weaker for that rule
+        var waiting = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Strict }, "alice");
+        Assert.True(waiting.CustomMode);
+        Assert.NotNull(waiting.PendingLevelRequest);
+
+        // Lockdown is stricter than anything: at once, and custom mode ends
+        harness.Settings.Set(GuardSettings.BreakGlassUsers, "ops-admin");
+        var lockdown = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Lockdown }, "alice");
+        Assert.Equal(GuardLevel.Lockdown, lockdown.Level);
+        Assert.False(lockdown.CustomMode);
+    }
+
+    [Fact]
+    public async Task Custom_ActionsGoOnlyThroughTheGuardApi()
+    {
+        Assert.True(GuardPrivileges.IsGuardStateSetting("SecurityPosture.Guard.CustomMode"));
+        Assert.True(GuardPrivileges.IsGuardStateSetting("SecurityPosture.Guard.CustomActions"));
+        Assert.Equal("VC-GUARD-002=Block;VC-GUARD-005=Notify",
+            GuardSettingsStore.FormatActions(GuardSettingsStore.ParseActions("vc-guard-005 = notify; VC-GUARD-002=Block;bad;X=Nope")
+                .ToDictionary(x => x.Key.ToUpperInvariant(), x => x.Value)));
+        await Task.CompletedTask;
     }
 
     // ---------- four eyes ----------

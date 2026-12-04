@@ -86,6 +86,14 @@
           "title": "Fin del bloqueo total",
           "description": "Lo establece el guardián cuando empieza un bloqueo total; no lo cambie."
         },
+        "CustomMode": {
+          "title": "Reglas propias activas",
+          "description": "Se ajusta en la pantalla Guard: cada regla hace lo que eligió el operador; el resto como en Guarded. No lo cambie aquí."
+        },
+        "CustomActions": {
+          "title": "Acciones de reglas propias",
+          "description": "Se ajusta en la pantalla Guard: la acción elegida por regla. No lo cambie aquí."
+        },
         "SignInPerMinute": {
           "title": "Intentos de inicio de sesión por minuto",
           "description": "A partir de Estricto: intentos de inicio de sesión con contraseña permitidos por dirección IP y minuto."

@@ -630,6 +630,7 @@ public class GuardEnforcementTests
 
         public Task<GuardStatus> GetStatusAsync() => throw new NotSupportedException();
         public Task<GuardStatus> SetLevelAsync(GuardLevelRequest request, string actor) => throw new NotSupportedException();
+        public Task<GuardStatus> SetCustomAsync(GuardCustomRequest request, string actor) => throw new NotSupportedException();
         public Task<GuardEventSearchResult> SearchEventsAsync(GuardEventSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequest> GetRequestAsync(string id) => throw new NotSupportedException();

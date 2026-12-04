@@ -21,6 +21,15 @@ Contracts: `src/VirtoCommerce.SecurityPosture.Core/Models/Guard.cs`, `src/VirtoC
 - The guard level (and the lockdown end) changes only through the Guard API, so lowering it keeps the four-eyes rule; the platform settings API refuses them.
 - The other guard settings (break-glass accounts, trusted clients, limits) can be changed in Settings, but each change needs a second person (VC-GUARD-014). The only exception is naming the first break-glass account while there is none: it is recorded (VC-GUARD-015), because before it nobody could approve anything in an emergency.
 
+## Custom rules
+
+Custom is a mode next to the levels: the operator chooses what each rule does (Record, Approval or Block); a rule not chosen does what it does at Guarded. The rest of the guard works as at Guarded: no rate limits, no lockdown.
+
+- Turning custom on, or changing a rule's action, applies at once when no rule gets weaker. When any rule gets weaker (Block → Approval → Record), or custom is turned on from Strict or Lockdown (that drops the rate limits), the change becomes a request (kind `custom`) for a second person; the request shows each rule's action before and after.
+- Choosing a level while custom is on ends custom mode. When the level makes any rule weaker than custom made it, that is a request too; Lockdown is always at once.
+- `Allow` can't be chosen: a guarded operation is always at least recorded.
+- Custom mode and the actions are guard state: like the level, they change only through the Guard API (`PUT custom`), never through the platform settings API.
+
 ## Who is let through
 
 - **Break-glass accounts** (`SecurityPosture.Guard.BreakGlassUsers`): always allowed, every use recorded with reason `break-glass` (their sign-in only during lockdown).
@@ -112,6 +121,7 @@ Rate-limited requests (level 2 and 3) return **429** with `Retry-After`.
 |---|---|---|---|
 | GET | `status` | read | level, lockdown end, break-glass, trusted clients, rules, pending count, last 7 days; MCP tool `guard_status` returns the same |
 | PUT | `level` | manage | raise at once / ask to lower (`GuardLevelRequest`) |
+| PUT | `custom` | manage | custom mode on/off and the action per rule (`GuardCustomRequest`); weakening a rule waits for approval |
 | POST | `events/search` | read | audit trail (`GuardEventSearchCriteria` → `GuardEventSearchResult`) |
 | POST | `requests/search` | read | requests (`GuardRequestSearchCriteria` → `GuardRequestSearchResult`) |
 | GET | `requests/{id}` | read | one request |
@@ -130,6 +140,8 @@ Rate-limited requests (level 2 and 3) return **429** with `Retry-After`.
 | `SecurityPosture.Guard.PermitMinutes` | 30 | how long an approved request may be used |
 | `SecurityPosture.Guard.LockdownHours` | 24 | lockdown ends on its own after this |
 | `SecurityPosture.Guard.LockdownUntil` | — | internal |
+| `SecurityPosture.Guard.CustomMode` | false | internal: custom mode is on (Guard API only) |
+| `SecurityPosture.Guard.CustomActions` | "" | internal: `RULE-ID=Action` pairs separated by `;` (Guard API only) |
 | `SecurityPosture.Guard.SignInPerMinute` | 10 | level 2+: sign-in attempts per IP per minute |
 | `SecurityPosture.Guard.SecurityApiPerMinute` | 60 | level 2+: changes to users, roles, keys, apps per user per minute |
 

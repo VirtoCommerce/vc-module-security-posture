@@ -110,6 +110,8 @@ public static class GuardRequestKinds
 {
     public const string Operation = "operation";
     public const string LowerLevel = "level";
+    /// <summary>Custom rules that weaken at least one rule, waiting for a second person.</summary>
+    public const string CustomRules = "custom";
 }
 
 /// <summary>
@@ -180,6 +182,35 @@ public class GuardStatus
     public IDictionary<string, int> LastWeek { get; set; } = new Dictionary<string, int>();
     /// <summary>A lower level asked for and waiting for a second person.</summary>
     public GuardRequest PendingLevelRequest { get; set; }
+    /// <summary>Custom mode: each rule does what the operator chose; the rest of the guard works as at Guarded.</summary>
+    public bool CustomMode { get; set; }
+    /// <summary>The operator's action per rule in custom mode; a rule not listed does what it does at Guarded.</summary>
+    public IList<GuardRuleAction> CustomActions { get; set; } = [];
+    /// <summary>Custom rules asked for and waiting for a second person.</summary>
+    public GuardRequest PendingCustomRequest { get; set; }
+    /// <summary>Guard events of the last 7 days per rule, to show what another level would have done.</summary>
+    public IList<GuardRuleCount> LastWeekByRule { get; set; } = [];
+}
+
+/// <summary>A rule and the action chosen for it.</summary>
+public class GuardRuleAction
+{
+    public string RuleId { get; set; }
+    public GuardAction Action { get; set; }
+}
+
+public class GuardRuleCount
+{
+    public string RuleId { get; set; }
+    public int Count { get; set; }
+}
+
+/// <summary>Turns custom mode on or off and sets the action per rule.</summary>
+public class GuardCustomRequest
+{
+    public bool Enabled { get; set; }
+    public IList<GuardRuleAction> Actions { get; set; } = [];
+    public string Comment { get; set; }
 }
 
 public class GuardEventSearchCriteria

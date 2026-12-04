@@ -86,6 +86,14 @@
           "title": "Lockdown ends",
           "description": "Set by the guard when a lockdown starts; don't change it."
         },
+        "CustomMode": {
+          "title": "Custom rules on",
+          "description": "Set on the Guard screen: each guard rule does what the operator chose; the rest works as at Guarded. Don't change it here."
+        },
+        "CustomActions": {
+          "title": "Custom rule actions",
+          "description": "Set on the Guard screen: the action chosen per rule. Don't change it here."
+        },
         "SignInPerMinute": {
           "title": "Sign-in attempts per minute",
           "description": "From Strict up: password sign-in attempts allowed per IP address per minute."

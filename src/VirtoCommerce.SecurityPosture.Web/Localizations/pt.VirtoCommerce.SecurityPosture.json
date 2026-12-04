@@ -86,6 +86,14 @@
           "title": "Fim do Bloqueio",
           "description": "Definido pela Guarda quando um Bloqueio começa; não o altere."
         },
+        "CustomMode": {
+          "title": "Regras personalizadas ativas",
+          "description": "Definido na tela Guard: cada regra faz o que o operador escolheu; o resto como em Guarded. Não altere aqui."
+        },
+        "CustomActions": {
+          "title": "Ações das regras personalizadas",
+          "description": "Definido na tela Guard: a ação escolhida por regra. Não altere aqui."
+        },
         "SignInPerMinute": {
           "title": "Tentativas de login por minuto",
           "description": "A partir de Rigor: tentativas de login com senha permitidas por endereço IP por minuto."

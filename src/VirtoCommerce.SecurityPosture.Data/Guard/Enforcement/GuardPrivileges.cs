@@ -21,6 +21,8 @@ public static class GuardPrivileges
     public const string GuardLevelSetting = "SecurityPosture.Guard.Level";
     public const string GuardLockdownUntilSetting = "SecurityPosture.Guard.LockdownUntil";
     public const string GuardBreakGlassSetting = "SecurityPosture.Guard.BreakGlassUsers";
+    public const string GuardCustomModeSetting = "SecurityPosture.Guard.CustomMode";
+    public const string GuardCustomActionsSetting = "SecurityPosture.Guard.CustomActions";
 
     public const string CustomerUserType = "Customer";
 
@@ -58,7 +60,9 @@ public static class GuardPrivileges
     /// <summary>The guard's state (level, lockdown end): changed only through the Guard API, so lowering it keeps the four-eyes rule.</summary>
     public static bool IsGuardStateSetting(string name) =>
         string.Equals(name, GuardLevelSetting, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(name, GuardLockdownUntilSetting, StringComparison.OrdinalIgnoreCase);
+        || string.Equals(name, GuardLockdownUntilSetting, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(name, GuardCustomModeSetting, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(name, GuardCustomActionsSetting, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsCustomer(string userType) => string.Equals(userType, CustomerUserType, StringComparison.OrdinalIgnoreCase);
 

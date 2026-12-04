@@ -41,6 +41,10 @@ public class GuardService(
     private const string LevelTargetKey = "guard-level";
     private const string LevelTargetName = "Guard level";
     private const string LockdownSeverity = "high";
+    private const string CustomTargetKey = "guard-custom";
+    private const string CustomTargetName = "Custom rules";
+    private const string CustomModeKey = "customMode";
+    private const string CustomActionsKey = "customActions";
 
     // ---------- Evaluate ----------
 
@@ -79,13 +83,13 @@ public class GuardService(
             return await RecordAsync(context, trusted, rule, ReasonTrustedClient, cancellationToken);
         }
 
-        return await ApplyRuleAsync(context, level, rule, cancellationToken);
+        return await ApplyRuleAsync(context, level, rule, config, cancellationToken);
     }
 
-    /// <summary>What the rule says at the level: record, ask for approval, block, or let through.</summary>
-    private async Task<GuardDecision> ApplyRuleAsync(GuardContext context, GuardLevel level, GuardRule rule, CancellationToken cancellationToken)
+    /// <summary>What the rule says at the level (or in custom mode): record, ask for approval, block, or let through.</summary>
+    private async Task<GuardDecision> ApplyRuleAsync(GuardContext context, GuardLevel level, GuardRule rule, GuardConfig config, CancellationToken cancellationToken)
     {
-        var action = GuardRuleParser.ActionFor(rule, level);
+        var action = config.ActionFor(rule, level);
         if (context.AfterTheFact && action != GuardAction.Allow)
         {
             // it already happened: there is nothing to stop, only to record
@@ -279,6 +283,8 @@ public class GuardService(
         }
         var pending = await db.GuardRequests.AsNoTracking()
             .Where(x => x.State == nameof(GuardRequestState.Pending) && (x.ExpiresDate == null || x.ExpiresDate > now)).ToListAsync();
+        var byRule = await db.GuardEvents.AsNoTracking().Where(x => x.CreatedDate >= since && x.RuleId != null)
+            .GroupBy(x => x.RuleId).Select(g => new GuardRuleCount { RuleId = g.Key, Count = g.Count() }).ToListAsync();
         return new GuardStatus
         {
             Level = level,
@@ -290,6 +296,10 @@ public class GuardService(
             PendingRequests = pending.Count,
             LastWeek = lastWeek,
             PendingLevelRequest = pending.Where(x => x.Kind == GuardRequestKinds.LowerLevel).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
+            CustomMode = config.CustomMode && level != GuardLevel.Lockdown,
+            CustomActions = config.CustomActions.Select(x => new GuardRuleAction { RuleId = x.Key, Action = x.Value }).ToList(),
+            PendingCustomRequest = pending.Where(x => x.Kind == GuardRequestKinds.CustomRules).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
+            LastWeekByRule = byRule,
         };
     }
 
@@ -311,6 +321,11 @@ public class GuardService(
     {
         var config = await settingsStore.ReadAsync();
         var current = config.EffectiveLevel(clock.UtcNow);
+        if (config.CustomMode && request.Level != GuardLevel.Lockdown)
+        {
+            await LeaveCustomAsync(request, config, current, actor);
+            return await GetStatusAsync();
+        }
         if (request.Level > current)
         {
             await RaiseAsync(request, current, config, actor);
@@ -403,6 +418,174 @@ public class GuardService(
         await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
     }
 
+    /// <summary>From custom mode to a level: at once when no rule gets weaker, otherwise a request for a second person.</summary>
+    private async Task LeaveCustomAsync(GuardLevelRequest request, GuardConfig config, GuardLevel current, string actor)
+    {
+        var rules = await GetRulesAsync();
+        var weaker = rules.Any(r => Strength(GuardRuleParser.ActionFor(r, request.Level)) < Strength(config.ActionFor(r, current)));
+        if (weaker)
+        {
+            await RequestLowerAsync(request, current, actor);
+            return;
+        }
+        await ApplyLevelAsync(current, request.Level, null, actor, $"{actor} left the custom rules.{CommentSuffix(request.Comment)}");
+    }
+
+    // ---------- Custom rules ----------
+
+    /// <summary>How strict an action is: a lower number lets more through.</summary>
+    internal static int Strength(GuardAction action) => action switch
+    {
+        GuardAction.Block => 3,
+        GuardAction.RequireApproval => 2,
+        GuardAction.Notify => 1,
+        _ => 0,
+    };
+
+    public Task<GuardStatus> SetCustomAsync(GuardCustomRequest request, string actor)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return SetCustomCoreAsync(request, actor);
+    }
+
+    private async Task<GuardStatus> SetCustomCoreAsync(GuardCustomRequest request, string actor)
+    {
+        var config = await settingsStore.ReadAsync();
+        var level = config.EffectiveLevel(clock.UtcNow);
+        var rules = await GetRulesAsync();
+        // only actions for rules that exist, and not Allow: a rule always at least records
+        var proposed = (request.Actions ?? [])
+            .Where(x => x is not null && rules.Any(r => string.Equals(r.Id, x.RuleId, StringComparison.OrdinalIgnoreCase)) && x.Action != GuardAction.Allow)
+            .GroupBy(x => x.RuleId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => rules.First(r => string.Equals(r.Id, g.Key, StringComparison.OrdinalIgnoreCase)).Id, g => g.Last().Action, StringComparer.OrdinalIgnoreCase);
+        var changes = CustomChanges(config, level, rules, request.Enabled, proposed);
+        // leaving Strict or Lockdown also drops the rate limits and the lockdown itself
+        var weaker = changes.Any(c => Strength(c.After) < Strength(c.Before)) || (request.Enabled && level >= GuardLevel.Strict);
+        if (weaker && !(level == GuardLevel.Lockdown && config.IsBreakGlass(actor)))
+        {
+            await RequestCustomAsync(request, proposed, changes, config.CustomMode, actor);
+        }
+        else
+        {
+            await ApplyCustomAsync(level, request.Enabled, proposed, changes, actor, $"{actor} changed the custom rules.{CommentSuffix(request.Comment)}");
+        }
+        return await GetStatusAsync();
+    }
+
+    private sealed record CustomChange(GuardRule Rule, GuardAction Before, GuardAction After);
+
+    /// <summary>The rules whose action would change, before and after.</summary>
+    private static List<CustomChange> CustomChanges(GuardConfig config, GuardLevel level, IList<GuardRule> rules, bool enabled, IDictionary<string, GuardAction> proposed)
+    {
+        var result = new List<CustomChange>();
+        foreach (var rule in rules)
+        {
+            var before = config.ActionFor(rule, level);
+            var after = enabled && proposed.TryGetValue(rule.Id, out var chosen) ? chosen : GuardRuleParser.ActionFor(rule, GuardLevel.Guarded);
+            if (before != after)
+            {
+                result.Add(new CustomChange(rule, before, after));
+            }
+        }
+        return result;
+    }
+
+    private static string DescribeChanges(bool enabled, IList<CustomChange> changes)
+    {
+        var head = enabled ? "Custom rules" : "Custom rules off";
+        return changes.Count == 0 ? head : $"{head}: {string.Join("; ", changes.Select(c => $"{c.Rule.Id} {ActionWord(c.Before)} → {ActionWord(c.After)}"))}";
+    }
+
+    /// <summary>The word the Guard screen uses for an action.</summary>
+    internal static string ActionWord(GuardAction action) => action switch
+    {
+        GuardAction.Block => "Block",
+        GuardAction.RequireApproval => "Approval",
+        GuardAction.Notify => "Record",
+        _ => "Allow",
+    };
+
+    private async Task ApplyCustomAsync(GuardLevel level, bool enabled, IDictionary<string, GuardAction> proposed, IList<CustomChange> changes, string actor, string summary)
+    {
+        if (level != GuardLevel.Guarded)
+        {
+            await settingsStore.WriteLevelAsync(GuardLevel.Guarded, null, keepCustomMode: true);
+        }
+        await settingsStore.WriteCustomAsync(enabled, proposed);
+        // a pending request to weaken the rules was made before this change; approving it later would undo it
+        var now = clock.UtcNow;
+        var stale = await db.GuardRequests
+            .Where(x => x.Kind == GuardRequestKinds.CustomRules && x.State == nameof(GuardRequestState.Pending)).ToListAsync();
+        foreach (var entity in stale)
+        {
+            entity.State = nameof(GuardRequestState.Expired);
+            entity.Comment = "The custom rules were changed after this request.";
+            entity.ModifiedBy = actor;
+            entity.ModifiedDate = now;
+        }
+        db.GuardEvents.Add(new GuardEventEntity
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            CreatedDate = now,
+            Operation = GuardOperations.LevelChanging,
+            Action = nameof(GuardAction.Notify),
+            Level = (int)GuardLevel.Guarded,
+            Severity = changes.Any(c => Strength(c.After) < Strength(c.Before)) ? LockdownSeverity : null,
+            Actor = actor,
+            TargetKey = CustomTargetKey,
+            TargetName = CustomTargetName,
+            Summary = GuardColumns.Truncate($"{DescribeChanges(enabled, changes)}. {summary}", GuardColumns.Summary),
+        });
+        await db.SaveChangesAsync();
+        foreach (var entity in stale)
+        {
+            await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
+        }
+    }
+
+    private async Task RequestCustomAsync(GuardCustomRequest request, IDictionary<string, GuardAction> proposed, IList<CustomChange> changes, bool wasCustom, string actor)
+    {
+        var now = clock.UtcNow;
+        var pending = await db.GuardRequests.AsNoTracking()
+            .Where(x => x.Kind == GuardRequestKinds.CustomRules && x.State == nameof(GuardRequestState.Pending) && x.ExpiresDate > now)
+            .OrderByDescending(x => x.CreatedDate).FirstOrDefaultAsync();
+        if (pending is not null)
+        {
+            throw new InvalidOperationException($"{pending.Number} already asks to change the custom rules; approve or reject it first.");
+        }
+        // before and after per changed rule, so the approver sees what each rule will do
+        var old = new Dictionary<string, object> { [CustomModeKey] = wasCustom };
+        var @new = new Dictionary<string, object> { [CustomModeKey] = request.Enabled };
+        foreach (var c in changes)
+        {
+            old[c.Rule.Id] = c.Before.ToString();
+            @new[c.Rule.Id] = c.After.ToString();
+        }
+        @new[CustomActionsKey] = GuardSettingsStore.FormatActions(proposed);
+        var model = new GuardRequest
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Number = await NextNumberAsync(CancellationToken.None),
+            Kind = GuardRequestKinds.CustomRules,
+            Operation = GuardOperations.LevelChanging,
+            Summary = GuardColumns.Truncate(DescribeChanges(request.Enabled, changes), GuardColumns.Summary),
+            TargetKey = CustomTargetKey,
+            TargetName = CustomTargetName,
+            RequestedBy = actor,
+            State = GuardRequestState.Pending,
+            Comment = request.Comment,
+            ExpiresDate = now.AddDays(PendingDays),
+            Old = old,
+            New = @new,
+            CreatedBy = actor,
+            CreatedDate = now,
+        };
+        var entity = new GuardRequestEntity().FromModel(model);
+        db.GuardRequests.Add(entity);
+        await db.SaveChangesAsync();
+        await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
+    }
+
     /// <summary>Writes the level (and the lockdown end) and records the change in the audit trail.</summary>
     private async Task ApplyLevelAsync(GuardLevel from, GuardLevel to, DateTime? lockdownUntil, string actor, string summary)
     {
@@ -449,6 +632,10 @@ public class GuardService(
             await ApplyLevelAsync(config.EffectiveLevel(now), to, null, approver,
                 $"{approver} approved {entity.Number} of {entity.RequestedBy}.{CommentSuffix(comment)}");
         }
+        else if (entity.Kind == GuardRequestKinds.CustomRules)
+        {
+            await ApplyApprovedCustomAsync(entity, approver, comment, now);
+        }
         else
         {
             var config = await settingsStore.ReadAsync();
@@ -458,6 +645,22 @@ public class GuardService(
         var model = entity.ToModel();
         await PublishAsync(new GuardRequestStateChangedEvent(model));
         return model;
+    }
+
+    private async Task ApplyApprovedCustomAsync(GuardRequestEntity entity, string approver, string comment, DateTime now)
+    {
+        var request = entity.ToModel();
+        var enabled = request.New?.TryGetValue(CustomModeKey, out var mode) == true && mode is bool on && on;
+        var proposed = GuardSettingsStore.ParseActions(request.New?.TryGetValue(CustomActionsKey, out var actions) == true ? actions : null);
+        var config = await settingsStore.ReadAsync();
+        var level = config.EffectiveLevel(now);
+        var changes = CustomChanges(config, level, await GetRulesAsync(), enabled, proposed);
+        entity.UsedDate = now;
+        entity.ExpiresDate = null;
+        // the approved request itself must not be expired as stale
+        entity.State = nameof(GuardRequestState.Approved);
+        await db.SaveChangesAsync();
+        await ApplyCustomAsync(level, enabled, proposed, changes, approver, $"{approver} approved {entity.Number} of {entity.RequestedBy}.{CommentSuffix(comment)}");
     }
 
     public async Task<GuardRequest> RejectAsync(string requestId, string approver, string comment)

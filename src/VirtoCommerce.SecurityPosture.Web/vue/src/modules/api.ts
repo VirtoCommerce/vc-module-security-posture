@@ -381,7 +381,7 @@ export interface GuardRule {
 export interface GuardRequest {
   id: string;
   number: string;
-  kind: "operation" | "level" | string;
+  kind: "operation" | "level" | "custom" | string;
   operation?: string;
   ruleId?: string;
   ruleTitle?: string;
@@ -438,7 +438,35 @@ export interface GuardStatus {
   pendingRequests: number;
   /** last 7 days by action name (Notify, RequireApproval, Block) */
   lastWeek: Partial<Record<GuardAction, number>>;
-  pendingLevelRequest?: GuardRequest;
+  pendingLevelRequest?: GuardRequest | null;
+  /** custom mode: each listed rule does the chosen action, the others their Guarded action; off in lockdown */
+  customMode?: boolean;
+  /** the operator's action per rule in custom mode; rule ids may come in any case */
+  customActions?: GuardRuleAction[];
+  /** custom rules that weaken a rule, waiting for a second person (kind "custom") */
+  pendingCustomRequest?: GuardRequest | null;
+  /** guard events of the last 7 days per rule; rule ids may come in any case */
+  lastWeekByRule?: { ruleId: string; count: number }[];
+}
+
+export interface GuardRuleAction {
+  ruleId: string;
+  action: GuardAction;
+}
+
+/** PUT guard/custom: custom mode on or off and the action per rule (Allow is not accepted). */
+export interface GuardCustomRequest {
+  enabled: boolean;
+  actions: GuardRuleAction[];
+  comment?: string;
+}
+
+/** The answer of a platform settings save: saved, sent for approval by Security Guard, or refused. */
+export interface SettingsSaveResult {
+  ok: boolean;
+  /** Security Guard stopped the save and created this request (GR-xxxx) */
+  requestNumber?: string;
+  message?: string;
 }
 
 export interface GuardEventSearch {
@@ -536,6 +564,40 @@ function withGuardKeys(status: GuardStatus): GuardStatus {
   return { ...status, lastWeek: pascalKeys(status.lastWeek as Record<string, number>) as GuardStatus["lastWeek"] };
 }
 
+/** Saves platform settings (POST /api/platform/settings). Never throws for a 4xx: Security Guard answers 403 with
+ * requestNumber when the change went to a second person, or with a message when it refused it. */
+async function saveSettings(entries: { name: string; value: string }[]): Promise<SettingsSaveResult> {
+  let response: Response;
+  try {
+    response = await fetch("/api/platform/settings", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(entries),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    return { ok: false, message: (error as Error).name === "TimeoutError" ? "The platform didn't answer in 30 seconds. Try again." : (error as Error).message };
+  }
+  if (response.ok) {
+    changeListeners.notify();
+    return { ok: true };
+  }
+  const text = await response.text().catch(() => "");
+  let problem: { message?: string; detail?: string; title?: string; requestNumber?: string } = {};
+  try {
+    problem = JSON.parse(text);
+  } catch {
+    // not JSON
+  }
+  if (problem.requestNumber) {
+    changeListeners.notify();
+    return { ok: false, requestNumber: problem.requestNumber, message: problem.message ?? problem.detail };
+  }
+  const message = problem.message ?? problem.detail ?? problem.title ?? text;
+  return { ok: false, message: message ? readableError(message) : `${response.status} ${response.statusText}` };
+}
+
 function withEnumKeys(assessment: Assessment): Assessment {
   return { ...assessment, scoreByCategory: pascalKeys(assessment.scoreByCategory) };
 }
@@ -599,6 +661,10 @@ export const api = {
   guardStatus: async () => withGuardKeys(await request<GuardStatus>("GET", "/guard/status")),
   /** raising applies at once; lowering returns the status with pendingLevelRequest set (waits for another person) */
   setGuardLevel: async (change: GuardLevelChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/level", change)),
+  /** stricter rules apply at once; weakening any rule (or leaving Strict/Lockdown) returns the status with pendingCustomRequest set */
+  setCustom: async (change: GuardCustomRequest) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/custom", change)),
+  /** platform settings, e.g. SecurityPosture.Guard.BreakGlassUsers; see SettingsSaveResult */
+  saveSettings,
   guardEvents: (criteria: GuardEventSearch) => request<SearchResult<GuardEvent>>("POST", "/guard/events/search", criteria),
   guardRequests: (criteria: GuardRequestSearch = {}) => request<SearchResult<GuardRequest>>("POST", "/guard/requests/search", { take: 50, ...criteria }),
   guardRequest: (id: string) => request<GuardRequest>("GET", `/guard/requests/${id}`),

@@ -214,6 +214,24 @@ public static class ModuleConstants
                 ValueType = SettingValueType.DateTime,
             };
 
+            /// <summary>Internal: custom mode is on (changed through the Guard API only).</summary>
+            public static SettingDescriptor CustomMode { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.CustomMode",
+                GroupName = GroupName,
+                ValueType = SettingValueType.Boolean,
+                DefaultValue = false,
+            };
+
+            /// <summary>Internal: the action per rule in custom mode, as "RULE-ID=Action" pairs separated by ";" (changed through the Guard API only).</summary>
+            public static SettingDescriptor CustomActions { get; } = new()
+            {
+                Name = "SecurityPosture.Guard.CustomActions",
+                GroupName = GroupName,
+                ValueType = SettingValueType.LongText,
+                DefaultValue = "",
+            };
+
             public static SettingDescriptor SignInPerMinute { get; } = new()
             {
                 Name = "SecurityPosture.Guard.SignInPerMinute",
@@ -240,6 +258,8 @@ public static class ModuleConstants
                     yield return PermitMinutes;
                     yield return LockdownHours;
                     yield return LockdownUntil;
+                    yield return CustomMode;
+                    yield return CustomActions;
                     yield return SignInPerMinute;
                     yield return SecurityApiPerMinute;
                 }

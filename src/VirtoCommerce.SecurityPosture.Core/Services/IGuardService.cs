@@ -28,6 +28,13 @@ public interface IGuardService
     /// </summary>
     Task<GuardStatus> SetLevelAsync(GuardLevelRequest request, string actor);
 
+    /// <summary>
+    /// Custom mode: the operator chooses the action of each rule; the rest works as at Guarded. A change that weakens any
+    /// rule (or leaves Strict or Lockdown) waits for another person; otherwise it applies at once. Returns the new status,
+    /// with <see cref="GuardStatus.PendingCustomRequest"/> set when the change waits for approval.
+    /// </summary>
+    Task<GuardStatus> SetCustomAsync(GuardCustomRequest request, string actor);
+
     Task<GuardEventSearchResult> SearchEventsAsync(GuardEventSearchCriteria criteria);
     Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria);
     Task<GuardRequest> GetRequestAsync(string id);
