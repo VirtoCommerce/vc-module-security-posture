@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Åpne Sikkerhet-delen",
+    "security-posture:read": "Vise sikkerhetsstatus, funn, samsvar og regler",
+    "security-posture:assess": "Kjøre en vurdering",
+    "security-posture:remediate": "Be om utbedringer og tildele funn",
+    "security-posture:approve": "Godkjenne eller avvise utbedringer og risikoaksepter",
+    "security-posture:accept-risk": "Be om risikoaksept",
+    "security-posture:evidence": "Opprette og eksportere samsvarsdokumentasjon",
+    "security-posture:manage": "Administrere regelkilder, regelpakker, profilen og Lab"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture er på",
+        "description": "Slår automatiske vurderinger på eller av: ved oppstart, etter tidsplan, etter endringer i plattformen og via endringsovervåkingen. Manuelle vurderinger og Sikkerhet-skjermene er fortsatt tilgjengelige."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Planlagt vurdering",
+          "description": "Vurderer installasjonen etter en tidsplan, i tillegg til vurderinger etter endringer."
+        },
+        "Cron": {
+          "title": "Tidsplan for vurdering (cron)",
+          "description": "Når den planlagte vurderingen kjøres, som et cron-uttrykk i UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervall for endringsovervåking (minutter)",
+          "description": "Hvor ofte innstillinger, brukere og API-nøkler sammenlignes med siste vurdering for å fange opp endringer."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Målpoengsum",
+        "description": "Poengsummen installasjonen bør nå; vises på oversikten og i den ukentlige oppsummeringen."
+      },
+      "RetentionDays": {
+        "title": "Behold historikk (dager)",
+        "description": "Vurderinger og tidtakingsdata fra Lab som er eldre enn dette, fjernes (minst 30 dager). Funn og historikken deres beholdes for revisjoner."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Sjekk regelkilder",
+            "description": "Sjekker regelkilder og sårbarhetskilder etter en tidsplan for nye regelversjoner og sikkerhetsvarsler."
+          },
+          "Cron": {
+            "title": "Tidsplan for sjekk av regelkilder (cron)",
+            "description": "Når regelkilder og sårbarhetskilder sjekkes, som et cron-uttrykk i UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab-emulator",
+          "description": "Lar administratorer sette modulen i emulerte scenarioer for tester og demoer. Hold den av i produksjon."
+        },
+        "ActiveScenario": {
+          "title": "Aktivt emulatorscenario",
+          "description": "Scenarioet som Sikkerhet-skjermene viser i stedet for faktiske data; tomt når ingen scenario kjører."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Beskyttelsesnivå",
+          "description": "0 Observasjon: beskyttede operasjoner registreres bare. 1 Overvåking: rettighetseskaleringer krever godkjenning fra en ny person. 2 Streng: de fleste risikable operasjoner krever godkjenning, og pålogging og sikkerhets-API-et har hastighetsbegrensning. 3 Nedstenging: beskyttede operasjoner blokkeres, og bare nødtilgangskontoer (break-glass) kan logge på. Endre det på Vakt-skjermen; senking krever godkjenning fra en annen person."
+        },
+        "BreakGlassUsers": {
+          "title": "Nødtilgangskontoer (break-glass)",
+          "description": "Kommaseparerte brukernavn som vakten alltid slipper gjennom (all bruk registreres), og som fortsatt kan logge på under nedstenging. Nedstenging krever minst én."
+        },
+        "TrustedClients": {
+          "title": "Klarerte integrasjoner",
+          "description": "Kommaseparerte OAuth-klient-ID-er for integrasjoner, for eksempel en ERP-synkronisering, som vakten slipper gjennom under nedstenging. All bruk registreres."
+        },
+        "PermitMinutes": {
+          "title": "Godkjenning gyldig i (minutter)",
+          "description": "Hvor lenge den som ba om det, kan gjenta en godkjent operasjon, én gang."
+        },
+        "LockdownHours": {
+          "title": "Varighet for nedstenging (timer)",
+          "description": "En nedstenging avsluttes av seg selv etter så mange timer, og nivået går tilbake til Streng."
+        },
+        "LockdownUntil": {
+          "title": "Nedstenging avsluttes",
+          "description": "Angis av vakten når en nedstenging starter; ikke endre den."
+        },
+        "CustomMode": {
+          "title": "Egne regler på",
+          "description": "Settes i Guard-skjermen: hver regel gjør det operatøren valgte; resten som på Guarded. Ikke endre her."
+        },
+        "CustomActions": {
+          "title": "Handlinger for egne regler",
+          "description": "Settes i Guard-skjermen: valgt handling per regel. Ikke endre her."
+        },
+        "SignInPerMinute": {
+          "title": "Påloggingsforsøk per minutt",
+          "description": "Fra Streng og oppover: tillatte påloggingsforsøk med passord per IP-adresse per minutt."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Sikkerhetsendringer per minutt",
+          "description": "Fra Streng og oppover: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
+        }
+      }
+    }
+  }
+}

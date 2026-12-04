@@ -1,0 +1,37 @@
+# Example organization pack: a partner's or customer's own controls.
+# Organization packs add controls with their own id prefix. They can't change Virto's controls;
+# severity, thresholds and disabled controls are overridden in a profile (see ../profiles).
+apiVersion: securityposture.virtocommerce.com/v1
+kind: RulePack
+metadata:
+  id: acme-policies
+  version: 1.0.0
+  publisher: Acme Retail (example)
+  title: Acme security policies
+  requires:
+    module: ">=1.0.0"
+    factsSchema: "1.x"
+controls:
+  - id: ACME-001
+    title: No API key belongs to an administrator
+    category: ApiIntegrations
+    severity: high
+    appliesTo: { asset: apiKey }
+    check:
+      facts: [apiKeys]
+      cel: '!item.ownerIsAdministrator'
+    remediation:
+      kind: guided
+      guidance: Create a service user with only the permissions the integration needs and issue the key to it.
+
+  - id: ACME-002
+    title: The B2B store requires MFA for every organization member
+    category: IdentityAccess
+    severity: high
+    appliesTo: { asset: store, whenModule: VirtoCommerce.MFA, match: { storeId: b2b-store } }
+    check:
+      facts: [stores]
+      cel: item.settings["MultiFactorAuthentication.StoreMode"] == "Enabled"
+    remediation:
+      kind: automatic
+      action: { type: setObjectSetting, objectType: Store, name: MultiFactorAuthentication.StoreMode, value: Enabled }

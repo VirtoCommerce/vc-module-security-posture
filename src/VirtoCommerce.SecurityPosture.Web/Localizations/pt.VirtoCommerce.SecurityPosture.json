@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Abrir a seção Segurança",
+    "security-posture:read": "Ver postura de segurança, achados, conformidade e regras",
+    "security-posture:assess": "Executar uma avaliação",
+    "security-posture:remediate": "Solicitar correções e atribuir achados",
+    "security-posture:approve": "Aprovar ou rejeitar correções e aceitações de risco",
+    "security-posture:accept-risk": "Solicitar uma aceitação de risco",
+    "security-posture:evidence": "Criar e exportar evidências de conformidade",
+    "security-posture:manage": "Gerenciar fontes de regras, pacotes de regras, o perfil e o Laboratório"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture ativado",
+        "description": "Ativa ou desativa as avaliações automáticas: na inicialização, por agendamento, após alterações na plataforma e pelo monitoramento de alterações. As avaliações manuais e as telas de Segurança continuam disponíveis."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Avaliação agendada",
+          "description": "Avalia a instalação por agendamento, além das avaliações após alterações."
+        },
+        "Cron": {
+          "title": "Agendamento da avaliação (cron)",
+          "description": "Quando a avaliação agendada é executada, como uma expressão cron em UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervalo de monitoramento de alterações (minutos)",
+          "description": "Com que frequência configurações, usuários e chaves de API são comparados com a última avaliação para detectar alterações."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Pontuação-meta",
+        "description": "A pontuação que a instalação deve atingir; exibida na visão geral e no resumo semanal."
+      },
+      "RetentionDays": {
+        "title": "Manter histórico (dias)",
+        "description": "Avaliações e registros de tempo do Laboratório mais antigos que isso são removidos (no mínimo 30 dias). Os achados e seu histórico são mantidos para auditorias."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Verificar fontes de regras",
+            "description": "Verifica por agendamento as fontes de regras e de vulnerabilidades em busca de novas versões de regras e avisos."
+          },
+          "Cron": {
+            "title": "Agendamento da verificação de fontes de regras (cron)",
+            "description": "Quando as fontes de regras e de vulnerabilidades são verificadas, como uma expressão cron em UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Emulador do Laboratório",
+          "description": "Permite que administradores coloquem o módulo em cenários emulados para testes e demonstrações. Mantenha-o desativado em produção."
+        },
+        "ActiveScenario": {
+          "title": "Cenário ativo do emulador",
+          "description": "O cenário que as telas de Segurança mostram em vez dos fatos reais; vazio quando nenhum cenário está em execução."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Nível de proteção",
+          "description": "0 Observação: operações protegidas são apenas registradas. 1 Vigilância: escalonamentos de privilégio exigem a aprovação de uma segunda pessoa. 2 Rigor: a maioria das operações arriscadas exige aprovação, e o login e a API de segurança têm limite de taxa. 3 Bloqueio: operações protegidas são bloqueadas e apenas contas de emergência (break-glass) podem fazer login. Altere-o na tela da Guarda; reduzi-lo exige a aprovação de outra pessoa."
+        },
+        "BreakGlassUsers": {
+          "title": "Contas de emergência (break-glass)",
+          "description": "Nomes de usuário separados por vírgula que a Guarda sempre libera (todo uso é registrado) e que ainda podem fazer login durante o Bloqueio. O Bloqueio exige pelo menos um."
+        },
+        "TrustedClients": {
+          "title": "Integrações confiáveis",
+          "description": "IDs de cliente OAuth de integrações, separados por vírgula, como uma sincronização com o ERP, que a Guarda libera abaixo do Bloqueio. Todo uso é registrado."
+        },
+        "PermitMinutes": {
+          "title": "Validade da aprovação (minutos)",
+          "description": "Por quanto tempo o solicitante pode repetir uma operação aprovada, uma vez."
+        },
+        "LockdownHours": {
+          "title": "Duração do Bloqueio (horas)",
+          "description": "O Bloqueio termina sozinho após esse número de horas, e o nível volta para Rigor."
+        },
+        "LockdownUntil": {
+          "title": "Fim do Bloqueio",
+          "description": "Definido pela Guarda quando um Bloqueio começa; não o altere."
+        },
+        "CustomMode": {
+          "title": "Regras personalizadas ativas",
+          "description": "Definido na tela Guard: cada regra faz o que o operador escolheu; o resto como em Guarded. Não altere aqui."
+        },
+        "CustomActions": {
+          "title": "Ações das regras personalizadas",
+          "description": "Definido na tela Guard: a ação escolhida por regra. Não altere aqui."
+        },
+        "SignInPerMinute": {
+          "title": "Tentativas de login por minuto",
+          "description": "A partir de Rigor: tentativas de login com senha permitidas por endereço IP por minuto."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Alterações de segurança por minuto",
+          "description": "A partir de Rigor: alterações em usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
+        }
+      }
+    }
+  }
+}

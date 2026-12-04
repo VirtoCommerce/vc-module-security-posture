@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Ouvrir la section Sécurité",
+    "security-posture:read": "Consulter la posture de sécurité, les constats, la conformité et les règles",
+    "security-posture:assess": "Lancer une évaluation",
+    "security-posture:remediate": "Demander des correctifs et attribuer des constats",
+    "security-posture:approve": "Approuver ou rejeter des correctifs et des acceptations du risque",
+    "security-posture:accept-risk": "Demander une acceptation du risque",
+    "security-posture:evidence": "Créer et exporter des preuves de conformité",
+    "security-posture:manage": "Gérer les sources de règles, les packs de règles, le profil et le Labo"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture est activé",
+        "description": "Active ou désactive les évaluations automatiques : au démarrage, selon une planification, après des modifications de la plateforme et par la surveillance des changements. Les évaluations manuelles et les écrans de sécurité restent disponibles."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Évaluation planifiée",
+          "description": "Évalue l'installation selon une planification, en plus des évaluations après modification."
+        },
+        "Cron": {
+          "title": "Planification des évaluations (cron)",
+          "description": "Moment d'exécution de l'évaluation planifiée, sous forme d'expression cron en UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervalle de surveillance des changements (minutes)",
+          "description": "Fréquence à laquelle les paramètres, utilisateurs et clés API sont comparés à la dernière évaluation pour détecter les changements."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Score cible",
+        "description": "Le score que l'installation doit atteindre ; affiché dans la vue d'ensemble et dans le point hebdomadaire."
+      },
+      "RetentionDays": {
+        "title": "Conservation de l'historique (jours)",
+        "description": "Les évaluations et chronométrages du Labo plus anciens sont supprimés (30 jours minimum). Les constats et leur historique sont conservés pour les audits."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Vérifier les sources de règles",
+            "description": "Vérifie selon une planification les sources de règles et de vulnérabilités pour détecter de nouvelles versions de règles et de nouveaux avis."
+          },
+          "Cron": {
+            "title": "Planification de la vérification des sources de règles (cron)",
+            "description": "Moment de vérification des sources de règles et de vulnérabilités, sous forme d'expression cron en UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Émulateur du Labo",
+          "description": "Permet aux administrateurs de placer le module dans des scénarios émulés pour les tests et les démos. À laisser désactivé en production."
+        },
+        "ActiveScenario": {
+          "title": "Scénario d'émulation actif",
+          "description": "Le scénario que les écrans de sécurité affichent à la place des faits réels ; vide lorsqu'aucun scénario n'est en cours."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Niveau du gardien",
+          "description": "0 Observation : les opérations surveillées sont seulement journalisées. 1 Protégé : les élévations de privilèges nécessitent l'approbation d'une deuxième personne. 2 Strict : la plupart des opérations risquées nécessitent une approbation, et la connexion ainsi que l'API de sécurité sont limitées en débit. 3 Verrouillage : les opérations surveillées sont bloquées et seuls les comptes d'urgence (break-glass) peuvent se connecter. Modifiez-le sur l'écran du gardien ; l'abaisser nécessite l'approbation d'une autre personne."
+        },
+        "BreakGlassUsers": {
+          "title": "Comptes d'urgence (break-glass)",
+          "description": "Noms d'utilisateur séparés par des virgules que le gardien laisse toujours passer (chaque utilisation est journalisée) et qui peuvent encore se connecter pendant un verrouillage. Le verrouillage en exige au moins un."
+        },
+        "TrustedClients": {
+          "title": "Intégrations de confiance",
+          "description": "ID de clients OAuth séparés par des virgules pour les intégrations, comme une synchronisation ERP, que le gardien laisse passer en dessous du verrouillage. Chaque utilisation est journalisée."
+        },
+        "PermitMinutes": {
+          "title": "Validité de l'approbation (minutes)",
+          "description": "Durée pendant laquelle le demandeur peut répéter une opération approuvée, une seule fois."
+        },
+        "LockdownHours": {
+          "title": "Durée du verrouillage (heures)",
+          "description": "Un verrouillage prend fin automatiquement après ce nombre d'heures, et le niveau revient à Strict."
+        },
+        "LockdownUntil": {
+          "title": "Fin du verrouillage",
+          "description": "Défini par le gardien au démarrage d'un verrouillage ; ne le modifiez pas."
+        },
+        "CustomMode": {
+          "title": "Règles personnalisées actives",
+          "description": "Défini dans l'écran Guard : chaque règle fait ce que l'opérateur a choisi ; le reste comme en Guarded. Ne le modifiez pas ici."
+        },
+        "CustomActions": {
+          "title": "Actions des règles personnalisées",
+          "description": "Défini dans l'écran Guard : l'action choisie par règle. Ne la modifiez pas ici."
+        },
+        "SignInPerMinute": {
+          "title": "Tentatives de connexion par minute",
+          "description": "À partir de Strict : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Modifications de sécurité par minute",
+          "description": "À partir de Strict : modifications des utilisateurs, rôles, clés API et applications autorisées par utilisateur et par minute."
+        }
+      }
+    }
+  }
+}

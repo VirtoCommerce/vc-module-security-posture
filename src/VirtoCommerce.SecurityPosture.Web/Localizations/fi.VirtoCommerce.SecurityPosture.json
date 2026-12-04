@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Avaa Tietoturva-osio",
+    "security-posture:read": "Näytä tietoturvan tila, havainnot, vaatimustenmukaisuus ja säännöt",
+    "security-posture:assess": "Suorita arviointi",
+    "security-posture:remediate": "Pyydä korjauksia ja nimeä havaintoja",
+    "security-posture:approve": "Hyväksy tai hylkää korjauksia ja riskin hyväksyntöjä",
+    "security-posture:accept-risk": "Pyydä riskin hyväksyntää",
+    "security-posture:evidence": "Luo ja vie vaatimustenmukaisuuden näyttöä",
+    "security-posture:manage": "Hallitse sääntölähteitä, sääntöpaketteja, profiilia ja Labia"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture on käytössä",
+        "description": "Ottaa automaattiset arvioinnit käyttöön tai pois käytöstä: käynnistyksen yhteydessä, ajastetusti, alustan muutosten jälkeen ja muutosvalvonnan kautta. Manuaaliset arvioinnit ja Tietoturva-näkymät pysyvät käytettävissä."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Ajastettu arviointi",
+          "description": "Arvioi asennuksen ajastetusti muutosten jälkeisten arviointien lisäksi."
+        },
+        "Cron": {
+          "title": "Arvioinnin ajastus (cron)",
+          "description": "Milloin ajastettu arviointi suoritetaan, cron-lausekkeena UTC-ajassa."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Muutosvalvonnan väli (minuuttia)",
+          "description": "Kuinka usein asetuksia, käyttäjiä ja API-avaimia verrataan viimeisimpään arviointiin muutosten havaitsemiseksi."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Tavoitepisteet",
+        "description": "Pistemäärä, joka asennuksen tulisi saavuttaa; näytetään yleiskatsauksessa ja viikkokatsauksessa."
+      },
+      "RetentionDays": {
+        "title": "Säilytä historia (päivää)",
+        "description": "Tätä vanhemmat arvioinnit ja Labin ajoitustiedot poistetaan (vähintään 30 päivää). Havainnot ja niiden historia säilytetään auditointeja varten."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Tarkista sääntölähteet",
+            "description": "Tarkistaa sääntölähteet ja haavoittuvuuslähteet ajastetusti uusien sääntöversioiden ja tietoturvatiedotteiden varalta."
+          },
+          "Cron": {
+            "title": "Sääntölähteiden tarkistuksen ajastus (cron)",
+            "description": "Milloin sääntölähteet ja haavoittuvuuslähteet tarkistetaan, cron-lausekkeena UTC-ajassa."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab-emulaattori",
+          "description": "Antaa ylläpitäjien asettaa moduulin emuloituihin skenaarioihin testejä ja esittelyjä varten. Pidä se pois päältä tuotannossa."
+        },
+        "ActiveScenario": {
+          "title": "Aktiivinen emulaattoriskenaario",
+          "description": "Skenaario, jonka Tietoturva-näkymät näyttävät todellisten tietojen sijaan; tyhjä, kun mikään skenaario ei ole käynnissä."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Vahdin taso",
+          "description": "0 Tarkkailu: valvotut toiminnot vain kirjataan. 1 Suojattu: käyttöoikeuksien korotukset vaativat toisen henkilön hyväksynnän. 2 Tiukka: useimmat riskialttiit toiminnot vaativat hyväksynnän, ja kirjautumisella ja tietoturva-API:lla on käyttörajoitus. 3 Täyssulku: valvotut toiminnot estetään ja vain hätäkäyttötilit (break-glass) voivat kirjautua. Muuta tasoa Vahti-näkymässä; laskeminen vaatii toisen henkilön hyväksynnän."
+        },
+        "BreakGlassUsers": {
+          "title": "Hätäkäyttötilit (break-glass)",
+          "description": "Pilkuilla erotetut käyttäjänimet, jotka vahti päästää aina läpi (jokainen käyttökerta kirjataan) ja jotka voivat kirjautua myös täyssulun aikana. Täyssulku vaatii vähintään yhden."
+        },
+        "TrustedClients": {
+          "title": "Luotetut integraatiot",
+          "description": "Pilkuilla erotetut integraatioiden OAuth-asiakastunnukset, kuten ERP-synkronointi, jotka vahti päästää läpi täyssulkua alemmilla tasoilla. Jokainen käyttökerta kirjataan."
+        },
+        "PermitMinutes": {
+          "title": "Hyväksynnän voimassaolo (minuuttia)",
+          "description": "Kuinka kauan pyytäjä voi toistaa hyväksytyn toiminnon, kerran."
+        },
+        "LockdownHours": {
+          "title": "Täyssulun kesto (tuntia)",
+          "description": "Täyssulku päättyy itsestään näin monen tunnin jälkeen, ja taso palaa tasolle Tiukka."
+        },
+        "LockdownUntil": {
+          "title": "Täyssulku päättyy",
+          "description": "Vahti asettaa tämän, kun täyssulku alkaa; älä muuta sitä."
+        },
+        "CustomMode": {
+          "title": "Omat säännöt käytössä",
+          "description": "Asetetaan Guard-näkymässä: jokainen sääntö toimii operaattorin valinnan mukaan; muu kuten Guarded-tasolla. Älä muuta tässä."
+        },
+        "CustomActions": {
+          "title": "Omien sääntöjen toiminnot",
+          "description": "Asetetaan Guard-näkymässä: valittu toiminto säännöittäin. Älä muuta tässä."
+        },
+        "SignInPerMinute": {
+          "title": "Kirjautumisyrityksiä minuutissa",
+          "description": "Tasolta Tiukka ylöspäin: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Tietoturvamuutoksia minuutissa",
+          "description": "Tasolta Tiukka ylöspäin: sallitut muutokset käyttäjiin, rooleihin, API-avaimiin ja sovelluksiin käyttäjää kohden minuutissa."
+        }
+      }
+    }
+  }
+}

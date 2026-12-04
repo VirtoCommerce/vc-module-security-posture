@@ -1,0 +1,97 @@
+{
+  "remote": { "name": "security_posture_admin", "exposed": "./Module" },
+  "contributions": {
+    "menuSections": [
+      {
+        "id": "security",
+        "title": "Security",
+        "titleKey": "SECURITY_POSTURE.MENU.SECTION",
+        "icon": "lucide-shield-check",
+        "priority": 550,
+        "permission": "security-posture:access"
+      }
+    ],
+    "menu": [
+      {
+        "id": "securityPostureOverview",
+        "sectionId": "security",
+        "title": "Security posture",
+        "titleKey": "SECURITY_POSTURE.MENU.OVERVIEW",
+        "icon": "lucide-gauge",
+        "route": "/security-posture",
+        "permission": "security-posture:read",
+        "priority": 10
+      },
+      {
+        "id": "securityPostureFindings",
+        "sectionId": "security",
+        "title": "Findings",
+        "titleKey": "SECURITY_POSTURE.MENU.FINDINGS",
+        "icon": "lucide-shield-alert",
+        "route": "/security-findings",
+        "permission": "security-posture:read",
+        "priority": 20
+      },
+      {
+        "id": "securityPostureMyFindings",
+        "sectionId": "security",
+        "title": "My findings",
+        "titleKey": "SECURITY_POSTURE.MENU.MY_FINDINGS",
+        "icon": "lucide-user-check",
+        "route": "/security-my-findings",
+        "permission": "security-posture:read",
+        "priority": 15
+      },
+      {
+        "id": "securityPostureApprovals",
+        "sectionId": "security",
+        "title": "Approvals",
+        "titleKey": "SECURITY_POSTURE.MENU.APPROVALS",
+        "icon": "lucide-badge-check",
+        "route": "/security-approvals",
+        "permission": "security-posture:read",
+        "priority": 30
+      },
+      {
+        "id": "securityPostureGuard",
+        "sectionId": "security",
+        "title": "Guard",
+        "titleKey": "SECURITY_POSTURE.MENU.GUARD",
+        "icon": "lucide-shield-half",
+        "route": "/security-guard",
+        "permission": "security-posture:read",
+        "priority": 35
+      },
+      {
+        "id": "securityPostureCompliance",
+        "sectionId": "security",
+        "title": "Compliance",
+        "titleKey": "SECURITY_POSTURE.MENU.COMPLIANCE",
+        "icon": "lucide-clipboard-check",
+        "route": "/security-compliance",
+        "permission": "security-posture:read",
+        "priority": 40
+      },
+      {
+        "id": "securityPostureRules",
+        "sectionId": "security",
+        "title": "Rules",
+        "titleKey": "SECURITY_POSTURE.MENU.RULES",
+        "icon": "lucide-book-check",
+        "route": "/security-rules",
+        "permission": "security-posture:read",
+        "priority": 50
+      },
+      {
+        "id": "securityPostureLab",
+        "sectionId": "security",
+        "title": "Lab",
+        "titleKey": "SECURITY_POSTURE.MENU.LAB",
+        "icon": "lucide-flask-conical",
+        "route": "/security-lab",
+        "permission": "security-posture:manage",
+        "priority": 60
+      }
+    ]
+  }
+}

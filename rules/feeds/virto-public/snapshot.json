@@ -1,0 +1,15 @@
+{
+  "signed": {
+    "_type": "snapshot",
+    "version": 1,
+    "expires": "2026-12-08T06:37:07Z",
+    "meta": {
+      "targets.json": {
+        "version": 1,
+        "hashes": {
+          "sha256": "a30df131acfe43428e0c44acd28a542578e76c0539e91c0287a252a130b3b6a0"
+        }
+      }
+    }
+  }
+}

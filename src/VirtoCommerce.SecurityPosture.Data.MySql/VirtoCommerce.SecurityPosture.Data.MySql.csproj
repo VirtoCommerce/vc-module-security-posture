@@ -11,9 +11,18 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="VirtoCommerce.Platform.Data.MySql" Version="3.1007.29" />
+    <PackageReference Include="VirtoCommerce.Platform.Data.MySql" Version="3.1107.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Data\VirtoCommerce.SecurityPosture.Data.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- EF Core generated migrations: kept out of SonarCloud analysis -->
+    <Compile Update="Migrations\**\*.cs">
+      <SonarQubeExclude>true</SonarQubeExclude>
+    </Compile>
+    <SonarQubeSetting Include="sonar.exclusions">
+      <Value>**/Migrations/**</Value>
+    </SonarQubeSetting>
   </ItemGroup>
 </Project>

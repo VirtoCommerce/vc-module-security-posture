@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Bereich „Sicherheit“ öffnen",
+    "security-posture:read": "Sicherheitslage, Befunde, Compliance und Regeln anzeigen",
+    "security-posture:assess": "Eine Bewertung ausführen",
+    "security-posture:remediate": "Korrekturen anfordern und Befunde zuweisen",
+    "security-posture:approve": "Korrekturen und Risikoakzeptanzen genehmigen oder ablehnen",
+    "security-posture:accept-risk": "Eine Risikoakzeptanz anfordern",
+    "security-posture:evidence": "Compliance-Nachweise erstellen und exportieren",
+    "security-posture:manage": "Regelquellen, Regelpakete, das Profil und das Labor verwalten"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture ist aktiviert",
+        "description": "Schaltet automatische Bewertungen ein oder aus: beim Start, nach Zeitplan, nach Plattformänderungen und durch die Änderungsüberwachung. Manuelle Bewertungen und die Sicherheitsbildschirme bleiben verfügbar."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Geplante Bewertung",
+          "description": "Bewertet die Installation nach Zeitplan, zusätzlich zu den Bewertungen nach Änderungen."
+        },
+        "Cron": {
+          "title": "Bewertungszeitplan (Cron)",
+          "description": "Wann die geplante Bewertung läuft, als Cron-Ausdruck in UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervall der Änderungsüberwachung (Minuten)",
+          "description": "Wie oft Einstellungen, Benutzer und API-Schlüssel mit der letzten Bewertung verglichen werden, um Änderungen zu erkennen."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Ziel-Score",
+        "description": "Der Score, den die Installation erreichen soll; wird in der Übersicht und im Wochenbericht angezeigt."
+      },
+      "RetentionDays": {
+        "title": "Verlauf aufbewahren (Tage)",
+        "description": "Ältere Bewertungen und Zeitmessungen aus dem Labor werden entfernt (mindestens 30 Tage). Befunde und ihr Verlauf bleiben für Audits erhalten."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Regelquellen prüfen",
+            "description": "Prüft Regelquellen und Schwachstellenquellen nach Zeitplan auf neue Regelversionen und Advisories."
+          },
+          "Cron": {
+            "title": "Zeitplan für die Prüfung der Regelquellen (Cron)",
+            "description": "Wann Regelquellen und Schwachstellenquellen geprüft werden, als Cron-Ausdruck in UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Labor-Emulator",
+          "description": "Ermöglicht Administratoren, das Modul für Tests und Demos in emulierte Szenarien zu versetzen. In der Produktion deaktiviert lassen."
+        },
+        "ActiveScenario": {
+          "title": "Aktives Emulator-Szenario",
+          "description": "Das Szenario, das die Sicherheitsbildschirme anstelle realer Fakten anzeigen; leer, wenn kein Szenario läuft."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Wächterstufe",
+          "description": "0 Beobachten: Überwachte Vorgänge werden nur protokolliert. 1 Geschützt: Rechteausweitungen erfordern die Genehmigung einer zweiten Person. 2 Streng: Die meisten riskanten Vorgänge erfordern eine Genehmigung, und Anmeldung sowie Sicherheits-API sind ratenbegrenzt. 3 Lockdown: Überwachte Vorgänge werden blockiert, und nur Notfallkonten (Break-Glass) können sich anmelden. Ändern Sie die Stufe auf dem Wächter-Bildschirm; eine Absenkung erfordert die Genehmigung einer anderen Person."
+        },
+        "BreakGlassUsers": {
+          "title": "Notfallkonten (Break-Glass)",
+          "description": "Kommagetrennte Benutzernamen, die der Wächter immer durchlässt (jede Verwendung wird protokolliert) und die sich auch im Lockdown anmelden können. Für einen Lockdown ist mindestens einer erforderlich."
+        },
+        "TrustedClients": {
+          "title": "Vertrauenswürdige Integrationen",
+          "description": "Kommagetrennte OAuth-Client-IDs von Integrationen, etwa einer ERP-Synchronisierung, die der Wächter unterhalb des Lockdowns durchlässt. Jede Verwendung wird protokolliert."
+        },
+        "PermitMinutes": {
+          "title": "Genehmigung gültig für (Minuten)",
+          "description": "Wie lange die anfragende Person einen genehmigten Vorgang einmal wiederholen darf."
+        },
+        "LockdownHours": {
+          "title": "Dauer des Lockdowns (Stunden)",
+          "description": "Ein Lockdown endet nach dieser Anzahl von Stunden von selbst, und die Stufe kehrt zu Streng zurück."
+        },
+        "LockdownUntil": {
+          "title": "Ende des Lockdowns",
+          "description": "Wird vom Wächter beim Start eines Lockdowns gesetzt; nicht ändern."
+        },
+        "CustomMode": {
+          "title": "Eigene Regeln aktiv",
+          "description": "Wird in der Guard-Ansicht gesetzt: Jede Regel tut, was der Bediener gewählt hat; der Rest wie bei Guarded. Hier nicht ändern."
+        },
+        "CustomActions": {
+          "title": "Aktionen eigener Regeln",
+          "description": "Wird in der Guard-Ansicht gesetzt: die gewählte Aktion je Regel. Hier nicht ändern."
+        },
+        "SignInPerMinute": {
+          "title": "Anmeldeversuche pro Minute",
+          "description": "Ab Streng: zulässige Anmeldeversuche mit Passwort pro IP-Adresse und Minute."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Sicherheitsänderungen pro Minute",
+          "description": "Ab Streng: zulässige Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
+        }
+      }
+    }
+  }
+}

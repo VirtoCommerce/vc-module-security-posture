@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "セキュリティセクションを開く",
+    "security-posture:read": "セキュリティ態勢、検出事項、コンプライアンス、ルールを表示",
+    "security-posture:assess": "評価を実行",
+    "security-posture:remediate": "修正をリクエストし、検出事項を割り当てる",
+    "security-posture:approve": "修正とリスク受容を承認または却下",
+    "security-posture:accept-risk": "リスク受容をリクエスト",
+    "security-posture:evidence": "コンプライアンスのエビデンスを作成およびエクスポート",
+    "security-posture:manage": "ルールソース、ルールパック、プロファイル、ラボを管理"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture を有効にする",
+        "description": "起動時、スケジュール、プラットフォームの変更後、変更監視による自動評価のオン/オフを切り替えます。手動評価とセキュリティ画面は引き続き利用できます。"
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "スケジュール評価",
+          "description": "変更後の評価に加えて、スケジュールに従ってインストールを評価します。"
+        },
+        "Cron": {
+          "title": "評価スケジュール（cron）",
+          "description": "スケジュール評価の実行タイミングを UTC の cron 式で指定します。"
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "変更監視の間隔（分）",
+          "description": "設定、ユーザー、API キーを前回の評価と比較して変更を検出する頻度です。"
+        }
+      },
+      "ScoreTarget": {
+        "title": "目標スコア",
+        "description": "インストールが到達すべきスコアです。概要と週次ブリーフに表示されます。"
+      },
+      "RetentionDays": {
+        "title": "履歴の保持期間（日）",
+        "description": "これより古い評価とラボの計測記録は削除されます（最低 30 日）。検出事項とその履歴は監査のために保持されます。"
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "ルールソースを確認",
+            "description": "ルールソースと脆弱性ソースをスケジュールに従って確認し、新しいルールバージョンとアドバイザリを取得します。"
+          },
+          "Cron": {
+            "title": "ルールソース確認スケジュール（cron）",
+            "description": "ルールソースと脆弱性ソースを確認するタイミングを UTC の cron 式で指定します。"
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "ラボエミュレーター",
+          "description": "管理者がテストやデモのためにモジュールをエミュレートされたシナリオに切り替えられるようにします。本番環境ではオフにしてください。"
+        },
+        "ActiveScenario": {
+          "title": "有効なエミュレーターシナリオ",
+          "description": "セキュリティ画面が実際のファクトの代わりに表示するシナリオです。シナリオが実行されていない場合は空です。"
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "ガードレベル",
+          "description": "0 監視: 保護対象の操作は記録されるだけです。1 警戒: 権限昇格には 2 人目の承認が必要です。2 厳格: リスクの高い操作のほとんどに承認が必要で、サインインとセキュリティ API にはレート制限がかかります。3 ロックダウン: 保護対象の操作はブロックされ、サインインできるのは緊急アクセス用アカウント（break-glass）だけです。ガード画面で変更します。レベルを下げるには別の担当者の承認が必要です。"
+        },
+        "BreakGlassUsers": {
+          "title": "緊急アクセス用アカウント（break-glass）",
+          "description": "ガードが常に通過を許可し（使用はすべて記録されます）、ロックダウン中もサインインできるユーザー名をカンマ区切りで指定します。ロックダウンには 1 つ以上が必要です。"
+        },
+        "TrustedClients": {
+          "title": "信頼済みの連携",
+          "description": "ERP 同期など、ロックダウン未満のレベルでガードが通過を許可する連携の OAuth クライアント ID をカンマ区切りで指定します。使用はすべて記録されます。"
+        },
+        "PermitMinutes": {
+          "title": "承認の有効期間（分）",
+          "description": "依頼者が承認済みの操作を 1 回だけ再実行できる期間です。"
+        },
+        "LockdownHours": {
+          "title": "ロックダウンの長さ（時間）",
+          "description": "ロックダウンはこの時間が経過すると自動で終了し、レベルは厳格に戻ります。"
+        },
+        "LockdownUntil": {
+          "title": "ロックダウンの終了時刻",
+          "description": "ロックダウンの開始時にガードが設定します。変更しないでください。"
+        },
+        "CustomMode": {
+          "title": "カスタムルール有効",
+          "description": "Guard 画面で設定します。各ルールはオペレーターが選んだ動作をし、それ以外は Guarded と同じです。ここでは変更しないでください。"
+        },
+        "CustomActions": {
+          "title": "カスタムルールの動作",
+          "description": "Guard 画面で設定します。ルールごとに選んだ動作です。ここでは変更しないでください。"
+        },
+        "SignInPerMinute": {
+          "title": "1 分あたりのサインイン試行回数",
+          "description": "厳格以上: IP アドレスごとに 1 分間に許可されるパスワードでのサインイン試行回数です。"
+        },
+        "SecurityApiPerMinute": {
+          "title": "1 分あたりのセキュリティ変更数",
+          "description": "厳格以上: ユーザーごとに 1 分間に許可される、ユーザー、ロール、API キー、アプリケーションへの変更数です。"
+        }
+      }
+    }
+  }
+}

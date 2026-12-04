@@ -1,23 +1,107 @@
 {
-  "security-posture": {
-    "blades": {
-      "hello-world": {
-        "title": "Hello world blade"
-      }
-    }
-  },
   "permissions": {
-    "security-posture:access": "Open Security Posture menu",
-    "security-posture:create": "Create Security Posture related data",
-    "security-posture:read": "View Security Posture related data",
-    "security-posture:update": "Update Security Posture related data",
-    "security-posture:delete": "Delete Security Posture related data"
+    "security-posture:access": "Open the Security section",
+    "security-posture:read": "View security posture, findings, compliance and rules",
+    "security-posture:assess": "Run an assessment",
+    "security-posture:remediate": "Request fixes and assign findings",
+    "security-posture:approve": "Approve or reject fixes and risk acceptances",
+    "security-posture:accept-risk": "Request a risk acceptance",
+    "security-posture:evidence": "Create and export compliance evidence",
+    "security-posture:manage": "Manage rule sources, rule packs, the profile and the Lab"
   },
   "settings": {
     "SecurityPosture": {
       "Enabled": {
-        "title": "Security Posture Enabled",
-        "description": "Security Posture Enabled setting"
+        "title": "Security Posture is on",
+        "description": "Turns automatic assessments on or off: on start-up, on a schedule, after platform changes and by the change watch. Manual assessments and the Security screens stay available."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Scheduled assessment",
+          "description": "Assesses the installation on a schedule, in addition to assessments after changes."
+        },
+        "Cron": {
+          "title": "Assessment schedule (cron)",
+          "description": "When the scheduled assessment runs, as a cron expression in UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Change watch interval (minutes)",
+          "description": "How often settings, users and API keys are compared with the last assessment to catch changes."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Target score",
+        "description": "The score the installation should reach; shown on the overview and in the weekly brief."
+      },
+      "RetentionDays": {
+        "title": "Keep history (days)",
+        "description": "Assessments and Lab timing records older than this are removed (at least 30 days). Findings and their history are kept for audits."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Check rule sources",
+            "description": "Checks rule sources and vulnerability sources on a schedule for new rule versions and advisories."
+          },
+          "Cron": {
+            "title": "Rule source check schedule (cron)",
+            "description": "When rule sources and vulnerability sources are checked, as a cron expression in UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab emulator",
+          "description": "Lets administrators put the module into emulated scenarios for tests and demos. Keep it off in production."
+        },
+        "ActiveScenario": {
+          "title": "Active emulator scenario",
+          "description": "The scenario the Security screens show instead of real facts; empty when no scenario runs."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Guard level",
+          "description": "0 Observe: guarded operations are only recorded. 1 Guarded: privilege escalations need a second person's approval. 2 Strict: most risky operations need approval and sign-in and the security API are rate limited. 3 Lockdown: guarded operations are blocked and only break-glass accounts can sign in. Change it on the Guard screen; lowering it needs another person's approval."
+        },
+        "BreakGlassUsers": {
+          "title": "Break-glass accounts",
+          "description": "Comma-separated user names that the guard always lets through (every use is recorded) and that can still sign in during lockdown. Lockdown needs at least one."
+        },
+        "TrustedClients": {
+          "title": "Trusted integrations",
+          "description": "Comma-separated OAuth client ids of integrations, such as an ERP sync, that the guard lets through below lockdown. Every use is recorded."
+        },
+        "PermitMinutes": {
+          "title": "Approval valid for (minutes)",
+          "description": "How long the requester may repeat an approved operation, once."
+        },
+        "LockdownHours": {
+          "title": "Lockdown length (hours)",
+          "description": "A lockdown ends on its own after this many hours, and the level goes back to Strict."
+        },
+        "LockdownUntil": {
+          "title": "Lockdown ends",
+          "description": "Set by the guard when a lockdown starts; don't change it."
+        },
+        "CustomMode": {
+          "title": "Custom rules on",
+          "description": "Set on the Guard screen: each guard rule does what the operator chose; the rest works as at Guarded. Don't change it here."
+        },
+        "CustomActions": {
+          "title": "Custom rule actions",
+          "description": "Set on the Guard screen: the action chosen per rule. Don't change it here."
+        },
+        "SignInPerMinute": {
+          "title": "Sign-in attempts per minute",
+          "description": "From Strict up: password sign-in attempts allowed per IP address per minute."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Security changes per minute",
+          "description": "From Strict up: changes to users, roles, API keys and applications allowed per user per minute."
+        }
       }
     }
   }

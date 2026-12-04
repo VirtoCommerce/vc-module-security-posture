@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Abrir la sección Seguridad",
+    "security-posture:read": "Ver la postura de seguridad, los hallazgos, el cumplimiento y las reglas",
+    "security-posture:assess": "Ejecutar una evaluación",
+    "security-posture:remediate": "Solicitar correcciones y asignar hallazgos",
+    "security-posture:approve": "Aprobar o rechazar correcciones y aceptaciones del riesgo",
+    "security-posture:accept-risk": "Solicitar una aceptación del riesgo",
+    "security-posture:evidence": "Crear y exportar evidencias de cumplimiento",
+    "security-posture:manage": "Gestionar las fuentes de reglas, los paquetes de reglas, el perfil y el Laboratorio"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture está activado",
+        "description": "Activa o desactiva las evaluaciones automáticas: al iniciar, según una programación, tras cambios en la plataforma y mediante la vigilancia de cambios. Las evaluaciones manuales y las pantallas de seguridad siguen disponibles."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Evaluación programada",
+          "description": "Evalúa la instalación según una programación, además de las evaluaciones tras cambios."
+        },
+        "Cron": {
+          "title": "Programación de la evaluación (cron)",
+          "description": "Cuándo se ejecuta la evaluación programada, como expresión cron en UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervalo de vigilancia de cambios (minutos)",
+          "description": "Con qué frecuencia se comparan la configuración, los usuarios y las claves de API con la última evaluación para detectar cambios."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Puntuación objetivo",
+        "description": "La puntuación que debe alcanzar la instalación; se muestra en la vista general y en el resumen semanal."
+      },
+      "RetentionDays": {
+        "title": "Conservar historial (días)",
+        "description": "Se eliminan las evaluaciones y los registros de tiempos del Laboratorio más antiguos (como mínimo 30 días). Los hallazgos y su historial se conservan para auditorías."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Comprobar fuentes de reglas",
+            "description": "Comprueba según una programación las fuentes de reglas y de vulnerabilidades en busca de nuevas versiones de reglas y avisos."
+          },
+          "Cron": {
+            "title": "Programación de la comprobación de fuentes de reglas (cron)",
+            "description": "Cuándo se comprueban las fuentes de reglas y de vulnerabilidades, como expresión cron en UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Emulador del Laboratorio",
+          "description": "Permite a los administradores poner el módulo en escenarios emulados para pruebas y demostraciones. Manténgalo desactivado en producción."
+        },
+        "ActiveScenario": {
+          "title": "Escenario activo del emulador",
+          "description": "El escenario que muestran las pantallas de seguridad en lugar de los hechos reales; vacío cuando no hay ningún escenario en ejecución."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Nivel del guardián",
+          "description": "0 Observar: las operaciones vigiladas solo se registran. 1 Protegido: las elevaciones de privilegios requieren la aprobación de una segunda persona. 2 Estricto: la mayoría de las operaciones de riesgo requieren aprobación, y el inicio de sesión y la API de seguridad tienen límite de frecuencia. 3 Bloqueo total: las operaciones vigiladas se bloquean y solo las cuentas de emergencia (break-glass) pueden iniciar sesión. Cámbielo en la pantalla del guardián; bajarlo requiere la aprobación de otra persona."
+        },
+        "BreakGlassUsers": {
+          "title": "Cuentas de emergencia (break-glass)",
+          "description": "Nombres de usuario separados por comas a los que el guardián siempre deja pasar (cada uso queda registrado) y que pueden seguir iniciando sesión durante el bloqueo total. El bloqueo total requiere al menos uno."
+        },
+        "TrustedClients": {
+          "title": "Integraciones de confianza",
+          "description": "ID de cliente OAuth separados por comas de integraciones, como una sincronización con el ERP, a las que el guardián deja pasar por debajo del bloqueo total. Cada uso queda registrado."
+        },
+        "PermitMinutes": {
+          "title": "Validez de la aprobación (minutos)",
+          "description": "Cuánto tiempo puede el solicitante repetir una operación aprobada, una sola vez."
+        },
+        "LockdownHours": {
+          "title": "Duración del bloqueo total (horas)",
+          "description": "Un bloqueo total termina por sí solo tras este número de horas y el nivel vuelve a Estricto."
+        },
+        "LockdownUntil": {
+          "title": "Fin del bloqueo total",
+          "description": "Lo establece el guardián cuando empieza un bloqueo total; no lo cambie."
+        },
+        "CustomMode": {
+          "title": "Reglas propias activas",
+          "description": "Se ajusta en la pantalla Guard: cada regla hace lo que eligió el operador; el resto como en Guarded. No lo cambie aquí."
+        },
+        "CustomActions": {
+          "title": "Acciones de reglas propias",
+          "description": "Se ajusta en la pantalla Guard: la acción elegida por regla. No lo cambie aquí."
+        },
+        "SignInPerMinute": {
+          "title": "Intentos de inicio de sesión por minuto",
+          "description": "A partir de Estricto: intentos de inicio de sesión con contraseña permitidos por dirección IP y minuto."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Cambios de seguridad por minuto",
+          "description": "A partir de Estricto: cambios en usuarios, roles, claves de API y aplicaciones permitidos por usuario y minuto."
+        }
+      }
+    }
+  }
+}

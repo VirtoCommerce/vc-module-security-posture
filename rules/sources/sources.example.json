@@ -1,0 +1,59 @@
+{
+  "$comment": "Rule sources of one installation. Until hosting is decided every source points to a local folder or file; the module reads file: and https: locations the same way.",
+  "sources": [
+    {
+      "id": "builtin",
+      "kind": "rulePack",
+      "location": "embedded:vc-best-practices",
+      "trust": "module-package",
+      "activation": "with-module",
+      "priority": 100
+    },
+    {
+      "id": "virto-public",
+      "kind": "feed",
+      "location": "file:./feeds/virto-public/",
+      "futureLocation": "https://<to be decided>/security-posture/feed/",
+      "trust": { "root": "feeds/virto-public/root.json" },
+      "schedule": "PT1H",
+      "activation": { "advisories": "automatic", "rules": "approval" },
+      "priority": 90
+    },
+    {
+      "id": "virto-private",
+      "kind": "feed",
+      "location": "file:./feeds/virto-private/",
+      "credentials": { "type": "licenseToken", "setting": "SecurityPosture.Feeds.VirtoPrivate.Token" },
+      "trust": { "root": "feeds/virto-private/root.json" },
+      "schedule": "PT1H",
+      "activation": { "advisories": "automatic", "rules": "approval" },
+      "priority": 80,
+      "enabled": false
+    },
+    {
+      "id": "osv",
+      "kind": "osv",
+      "location": "file:./advisories/osv/",
+      "futureLocation": "https://api.osv.dev/v1/querybatch",
+      "ecosystem": "NuGet",
+      "schedule": "PT6H",
+      "activation": "automatic"
+    },
+    {
+      "id": "kev",
+      "kind": "kev",
+      "location": "file:./advisories/kev/kev-example.json",
+      "futureLocation": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "schedule": "P1D",
+      "activation": "automatic"
+    },
+    {
+      "id": "acme",
+      "kind": "rulePack",
+      "location": "file:./packs/org-example.yaml",
+      "trust": { "keyId": "acme-2026", "publicKey": "<organization's public key>" },
+      "activation": "approval",
+      "priority": 50
+    }
+  ]
+}

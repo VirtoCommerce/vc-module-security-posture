@@ -1,0 +1,142 @@
+{
+  "$comment": "Example fact snapshot of a hardened Production installation: every control in vc-best-practices passes except VC-DATA-001 (needs a platform change) and VC-SC-001 if an advisory matches. Made-up values.",
+  "factsSchema": "1.0",
+  "takenAt": "2026-12-01T09:00:00Z",
+  "installation": {
+    "environment": "Production",
+    "platformVersion": "3.1108.0",
+    "allowedHosts": "admin.example.com;api.example.com"
+  },
+  "configuration": {
+    "swaggerEnabled": false,
+    "graphQLPlaygroundEnabled": false,
+    "crudMaxResultWindow": 10000,
+    "refreshProbingFolderOnStart": false,
+    "demoCredentialsSet": false,
+    "privateKeyPasswordIsDefault": false
+  },
+  "endpoints": {
+    "docs": {
+      "status": 404
+    }
+  },
+  "identity": {
+    "passwordLoginEnabled": true,
+    "password": {
+      "requiredLength": 12,
+      "requireDigit": true,
+      "history": 4,
+      "requireNonAlphanumeric": true,
+      "maxAgeDays": 180
+    },
+    "lockout": {
+      "maxFailedAttempts": 5,
+      "durationMinutes": 30,
+      "autoLockInactive": true,
+      "inactiveDays": 90
+    },
+    "seededAdmin": {
+      "exists": false,
+      "passwordChanged": false
+    },
+    "administratorCount": 3,
+    "backofficeUsers": 6,
+    "backofficeLockoutDisabled": 0,
+    "inactiveBackofficeUsers90": 0,
+    "users": 30
+  },
+  "sessions": {
+    "cookieIdleMinutes": 15,
+    "slidingExpiration": true
+  },
+  "settings": {
+    "global": {
+      "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 365,
+      "MultiFactorAuthentication.Enabled": true
+    }
+  },
+  "modules": {
+    "VirtoCommerce.MFA": "3.1007.0",
+    "VirtoCommerce.MCP": "3.1010.0",
+    "VirtoCommerce.Catalog": "3.1010.0",
+    "VirtoCommerce.Store": "3.1008.0"
+  },
+  "packages": [
+    {
+      "name": "VirtoCommerce.CatalogModule.Core",
+      "version": "3.1010.0",
+      "module": "VirtoCommerce.Catalog"
+    },
+    {
+      "name": "SixLabors.ImageSharp",
+      "version": "3.1.5",
+      "module": "VirtoCommerce.Catalog"
+    }
+  ],
+  "stores": [
+    {
+      "id": "b2b-store",
+      "settings": {
+        "MultiFactorAuthentication.StoreMode": "Enabled"
+      }
+    },
+    {
+      "id": "B2B-EU",
+      "settings": {
+        "MultiFactorAuthentication.StoreMode": "AdminManaged"
+      }
+    }
+  ],
+  "apiKeys": [
+    {
+      "id": "key-pim",
+      "ageDays": 60,
+      "daysSinceLastUse": 2,
+      "ownerIsAdministrator": false
+    }
+  ],
+  "oauthApps": [
+    {
+      "id": "claude-code",
+      "grantTypes": [
+        "authorization_code",
+        "refresh_token"
+      ],
+      "isAdministrator": false
+    }
+  ],
+  "oauth": {
+    "clientIdMetadataDocuments": {
+      "enabled": true,
+      "allowedHosts": [
+        "claude.ai"
+      ]
+    }
+  },
+  "mcp": {
+    "tools": [
+      {
+        "name": "search_products",
+        "readOnly": true,
+        "requiresApproval": false,
+        "enabled": true
+      },
+      {
+        "name": "update_price",
+        "readOnly": false,
+        "requiresApproval": true,
+        "enabled": true
+      },
+      {
+        "name": "delete_promotion",
+        "readOnly": false,
+        "requiresApproval": true,
+        "enabled": true
+      }
+    ]
+  },
+  "data": {
+    "secureSettingsEncrypted": false,
+    "dataProtectionKeysShared": true
+  }
+}

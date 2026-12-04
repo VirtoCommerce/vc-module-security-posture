@@ -1,0 +1,108 @@
+{
+  "permissions": {
+    "security-posture:access": "Otwieranie sekcji Bezpieczeństwo",
+    "security-posture:read": "Wyświetlanie stanu bezpieczeństwa, ustaleń, zgodności i reguł",
+    "security-posture:assess": "Uruchamianie oceny",
+    "security-posture:remediate": "Zgłaszanie poprawek i przypisywanie ustaleń",
+    "security-posture:approve": "Zatwierdzanie lub odrzucanie poprawek i akceptacji ryzyka",
+    "security-posture:accept-risk": "Zgłaszanie akceptacji ryzyka",
+    "security-posture:evidence": "Tworzenie i eksportowanie dowodów zgodności",
+    "security-posture:manage": "Zarządzanie źródłami reguł, pakietami reguł, profilem i Laboratorium"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture włączony",
+        "description": "Włącza lub wyłącza automatyczne oceny: przy uruchomieniu, według harmonogramu, po zmianach w platformie i przez monitorowanie zmian. Ręczne oceny i ekrany Bezpieczeństwa pozostają dostępne."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Ocena według harmonogramu",
+          "description": "Ocenia instalację według harmonogramu, oprócz ocen po zmianach."
+        },
+        "Cron": {
+          "title": "Harmonogram oceny (cron)",
+          "description": "Kiedy uruchamiana jest ocena według harmonogramu, jako wyrażenie cron w UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Interwał monitorowania zmian (minuty)",
+          "description": "Jak często ustawienia, użytkownicy i klucze API są porównywane z ostatnią oceną w celu wykrycia zmian."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Docelowy wynik",
+        "description": "Wynik, który instalacja powinna osiągnąć; wyświetlany w przeglądzie i w cotygodniowym podsumowaniu."
+      },
+      "RetentionDays": {
+        "title": "Przechowywanie historii (dni)",
+        "description": "Oceny i pomiary czasu z Laboratorium starsze niż ten okres są usuwane (co najmniej 30 dni). Ustalenia i ich historia są zachowywane na potrzeby audytów."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Sprawdzanie źródeł reguł",
+            "description": "Sprawdza według harmonogramu źródła reguł i źródła podatności pod kątem nowych wersji reguł i biuletynów."
+          },
+          "Cron": {
+            "title": "Harmonogram sprawdzania źródeł reguł (cron)",
+            "description": "Kiedy sprawdzane są źródła reguł i źródła podatności, jako wyrażenie cron w UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Emulator Laboratorium",
+          "description": "Pozwala administratorom wprowadzać moduł w emulowane scenariusze na potrzeby testów i demonstracji. W środowisku produkcyjnym pozostaw wyłączone."
+        },
+        "ActiveScenario": {
+          "title": "Aktywny scenariusz emulatora",
+          "description": "Scenariusz, który ekrany Bezpieczeństwa pokazują zamiast rzeczywistych faktów; pusty, gdy żaden scenariusz nie jest uruchomiony."
+        }
+      },
+      "Guard": {
+        "Level": {
+          "title": "Poziom ochrony",
+          "description": "0 Obserwacja: chronione operacje są tylko rejestrowane. 1 Nadzór: eskalacje uprawnień wymagają zatwierdzenia przez drugą osobę. 2 Rygor: większość ryzykownych operacji wymaga zatwierdzenia, a logowanie i API bezpieczeństwa mają limity częstotliwości. 3 Blokada: chronione operacje są zablokowane i logować się mogą tylko konta awaryjne (break-glass). Poziom zmienia się na ekranie Strażnika; obniżenie wymaga zatwierdzenia przez inną osobę."
+        },
+        "BreakGlassUsers": {
+          "title": "Konta awaryjne (break-glass)",
+          "description": "Nazwy użytkowników rozdzielone przecinkami, które Strażnik zawsze przepuszcza (każde użycie jest rejestrowane) i które mogą się logować podczas blokady. Blokada wymaga co najmniej jednego."
+        },
+        "TrustedClients": {
+          "title": "Zaufane integracje",
+          "description": "Identyfikatory klientów OAuth (client id) integracji, np. synchronizacji z ERP, rozdzielone przecinkami, które Strażnik przepuszcza poniżej blokady. Każde użycie jest rejestrowane."
+        },
+        "PermitMinutes": {
+          "title": "Ważność zatwierdzenia (minuty)",
+          "description": "Jak długo wnioskodawca może jeden raz powtórzyć zatwierdzoną operację."
+        },
+        "LockdownHours": {
+          "title": "Czas trwania blokady (godziny)",
+          "description": "Blokada kończy się samoczynnie po tylu godzinach, a poziom wraca do Rygoru."
+        },
+        "LockdownUntil": {
+          "title": "Koniec blokady",
+          "description": "Ustawiane przez Strażnika po włączeniu blokady; nie zmieniaj."
+        },
+        "CustomMode": {
+          "title": "Własne reguły włączone",
+          "description": "Ustawiane na ekranie Guard: każda reguła robi to, co wybrał operator; reszta jak na poziomie Guarded. Nie zmieniaj tutaj."
+        },
+        "CustomActions": {
+          "title": "Akcje własnych reguł",
+          "description": "Ustawiane na ekranie Guard: akcja wybrana dla każdej reguły. Nie zmieniaj tutaj."
+        },
+        "SignInPerMinute": {
+          "title": "Próby logowania na minutę",
+          "description": "Od poziomu Rygor wzwyż: dozwolona liczba prób logowania hasłem z jednego adresu IP na minutę."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Zmiany bezpieczeństwa na minutę",
+          "description": "Od poziomu Rygor wzwyż: dozwolona liczba zmian użytkowników, ról, kluczy API i aplikacji przez jednego użytkownika na minutę."
+        }
+      }
+    }
+  }
+}
