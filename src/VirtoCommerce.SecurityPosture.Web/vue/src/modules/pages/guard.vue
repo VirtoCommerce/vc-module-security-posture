@@ -90,6 +90,7 @@
         <section
           v-if="status"
           class="sp-panel"
+          data-tour="guard-needs"
         >
           <header class="sp-panel__header">
             <h3>{{ t("SECURITY_POSTURE.GUARD.STEPS_TITLE") }}</h3>

@@ -60,17 +60,19 @@ The **Demo tour** button is in the toolbar of **Lab**. The Overview offers the t
 | 9 | Finding | The history: who found, assigned, fixed and verified it |
 | 10 | Approvals | Four-eyes approval with before and after |
 | 11 | Approvals | Security Guard requests: risky operations waiting for a second person |
-| 12 | Security Guard | The four levels: Observe, Guarded, Strict, Lockdown |
-| 13 | Security Guard | Every guarded operation: blocked, sent for approval, recorded, let through |
-| 14 | Compliance | Coverage per framework |
-| 15 | Compliance | Hash-chained evidence packs |
-| 16 | Rules › Updates | Rule packs as code, staged with a dry-run diff |
-| 17 | Rules › Sources | A GitHub repository as a rule source; advisories from GitHub, OSV and KEV |
-| 18 | Scan history | Every run with its trigger |
-| 19 | Overview | **Ask your AI agent**: the same posture through MCP |
-| 20 | Lab | Scenarios for demos and tests |
+| 12 | Security Guard | The mode in force in one sentence; changing it shows its effect first, Custom included |
+| 13 | Security Guard | What needs you, with one step for each item |
+| 14 | Security Guard | The last 7 days; each count opens those events and how their requests ended |
+| 15 | Security Guard | Guard rules: any two modes compared, each rule in plain words |
+| 16 | Compliance | Coverage per framework |
+| 17 | Compliance | Hash-chained evidence packs |
+| 18 | Rules › Updates | Rule packs as code, staged with a dry-run diff |
+| 19 | Rules › Sources | A GitHub repository as a rule source; advisories from GitHub, OSV and KEV |
+| 20 | Scan history | Every run with its trigger |
+| 21 | Overview | **Ask your AI agent**: the same posture through MCP |
+| 22 | Lab | Scenarios for demos and tests |
 
-The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when there is no GitHub repository source, step 17 shows the first source.
+The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when there is no GitHub repository source, step 19 shows the first source.
 
 Controls:
 

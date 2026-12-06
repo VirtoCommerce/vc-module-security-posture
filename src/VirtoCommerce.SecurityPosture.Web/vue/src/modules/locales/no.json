@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Sett modulen i en kjent situasjon, for eksempel et tilbakefall etter utrulling eller utdaterte integrasjoner, og mål klikk og tid for brukergrensesnittet og for agenten.",
       "STEP_GUARD_REQUESTS_TITLE": "Vaktforespørsler krever en ny person",
       "STEP_GUARD_REQUESTS_TEXT": "Når Sikkerhetsvakten stopper en risikabel operasjon, for eksempel å gjøre noen til administrator, venter forespørselen her. En annen person godkjenner den, og den som ba om det, gjentar endringen én gang.",
-      "STEP_GUARD_LEVELS_TITLE": "Sikkerhetsvaktens nivåer",
-      "STEP_GUARD_LEVELS_TEXT": "Observasjon, Overvåking, Streng og Nedstenging. Å heve nivået gjelder umiddelbart; å senke det krever en ny person. Nedstenging blokkerer risikable operasjoner og lar bare nødtilgangskontoer (break-glass) logge på.",
+      "STEP_GUARD_LEVELS_TITLE": "Hva Security Guard gjør nå",
+      "STEP_GUARD_LEVELS_TEXT": "Modusen nå i én setning. «Bytt modus» viser hva hver modus ville gjort før den slås på, også Custom, der ansvarlig stiller inn hver regel. Å svekke beskyttelsen krever en ny person.",
+      "STEP_GUARD_NEEDS_TITLE": "Dette trenger deg",
+      "STEP_GUARD_NEEDS_TEXT": "Forespørsler som venter på en ny person, en manglende nødkonto, operasjoner blokkert denne uken: hvert punkt har det ene steget som løser det.",
       "STEP_GUARD_EVENTS_TITLE": "Hver risikabel operasjon registreres",
-      "STEP_GUARD_EVENTS_TEXT": "Blokkert, sendt til godkjenning, registrert eller sluppet gjennom for en nødtilgangskonto: hvem som gjorde hva, fra hvilken klient og hvilken regel som avgjorde."
+      "STEP_GUARD_EVENTS_TEXT": "Blokkert, sendt til godkjenning og registrert de siste 7 dagene. Hvert tall åpner disse hendelsene: hvem som gjorde hva, fra hvilken klient, hvilken regel som avgjorde og hvordan forespørselen endte.",
+      "STEP_GUARD_RULES_TITLE": "Hver regel med enkle ord",
+      "STEP_GUARD_RULES_TEXT": "Regeltabellen sammenligner to valgfrie moduser. En regel åpnes med hva den gjør nå, når den slår til og hvorfor det betyr noe."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identitet og tilgang",

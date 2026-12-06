@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Coloque o módulo em uma situação conhecida, como uma regressão após um deploy ou integrações obsoletas, e meça cliques e tempo na interface e com o agente.",
       "STEP_GUARD_REQUESTS_TITLE": "Solicitações da Guarda precisam de uma segunda pessoa",
       "STEP_GUARD_REQUESTS_TEXT": "Quando a Guarda de segurança interrompe uma operação arriscada, como tornar alguém administrador, a solicitação aguarda aqui. Outra pessoa a aprova, e o solicitante repete a alteração uma vez.",
-      "STEP_GUARD_LEVELS_TITLE": "Níveis da Guarda de segurança",
-      "STEP_GUARD_LEVELS_TEXT": "Observação, Vigilância, Rigor e Bloqueio. Elevar o nível tem efeito imediato; reduzi-lo exige uma segunda pessoa. O Bloqueio impede operações arriscadas e permite o login apenas de contas de emergência (break-glass).",
-      "STEP_GUARD_EVENTS_TITLE": "Toda operação arriscada é registrada",
-      "STEP_GUARD_EVENTS_TEXT": "Bloqueada, enviada para aprovação, registrada ou liberada para uma conta de emergência: quem fez o quê, de qual cliente e qual regra decidiu."
+      "STEP_GUARD_LEVELS_TITLE": "O que o Security Guard faz agora",
+      "STEP_GUARD_LEVELS_TEXT": "O modo em vigor numa frase. «Mudar modo» mostra o que cada modo faria antes de ativá-lo, incluindo Custom, onde o responsável define cada regra. Enfraquecer a proteção exige uma segunda pessoa.",
+      "STEP_GUARD_NEEDS_TITLE": "O que precisa de você",
+      "STEP_GUARD_NEEDS_TEXT": "Solicitações aguardando uma segunda pessoa, falta de conta de emergência, operações bloqueadas nesta semana: cada item traz o passo que o resolve.",
+      "STEP_GUARD_EVENTS_TITLE": "Toda operação de risco é registrada",
+      "STEP_GUARD_EVENTS_TEXT": "Bloqueadas, enviadas para aprovação e registradas nos últimos 7 dias. Cada número abre esses eventos: quem fez o quê, de qual cliente, qual regra decidiu e como terminou a solicitação.",
+      "STEP_GUARD_RULES_TITLE": "Cada regra em palavras simples",
+      "STEP_GUARD_RULES_TEXT": "A tabela de regras compara dois modos quaisquer. Uma regra abre com o que faz agora, quando dispara e por que importa."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identidade e acesso",

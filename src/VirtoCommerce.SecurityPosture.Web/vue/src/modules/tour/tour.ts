@@ -95,8 +95,18 @@ export const STEPS: TourStep[] = [
   },
   {
     view: "guard",
+    target: "guard-needs",
+    id: "GUARD_NEEDS",
+  },
+  {
+    view: "guard",
     target: "guard-events",
     id: "GUARD_EVENTS",
+  },
+  {
+    view: "guard",
+    target: "guard-rules-widget",
+    id: "GUARD_RULES",
   },
   {
     view: "compliance",

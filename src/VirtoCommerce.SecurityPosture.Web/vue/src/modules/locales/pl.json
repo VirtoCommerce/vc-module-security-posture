@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Wprowadź moduł w znaną sytuację, na przykład regresję po wdrożeniu lub nieaktualne integracje, a następnie zmierz kliknięcia i czas w interfejsie i dla agenta.",
       "STEP_GUARD_REQUESTS_TITLE": "Wnioski Strażnika wymagają drugiej osoby",
       "STEP_GUARD_REQUESTS_TEXT": "Gdy Strażnik bezpieczeństwa wstrzyma ryzykowną operację, na przykład nadanie komuś roli administratora, wniosek czeka tutaj. Inna osoba go zatwierdza, a wnioskodawca jeden raz powtarza zmianę.",
-      "STEP_GUARD_LEVELS_TITLE": "Poziomy Strażnika bezpieczeństwa",
-      "STEP_GUARD_LEVELS_TEXT": "Obserwacja, Nadzór, Rygor i Blokada. Podniesienie poziomu działa od razu; obniżenie wymaga drugiej osoby. Blokada zatrzymuje ryzykowne operacje i pozwala logować się tylko kontom awaryjnym (break-glass).",
-      "STEP_GUARD_EVENTS_TITLE": "Każda ryzykowna operacja jest rejestrowana",
-      "STEP_GUARD_EVENTS_TEXT": "Zablokowana, wysłana do zatwierdzenia, zarejestrowana lub przepuszczona dla konta awaryjnego: kto co zrobił, z jakiego klienta i która reguła zdecydowała."
+      "STEP_GUARD_LEVELS_TITLE": "Co teraz robi Security Guard",
+      "STEP_GUARD_LEVELS_TEXT": "Obecny tryb w jednym zdaniu. „Zmień tryb” pokazuje, co zrobiłby każdy tryb, zanim zostanie włączony, także Custom, w którym oficer ustawia każdą regułę. Osłabienie ochrony wymaga drugiej osoby.",
+      "STEP_GUARD_NEEDS_TITLE": "Co wymaga Twojej uwagi",
+      "STEP_GUARD_NEEDS_TEXT": "Wnioski czekające na drugą osobę, brak konta awaryjnego, operacje zablokowane w tym tygodniu: przy każdym punkcie jest krok, który go załatwia.",
+      "STEP_GUARD_EVENTS_TITLE": "Każda ryzykowna operacja jest zapisywana",
+      "STEP_GUARD_EVENTS_TEXT": "Zablokowane, wysłane do zatwierdzenia i zapisane w ciągu 7 dni. Każda liczba otwiera te zdarzenia: kto co zrobił, z jakiego klienta, która reguła zdecydowała i jak skończył się wniosek.",
+      "STEP_GUARD_RULES_TITLE": "Każda reguła prostymi słowami",
+      "STEP_GUARD_RULES_TEXT": "Tabela reguł porównuje dowolne dwa tryby. Reguła otwiera się tym, co robi teraz, kiedy działa i dlaczego to ważne."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Tożsamość i dostęp",

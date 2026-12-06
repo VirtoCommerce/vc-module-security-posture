@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Aseta moduuli tunnettuun tilanteeseen, kuten käyttöönoton jälkeiseen uusiutumiseen tai vanhentuneisiin integraatioihin, ja mittaa napsautukset ja aika käyttöliittymälle ja agentille.",
       "STEP_GUARD_REQUESTS_TITLE": "Vahdin pyynnöt vaativat toisen henkilön",
       "STEP_GUARD_REQUESTS_TEXT": "Kun Tietoturvavahti pysäyttää riskialttiin toiminnon, kuten jonkun tekemisen ylläpitäjäksi, pyyntö odottaa täällä. Toinen henkilö hyväksyy sen, ja pyytäjä toistaa muutoksen kerran.",
-      "STEP_GUARD_LEVELS_TITLE": "Tietoturvavahdin tasot",
-      "STEP_GUARD_LEVELS_TEXT": "Tarkkailu, Suojattu, Tiukka ja Täyssulku. Tason nostaminen tulee voimaan heti; laskeminen vaatii toisen henkilön. Täyssulku estää riskialttiit toiminnot ja sallii kirjautumisen vain hätäkäyttötileille (break-glass).",
+      "STEP_GUARD_LEVELS_TITLE": "Mitä Security Guard tekee nyt",
+      "STEP_GUARD_LEVELS_TEXT": "Voimassa oleva tila yhdellä lauseella. ”Vaihda tilaa” näyttää, mitä mikä tahansa tila tekisi ennen käyttöönottoa, myös Custom, jossa vastuuhenkilö asettaa jokaisen säännön. Suojauksen heikentäminen vaatii toisen henkilön.",
+      "STEP_GUARD_NEEDS_TITLE": "Mikä vaatii sinua",
+      "STEP_GUARD_NEEDS_TEXT": "Toista henkilöä odottavat pyynnöt, puuttuva hätätili, tällä viikolla estetyt toiminnot: jokaisella kohdalla on yksi vaihe, joka hoitaa sen.",
       "STEP_GUARD_EVENTS_TITLE": "Jokainen riskialtis toiminto kirjataan",
-      "STEP_GUARD_EVENTS_TEXT": "Estetty, lähetetty hyväksyttäväksi, kirjattu tai päästetty läpi hätäkäyttötilin vuoksi: kuka teki mitä, mistä asiakasohjelmasta ja mikä sääntö päätti."
+      "STEP_GUARD_EVENTS_TEXT": "Estetyt, hyväksyttäväksi lähetetyt ja kirjatut viimeisten 7 päivän ajalta. Jokainen luku avaa nämä tapahtumat: kuka teki mitä, mistä asiakkaasta, mikä sääntö ratkaisi ja miten pyyntö päättyi.",
+      "STEP_GUARD_RULES_TITLE": "Jokainen sääntö selkokielellä",
+      "STEP_GUARD_RULES_TEXT": "Sääntötaulukko vertaa mitä tahansa kahta tilaa. Sääntö avautuu siihen, mitä se tekee nyt, milloin se laukeaa ja miksi sillä on väliä."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identiteetti ja pääsy",

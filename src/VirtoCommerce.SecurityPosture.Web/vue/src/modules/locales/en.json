@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Put the module into a known situation, such as a post-deploy regression or stale integrations, then measure clicks and time for the UI and for the agent.",
       "STEP_GUARD_REQUESTS_TITLE": "Guard requests need a second person",
       "STEP_GUARD_REQUESTS_TEXT": "When Security Guard stops a risky operation, such as making someone an administrator, the request waits here. Another person approves it, and the requester repeats the change once.",
-      "STEP_GUARD_LEVELS_TITLE": "Security Guard levels",
-      "STEP_GUARD_LEVELS_TEXT": "Observe, Guarded, Strict and Lockdown. Raising the level takes effect at once; lowering it needs a second person. Lockdown blocks risky operations and leaves sign-in to break-glass accounts.",
+      "STEP_GUARD_LEVELS_TITLE": "What Security Guard does now",
+      "STEP_GUARD_LEVELS_TEXT": "The mode in force, in one sentence. Change mode shows what any mode would do before it is switched on, including Custom, where the officer sets each rule. Making the guard weaker needs a second person.",
+      "STEP_GUARD_NEEDS_TITLE": "What needs you",
+      "STEP_GUARD_NEEDS_TEXT": "Requests waiting for a second person, a missing break-glass account, operations blocked this week: each item comes with the one step that settles it.",
       "STEP_GUARD_EVENTS_TITLE": "Every risky operation is recorded",
-      "STEP_GUARD_EVENTS_TEXT": "Blocked, sent for approval, recorded or let through for a break-glass account: who did what, from which client, and which rule decided."
+      "STEP_GUARD_EVENTS_TEXT": "Blocked, sent for approval and recorded in the last 7 days. Each number opens those events: who did what, from which client, which rule decided and how the request ended.",
+      "STEP_GUARD_RULES_TITLE": "Every rule in plain words",
+      "STEP_GUARD_RULES_TEXT": "The rules table compares any two modes. A rule opens with what it does now, when it fires and why it matters."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identity & access",

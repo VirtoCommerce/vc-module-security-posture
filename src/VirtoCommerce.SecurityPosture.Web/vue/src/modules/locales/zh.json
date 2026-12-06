@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "让模块处于已知情境，例如部署后的回归或过时的集成，然后测量 UI 和代理的点击次数与耗时。",
       "STEP_GUARD_REQUESTS_TITLE": "守卫请求需要第二人审批",
       "STEP_GUARD_REQUESTS_TEXT": "当安全守卫拦下高风险操作（例如将某人设为管理员）时，请求会在此等待。其他人批准后，请求人将该更改重新执行一次。",
-      "STEP_GUARD_LEVELS_TITLE": "安全守卫级别",
-      "STEP_GUARD_LEVELS_TEXT": "观察、防护、严格和锁定。提高级别立即生效；降低级别需要第二人审批。锁定会阻止高风险操作，只有紧急访问账户（break-glass）可以登录。",
-      "STEP_GUARD_EVENTS_TITLE": "每个高风险操作都会被记录",
-      "STEP_GUARD_EVENTS_TEXT": "已阻止、已提交审批、已记录或因紧急访问账户而放行：谁做了什么、来自哪个客户端，以及由哪条规则做出决定。"
+      "STEP_GUARD_LEVELS_TITLE": "Security Guard 现在在做什么",
+      "STEP_GUARD_LEVELS_TEXT": "用一句话说明当前模式。“更改模式”会在开启前显示任一模式会做什么，包括由负责人逐条设置规则的 Custom。削弱保护需要第二个人。",
+      "STEP_GUARD_NEEDS_TITLE": "需要您处理的事项",
+      "STEP_GUARD_NEEDS_TEXT": "等待第二个人的请求、缺少紧急账户、本周被阻止的操作：每一项都附带解决它的那一步。",
+      "STEP_GUARD_EVENTS_TITLE": "每个高风险操作都有记录",
+      "STEP_GUARD_EVENTS_TEXT": "最近 7 天被阻止、送审和记录的操作。点击每个数字即可打开这些事件：谁做了什么、来自哪个客户端、哪条规则做出决定、请求结果如何。",
+      "STEP_GUARD_RULES_TITLE": "每条规则都用浅显的话说明",
+      "STEP_GUARD_RULES_TEXT": "规则表可比较任意两种模式。打开一条规则，可看到它现在的动作、何时触发以及为什么重要。"
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "身份与访问",

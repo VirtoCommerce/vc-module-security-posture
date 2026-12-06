@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Versetzen Sie das Modul in eine bekannte Situation, etwa eine Regression nach einem Deployment oder veraltete Integrationen, und messen Sie dann Klicks und Zeit für die Oberfläche und für den Agenten.",
       "STEP_GUARD_REQUESTS_TITLE": "Wächter-Anfragen brauchen eine zweite Person",
       "STEP_GUARD_REQUESTS_TEXT": "Wenn der Sicherheitswächter einen riskanten Vorgang anhält, etwa wenn jemand zum Administrator gemacht wird, wartet die Anfrage hier. Eine andere Person genehmigt sie, und die anfragende Person wiederholt die Änderung einmal.",
-      "STEP_GUARD_LEVELS_TITLE": "Stufen des Sicherheitswächters",
-      "STEP_GUARD_LEVELS_TEXT": "Beobachten, Geschützt, Streng und Lockdown. Eine Erhöhung der Stufe gilt sofort; eine Absenkung braucht eine zweite Person. Lockdown blockiert riskante Vorgänge und lässt die Anmeldung nur noch mit Notfallkonten (Break-Glass) zu.",
+      "STEP_GUARD_LEVELS_TITLE": "Was Security Guard jetzt tut",
+      "STEP_GUARD_LEVELS_TEXT": "Der aktive Modus in einem Satz. „Modus ändern“ zeigt, was jeder Modus täte, bevor er eingeschaltet wird, auch Custom, wo der Beauftragte jede Regel festlegt. Den Schutz abzuschwächen braucht eine zweite Person.",
+      "STEP_GUARD_NEEDS_TITLE": "Was Sie braucht",
+      "STEP_GUARD_NEEDS_TEXT": "Anfragen, die auf eine zweite Person warten, ein fehlendes Notfallkonto, diese Woche blockierte Vorgänge: Zu jedem Punkt gibt es den einen Schritt, der ihn erledigt.",
       "STEP_GUARD_EVENTS_TITLE": "Jeder riskante Vorgang wird protokolliert",
-      "STEP_GUARD_EVENTS_TEXT": "Blockiert, zur Genehmigung gesendet, protokolliert oder für ein Notfallkonto durchgelassen: wer was getan hat, über welchen Client und welche Regel entschieden hat."
+      "STEP_GUARD_EVENTS_TEXT": "Blockiert, zur Freigabe gesendet und protokolliert in den letzten 7 Tagen. Jede Zahl öffnet diese Ereignisse: wer was getan hat, von welchem Client, welche Regel entschied und wie die Anfrage endete.",
+      "STEP_GUARD_RULES_TITLE": "Jede Regel in einfachen Worten",
+      "STEP_GUARD_RULES_TEXT": "Die Regeltabelle vergleicht zwei beliebige Modi. Eine Regel öffnet sich mit dem, was sie jetzt tut, wann sie greift und warum sie wichtig ist."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identität & Zugriff",

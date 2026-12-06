@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Placez le module dans une situation connue, comme une régression après un déploiement ou des intégrations obsolètes, puis mesurez les clics et le temps pour l'interface et pour l'agent.",
       "STEP_GUARD_REQUESTS_TITLE": "Les demandes du gardien exigent une deuxième personne",
       "STEP_GUARD_REQUESTS_TEXT": "Lorsque le Gardien de sécurité arrête une opération risquée, par exemple faire de quelqu'un un administrateur, la demande attend ici. Une autre personne l'approuve, puis le demandeur répète la modification une fois.",
-      "STEP_GUARD_LEVELS_TITLE": "Niveaux du Gardien de sécurité",
-      "STEP_GUARD_LEVELS_TEXT": "Observation, Protégé, Strict et Verrouillage. Relever le niveau prend effet immédiatement ; l'abaisser exige une deuxième personne. Le verrouillage bloque les opérations risquées et ne laisse la connexion qu'aux comptes d'urgence (break-glass).",
-      "STEP_GUARD_EVENTS_TITLE": "Chaque opération risquée est journalisée",
-      "STEP_GUARD_EVENTS_TEXT": "Bloquée, envoyée pour approbation, journalisée ou laissée passer pour un compte d'urgence : qui a fait quoi, depuis quel client, et quelle règle a décidé."
+      "STEP_GUARD_LEVELS_TITLE": "Ce que fait Security Guard maintenant",
+      "STEP_GUARD_LEVELS_TEXT": "Le mode en vigueur en une phrase. « Changer de mode » montre ce que ferait chaque mode avant de l'activer, y compris Custom, où le responsable règle chaque règle. Affaiblir la protection demande une seconde personne.",
+      "STEP_GUARD_NEEDS_TITLE": "Ce qui vous attend",
+      "STEP_GUARD_NEEDS_TEXT": "Demandes en attente d'une seconde personne, compte d'urgence manquant, opérations bloquées cette semaine : chaque point vient avec l'étape qui le règle.",
+      "STEP_GUARD_EVENTS_TITLE": "Chaque opération risquée est enregistrée",
+      "STEP_GUARD_EVENTS_TEXT": "Bloquées, envoyées pour approbation et enregistrées ces 7 derniers jours. Chaque nombre ouvre ces événements : qui a fait quoi, depuis quel client, quelle règle a décidé et comment la demande s'est terminée.",
+      "STEP_GUARD_RULES_TITLE": "Chaque règle en mots simples",
+      "STEP_GUARD_RULES_TEXT": "Le tableau des règles compare deux modes au choix. Une règle s'ouvre sur ce qu'elle fait maintenant, quand elle se déclenche et pourquoi c'est important."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identité et accès",

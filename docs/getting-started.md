@@ -100,7 +100,7 @@ Walk the security officer through the weekly routine:
 4. **Compliance**: coverage per framework and evidence packs for auditors.
 5. **Rules**: review staged rule updates before activating them.
 
-The built-in **Demo tour** (Lab toolbar; the Overview offers it once on the first visit) shows the same path in 20 steps. See [Lab and demo](lab-and-demo.md).
+The built-in **Demo tour** (Lab toolbar; the Overview offers it once on the first visit) shows the same path in 22 steps. See [Lab and demo](lab-and-demo.md).
 
 ## Hosting notes
 

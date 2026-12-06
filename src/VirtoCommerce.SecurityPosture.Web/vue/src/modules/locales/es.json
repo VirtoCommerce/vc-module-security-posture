@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Ponga el módulo en una situación conocida, como una regresión tras un despliegue o integraciones obsoletas, y mida los clics y el tiempo para la interfaz y para el agente.",
       "STEP_GUARD_REQUESTS_TITLE": "Las solicitudes del guardián requieren una segunda persona",
       "STEP_GUARD_REQUESTS_TEXT": "Cuando el Guardián de seguridad detiene una operación de riesgo, como convertir a alguien en administrador, la solicitud espera aquí. Otra persona la aprueba y el solicitante repite el cambio una vez.",
-      "STEP_GUARD_LEVELS_TITLE": "Niveles del Guardián de seguridad",
-      "STEP_GUARD_LEVELS_TEXT": "Observar, Protegido, Estricto y Bloqueo total. Subir el nivel tiene efecto de inmediato; bajarlo requiere una segunda persona. El bloqueo total bloquea las operaciones de riesgo y solo permite iniciar sesión a las cuentas de emergencia (break-glass).",
-      "STEP_GUARD_EVENTS_TITLE": "Cada operación de riesgo queda registrada",
-      "STEP_GUARD_EVENTS_TEXT": "Bloqueada, enviada para aprobación, registrada o permitida para una cuenta de emergencia: quién hizo qué, desde qué cliente y qué regla decidió."
+      "STEP_GUARD_LEVELS_TITLE": "Qué hace Security Guard ahora",
+      "STEP_GUARD_LEVELS_TEXT": "El modo vigente en una frase. «Cambiar modo» muestra qué haría cualquier modo antes de activarlo, incluido Custom, donde el responsable fija cada regla. Debilitar la protección requiere una segunda persona.",
+      "STEP_GUARD_NEEDS_TITLE": "Lo que le necesita",
+      "STEP_GUARD_NEEDS_TEXT": "Solicitudes que esperan a una segunda persona, falta de cuenta de emergencia, operaciones bloqueadas esta semana: cada punto trae el paso que lo resuelve.",
+      "STEP_GUARD_EVENTS_TITLE": "Toda operación de riesgo queda registrada",
+      "STEP_GUARD_EVENTS_TEXT": "Bloqueadas, enviadas a aprobación y registradas en los últimos 7 días. Cada número abre esos eventos: quién hizo qué, desde qué cliente, qué regla decidió y cómo terminó la solicitud.",
+      "STEP_GUARD_RULES_TITLE": "Cada regla en palabras sencillas",
+      "STEP_GUARD_RULES_TEXT": "La tabla de reglas compara dos modos cualesquiera. Una regla se abre con lo que hace ahora, cuándo actúa y por qué importa."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identidad y acceso",

@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Försätt modulen i en känd situation, till exempel en regression efter driftsättning eller inaktuella integrationer, och mät sedan klick och tid för gränssnittet och för agenten.",
       "STEP_GUARD_REQUESTS_TITLE": "Vaktförfrågningar kräver en andra person",
       "STEP_GUARD_REQUESTS_TEXT": "När Säkerhetsvakten stoppar en riskfylld operation, till exempel att göra någon till administratör, väntar förfrågan här. En annan person godkänner den, och den som begärde upprepar ändringen en gång.",
-      "STEP_GUARD_LEVELS_TITLE": "Säkerhetsvaktens nivåer",
-      "STEP_GUARD_LEVELS_TEXT": "Observation, Bevakning, Strikt och Nedstängning. Att höja nivån gäller direkt; att sänka den kräver en andra person. Nedstängning blockerar riskfyllda operationer och låter bara nödåtkomstkonton (break-glass) logga in.",
-      "STEP_GUARD_EVENTS_TITLE": "Varje riskfylld operation registreras",
-      "STEP_GUARD_EVENTS_TEXT": "Blockerad, skickad för godkännande, registrerad eller släppt igenom för ett nödåtkomstkonto: vem som gjorde vad, från vilken klient och vilken regel som avgjorde."
+      "STEP_GUARD_LEVELS_TITLE": "Vad Security Guard gör nu",
+      "STEP_GUARD_LEVELS_TEXT": "Läget just nu i en mening. ”Byt läge” visar vad varje läge skulle göra innan det slås på, även Custom, där ansvarig ställer in varje regel. Att försvaga skyddet kräver en andra person.",
+      "STEP_GUARD_NEEDS_TITLE": "Det här behöver dig",
+      "STEP_GUARD_NEEDS_TEXT": "Förfrågningar som väntar på en andra person, ett saknat nödkonto, åtgärder blockerade den här veckan: varje punkt har det steg som löser den.",
+      "STEP_GUARD_EVENTS_TITLE": "Varje riskabel åtgärd registreras",
+      "STEP_GUARD_EVENTS_TEXT": "Blockerade, skickade för godkännande och registrerade de senaste 7 dagarna. Varje siffra öppnar de händelserna: vem som gjorde vad, från vilken klient, vilken regel som avgjorde och hur förfrågan slutade.",
+      "STEP_GUARD_RULES_TITLE": "Varje regel med enkla ord",
+      "STEP_GUARD_RULES_TEXT": "Regeltabellen jämför två valfria lägen. En regel öppnas med vad den gör nu, när den slår till och varför det spelar roll."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identitet och åtkomst",

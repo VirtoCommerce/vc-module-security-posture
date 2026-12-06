@@ -390,10 +390,14 @@
       "STEP_LAB_SCENARIOS_TEXT": "Porti il modulo in una situazione nota, ad esempio una regressione dopo un deployment o integrazioni obsolete, poi misuri clic e tempo per l'interfaccia e per l'agente.",
       "STEP_GUARD_REQUESTS_TITLE": "Le richieste del guardiano richiedono una seconda persona",
       "STEP_GUARD_REQUESTS_TEXT": "Quando il Guardiano di sicurezza ferma un'operazione rischiosa, come rendere qualcuno amministratore, la richiesta attende qui. Un'altra persona la approva e il richiedente ripete la modifica una volta.",
-      "STEP_GUARD_LEVELS_TITLE": "Livelli del Guardiano di sicurezza",
-      "STEP_GUARD_LEVELS_TEXT": "Osservazione, Protetto, Rigoroso e Blocco totale. Alzare il livello ha effetto subito; abbassarlo richiede una seconda persona. Il blocco totale blocca le operazioni rischiose e consente l'accesso solo agli account di emergenza (break-glass).",
+      "STEP_GUARD_LEVELS_TITLE": "Cosa fa ora Security Guard",
+      "STEP_GUARD_LEVELS_TEXT": "La modalità in vigore in una frase. «Cambia modalità» mostra cosa farebbe ogni modalità prima di attivarla, compresa Custom, dove il responsabile imposta ogni regola. Indebolire la protezione richiede una seconda persona.",
+      "STEP_GUARD_NEEDS_TITLE": "Cosa richiede la tua attenzione",
+      "STEP_GUARD_NEEDS_TEXT": "Richieste in attesa di una seconda persona, account di emergenza mancante, operazioni bloccate questa settimana: ogni voce ha il passo che la risolve.",
       "STEP_GUARD_EVENTS_TITLE": "Ogni operazione rischiosa viene registrata",
-      "STEP_GUARD_EVENTS_TEXT": "Bloccata, inviata per approvazione, registrata o lasciata passare per un account di emergenza: chi ha fatto cosa, da quale client e quale regola ha deciso."
+      "STEP_GUARD_EVENTS_TEXT": "Bloccate, inviate per approvazione e registrate negli ultimi 7 giorni. Ogni numero apre quegli eventi: chi ha fatto cosa, da quale client, quale regola ha deciso e come è finita la richiesta.",
+      "STEP_GUARD_RULES_TITLE": "Ogni regola in parole semplici",
+      "STEP_GUARD_RULES_TEXT": "La tabella delle regole confronta due modalità qualsiasi. Una regola si apre con ciò che fa ora, quando scatta e perché è importante."
     },
     "FORMAT": {
       "CATEGORY_IDENTITY_ACCESS": "Identità e accesso",
