@@ -5,8 +5,8 @@ using VirtoCommerce.Platform.Core.Common;
 namespace VirtoCommerce.SecurityPosture.Core.Models;
 
 // Security Guard: risky security operations are checked before they happen, at the level the installation runs on.
-// Level 0 Observe: everything is recorded, nothing is blocked.
-// Level 1 Guarded (default): privilege escalations need a second person; other risky operations are recorded.
+// Level 0 Observe (default on a new installation): everything is recorded, nothing is blocked.
+// Level 1 Guarded: privilege escalations need a second person; other risky operations are recorded.
 // Level 2 Strict: level 1, plus every guarded operation needs approval and sign-in/admin APIs are rate limited.
 // Level 3 Lockdown: guarded operations are blocked, sign-in is limited to break-glass accounts; ends on its own after the set time.
 

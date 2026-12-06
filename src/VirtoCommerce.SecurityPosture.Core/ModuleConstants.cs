@@ -157,7 +157,9 @@ public static class ModuleConstants
         public static class Guard
         {
             public const string GroupName = "Security Posture|Guard";
-            public const int DefaultLevel = 1;
+            // A new installation starts at Observe: the integrator names a break-glass account, the approvers and the
+            // trusted clients first, then turns Guarded on (the Guard screen offers it), so setting up isn't blocked.
+            public const int DefaultLevel = 0;
             public const int DefaultPermitMinutes = 30;
             public const int DefaultLockdownHours = 24;
             public const int DefaultSignInPerMinute = 10;

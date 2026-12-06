@@ -37,7 +37,7 @@ Change the level on the Guard screen or through `PUT api/security-posture/guard/
 
 | Setting | Type | Default | What it does |
 |---|---|---|---|
-| `SecurityPosture.Guard.Level` | Integer | `1` | Guard level: `0` Observe, `1` Guarded, `2` Strict, `3` Lockdown. |
+| `SecurityPosture.Guard.Level` | Integer | `0` | Guard level: `0` Observe, `1` Guarded, `2` Strict, `3` Lockdown. A new installation starts at Observe; turn Guarded on when the setup is done ([Getting started › 3](getting-started.md#3-set-up-security-guard)). |
 | `SecurityPosture.Guard.BreakGlassUsers` | Text | empty | Comma-separated user names that are always let through (recorded with reason `break-glass`) and can sign in during lockdown. Lockdown needs at least one. |
 | `SecurityPosture.Guard.TrustedClients` | Text | empty | Comma-separated OAuth client ids of integrations let through below lockdown (recorded with reason `trusted client`). |
 | `SecurityPosture.Guard.PermitMinutes` | Integer | `30` | How long the requester may repeat an approved operation, once. |

@@ -132,7 +132,7 @@ const level = computed(() => guardLevelIndex(status.value?.level));
 const customOn = computed(() => !!status.value?.customMode && level.value !== 3);
 const inForce = computed(() => (customOn.value ? CUSTOM_MODE : level.value));
 const modes = computed(() => (customOn.value ? [0, 1, 2, 3, CUSTOM_MODE] : [0, 1, 2, 3]));
-const customAction = computed(() => status.value?.customActions.find((x) => ruleKey(x.ruleId) === ruleId.value)?.action);
+const customAction = computed(() => status.value?.customActions?.find((x) => ruleKey(x.ruleId) === ruleId.value)?.action);
 
 function actionAt(mode: number): GuardAction {
   if (!rule.value) return "Notify";

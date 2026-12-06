@@ -106,6 +106,41 @@ public class RuleEngineTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 2, true, 0, true)]   // an officer and two approvers in separate roles
+    [InlineData(1, 1, false, 0, false)] // the only approver is the officer: nothing could be approved
+    [InlineData(0, 1, false, 0, false)] // nobody runs the posture
+    [InlineData(1, 0, false, 0, false)] // nobody can approve
+    [InlineData(1, 2, true, 1, false)]  // a role holds both manage and approve
+    public void SecurityRoles_NeedAnOfficerAndASeparateApprover(long officers, long approvers, bool separate, long rolesWithBoth, bool passes)
+    {
+        var facts = Facts("example-hardened-production.json");
+        facts["identity"] = new Dictionary<string, object>((IDictionary<string, object>)facts["identity"])
+        {
+            ["securityRoles"] = new Dictionary<string, object>
+            {
+                ["officers"] = officers, ["approvers"] = approvers, ["separateApprover"] = separate, ["rolesWithManageAndApprove"] = rolesWithBoth,
+            },
+        };
+        var control = BuiltinControls().First(c => c.Id == "VC-IAM-010");
+
+        Assert.All(new CelRuleEvaluator().Evaluate(control, facts, null), r => Assert.Equal(passes ? CheckOutcome.Pass : CheckOutcome.Fail, r.Outcome));
+    }
+
+    [Theory]
+    [InlineData(0L, false)]
+    [InlineData(1L, true)]
+    [InlineData(3L, true)]
+    public void SecurityGuard_IsOnFromGuarded(long level, bool passes)
+    {
+        var facts = Facts("example-hardened-production.json");
+        var settings = (IDictionary<string, object>)facts["settings"];
+        settings["global"] = new Dictionary<string, object>((IDictionary<string, object>)settings["global"]) { ["SecurityPosture.Guard.Level"] = level };
+        var control = BuiltinControls().First(c => c.Id == "VC-IAM-011");
+
+        Assert.All(new CelRuleEvaluator().Evaluate(control, facts, null), r => Assert.Equal(passes ? CheckOutcome.Pass : CheckOutcome.Fail, r.Outcome));
+    }
+
     [Fact]
     public void ProfileParameters_OverrideThePack()
     {

@@ -43,7 +43,13 @@
     "backofficeUsers": 12,
     "backofficeLockoutDisabled": 2,
     "inactiveBackofficeUsers90": 3,
-    "users": 40
+    "users": 40,
+    "securityRoles": {
+      "officers": 0,
+      "approvers": 0,
+      "separateApprover": false,
+      "rolesWithManageAndApprove": 0
+    }
   },
   "sessions": {
     "cookieIdleMinutes": 60,
@@ -52,7 +58,8 @@
   "settings": {
     "global": {
       "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 30,
-      "MultiFactorAuthentication.Enabled": false
+      "MultiFactorAuthentication.Enabled": false,
+      "SecurityPosture.Guard.Level": 0
     }
   },
   "modules": {

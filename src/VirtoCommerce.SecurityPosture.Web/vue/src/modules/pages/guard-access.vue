@@ -214,7 +214,6 @@ async function saveList(id: ListId, values: string[]): Promise<boolean> {
     }
     await load();
     void callParent("reload").catch(() => undefined);
-    void reloadEvents();
     return true;
   } finally {
     busy.value = undefined;

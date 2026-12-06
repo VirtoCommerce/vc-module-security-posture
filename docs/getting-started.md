@@ -21,8 +21,10 @@ On the first start after installation the module:
 
 1. creates two system rule sources: **Virto best practices (built in)** and **Custom rules**;
 2. loads the built-in pack `vc-best-practices` and activates it;
-3. creates the default profile **VC Recommended**;
-4. runs a first assessment in the background.
+3. adds the advisory sources **OSV.dev** and **CISA KEV** (see step 4);
+4. creates the default profile **VC Recommended**;
+5. starts **Security Guard** at level 0 Observe: risky security operations are recorded, nothing is blocked (see step 3);
+6. runs a first assessment in the background.
 
 The first score is available a few seconds after the platform has started.
 
@@ -42,19 +44,31 @@ Notes:
 * The owner picker for assignment lists administrators and users of type Administrator or Manager.
 * The MCP tool `investigate_signins` also needs the platform permission `platform:security:sign_in_log:read`.
 
-## 3. Add vulnerability sources
+## 3. Set up Security Guard
 
-The built-in pack contains the control `VC-SC-001` (no installed package has a known vulnerability), but the module ships no advisories. Without an advisory source the control always passes. In **Security › Rules › Sources**, add at least one of:
+Security Guard checks risky security operations before they run: making someone an administrator, privileged roles, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation. A new installation starts at **0 Observe**, so setting the installation up isn't blocked. Do the following in **Security › Guard**, in this order, then turn Guarded on:
 
-| Source kind | Location | Token |
+1. **Name a break-glass account** in **Who is let through**: one or two people you trust, who can always act and can sign in during a lockdown. The first account is always saved at once; from Guarded on, later changes to the list wait for a second person.
+2. **Give the roles from step 2 to two different people.** At Guarded, an operation that needs approval waits until a person with `security-posture:approve` other than the requester approves it in **Approvals**. With one person, nothing could be approved.
+3. **Name the trusted clients** in **Who is let through**: the OAuth client ids of integrations that change users, roles or settings (for example an ERP sync or a deployment through the API). Below lockdown they are let through and recorded. `vc-build install` doesn't go through the API and isn't checked.
+4. **Turn Guarded on.** The Guard screen shows **Guard only records** under **What needs you**; select **Turn on Guarded**. Raising the level applies at once; lowering it later needs a second person.
+
+From then on, an operation that matches a guard rule answers 403 with a request number until another person approves it; the requester repeats it once within 30 minutes. See [Security Guard](security-guard.md).
+
+Until this is done, the built-in pack reports it as findings: **VC-IAM-010** (a security officer and a separate approver are named) and **VC-IAM-011** (Security Guard is on). Both close at the next assessment after the step is done.
+
+## 4. Check the vulnerability sources
+
+The built-in pack contains the control `VC-SC-001` (no installed package has a known vulnerability). On the first start the module adds two advisory sources in **Security › Rules › Sources**:
+
+| Source | Calls | Sends |
 |---|---|---|
-| `Osv` | empty (uses `https://api.osv.dev`) | none |
-| `GitHubAdvisories` | empty | optional; raises the GitHub rate limit |
-| `Kev` | empty (uses the CISA KEV catalog) | none |
+| **OSV.dev (NuGet advisories)** | `api.osv.dev` | the names and versions of the installed NuGet packages |
+| **CISA Known Exploited Vulnerabilities** | `www.cisa.gov` | nothing |
 
-Then select **Check** on each source. See [Rule and advisory sources](rule-sources.md) for air-gapped installations.
+Where these calls aren't allowed, disable both sources and use a local mirror; see [Rule and advisory sources](rule-sources.md) for air-gapped installations. Add **GitHub Advisories** (`GitHubAdvisories`, location empty) if you want a second advisory database; a token raises its rate limit above 60 requests an hour. Select **Check** on a source to load it now instead of at the next hourly check.
 
-## 4. Run the first assessment
+## 5. Run the first assessment
 
 Open **Security › Security posture** and select **Scan now** (needs `security-posture:assess`). The overview shows:
 
@@ -65,7 +79,7 @@ Open **Security › Security posture** and select **Scan now** (needs `security-
 
 Open a finding to see why it matters, the evidence the check saw, the fix and the history.
 
-## 5. Review the settings
+## 6. Review the settings
 
 Open **Settings › Security Posture** and check at least:
 
@@ -79,7 +93,7 @@ Open **Settings › Security Posture** and check at least:
 
 All settings are listed in [Configuration](configuration.md).
 
-## 6. Fit the profile to the installation
+## 7. Fit the profile to the installation
 
 Some controls do not apply to every customer. Instead of ignoring a finding, change the default profile with `PUT /api/security-posture/profile` (needs `security-posture:manage`):
 
@@ -90,11 +104,12 @@ Some controls do not apply to every customer. Instead of ignoring a finding, cha
 
 See [Configuration › Profile](configuration.md#profile).
 
-## 7. Hand over
+## 8. Hand over
 
 Walk the security officer through the weekly routine:
 
 1. **Overview**: score, what regressed, what is late.
+1. **Security Guard**: what needs a person now, and the operations blocked or sent for approval this week.
 2. **Findings**: assign owners, request automatic fixes, accept risks with an end date.
 3. **Approvals**: the approver decides on fixes and risk acceptances.
 4. **Compliance**: coverage per framework and evidence packs for auditors.

@@ -7,6 +7,8 @@
   "VC-IAM-003 installation Fail",
   "VC-IAM-004 installation Fail",
   "VC-IAM-005 installation Fail",
+  "VC-IAM-010 installation Fail",
+  "VC-IAM-011 installation Fail",
   "VC-MFA-001 installation Fail",
   "VC-MFA-002 b2b-store Fail",
   "VC-MFA-002 B2B-EU Pass",

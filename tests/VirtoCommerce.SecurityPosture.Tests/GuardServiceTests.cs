@@ -681,6 +681,19 @@ public class GuardServiceTests
         };
     }
 
+    [Fact]
+    public async Task NewInstallation_StartsAtObserve_AndOnlyRecords()
+    {
+        using var harness = new GuardHarness();
+        harness.Settings.Clear(GuardSettings.Level);
+
+        var status = await harness.Service.GetStatusAsync();
+        var decision = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+
+        Assert.Equal(GuardLevel.Observe, status.Level);
+        Assert.Equal(GuardAction.Notify, decision.Action);
+    }
+
     // ---------- harness ----------
 
     private sealed class GuardHarness : IDisposable
@@ -690,6 +703,8 @@ public class GuardServiceTests
             Db = new SecurityPostureDbContext(new DbContextOptionsBuilder<SecurityPostureDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
             Service = new GuardService(Db, new GuardSettingsStore(Settings), new BuiltinGuardRules(), new GuardRuleEvaluator(NullLogger<GuardRuleEvaluator>.Instance),
                 new RecordingEvents(Events), Clock, NullLogger<GuardService>.Instance);
+            // the tests run at Guarded unless they set a level; a new installation starts at Observe (its own test)
+            Settings.Set(GuardSettings.Level, (int)GuardLevel.Guarded);
         }
 
         public SecurityPostureDbContext Db { get; }
@@ -713,6 +728,7 @@ public class GuardServiceTests
         private readonly Dictionary<string, object> _values = new(StringComparer.OrdinalIgnoreCase);
 
         public void Set(SettingDescriptor descriptor, object value) => _values[descriptor.Name] = value;
+        public void Clear(SettingDescriptor descriptor) => _values.Remove(descriptor.Name);
         public object Get(SettingDescriptor descriptor) => _values.TryGetValue(descriptor.Name, out var v) ? v : null;
 
         public Task<ObjectSettingEntry> GetObjectSettingAsync(string name, string objectType = null, string objectId = null)

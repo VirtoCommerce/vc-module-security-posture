@@ -10,8 +10,8 @@ Contracts: `src/VirtoCommerce.SecurityPosture.Core/Models/Guard.cs`, `src/VirtoC
 
 | Level | Name | Behaviour |
 |---|---|---|
-| 0 | Observe | Every guarded operation is recorded; nothing is blocked. For the first weeks on an installation. |
-| 1 | Guarded (default) | Privilege escalations (rules with `RequireApproval` at level 1) wait for a second person; the rest is recorded. |
+| 0 | Observe (default) | Every guarded operation is recorded; nothing is blocked. A new installation starts here, so the integrator can set it up; turn Guarded on when break-glass accounts, approvers and trusted clients are named. |
+| 1 | Guarded | Privilege escalations (rules with `RequireApproval` at level 1) wait for a second person; the rest is recorded. |
 | 2 | Strict | Level 1, plus the rules' level-2 actions (most risky operations need approval) and rate limits on sign-in and on the security API. |
 | 3 | Lockdown | Every guarded operation is blocked and password sign-in works only for break-glass accounts. Ends on its own after `LockdownHours` (or the hours given when it starts); the level then goes back to 2 Strict. |
 
@@ -134,7 +134,7 @@ Rate-limited requests (level 2 and 3) return **429** with `Retry-After`.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `SecurityPosture.Guard.Level` | 1 | current level (changed through the Guard API only) |
+| `SecurityPosture.Guard.Level` | 0 | current level (changed through the Guard API only) |
 | `SecurityPosture.Guard.BreakGlassUsers` | "" | comma-separated user names |
 | `SecurityPosture.Guard.TrustedClients` | "" | comma-separated OAuth client ids |
 | `SecurityPosture.Guard.PermitMinutes` | 30 | how long an approved request may be used |
