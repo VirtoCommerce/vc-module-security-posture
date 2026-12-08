@@ -354,12 +354,12 @@
       "AUTOPLAY": "自动播放",
       "PAUSE": "暂停",
       "KEYS_HINT": "← → 切换，空格键播放，Esc 关闭",
-      "STEP_HERO_TITLE": "安全态势一览",
-      "STEP_HERO_TEXT": "用一个评分概括整个安装，并与目标值和本周变化对比。每次评估都会检查平台的真实设置、用户、API 密钥和模块版本。",
-      "STEP_KPIS_TITLE": "当前需要关注的内容",
-      "STEP_KPIS_TEXT": "严重、回归、逾期和待审批。点击任一数字即可打开对应的列表。",
+      "STEP_SETUP_TITLE": "分四个阶段完成设置",
+      "STEP_SETUP_TEXT": "监控、修复、第二人、Guard。每个阶段都会显示已完成的内容和下一项任务，因此新安装无需查阅手册。",
+      "STEP_NEEDS_TITLE": "需要您处理的事项",
+      "STEP_NEEDS_TEXT": "您今天的清单：严重和逾期的发现、等待您审批的事项，以及只有您能解除阻塞的事项。",
       "STEP_ACTIONS_TITLE": "按影响排序的首要操作",
-      "STEP_ACTIONS_TEXT": "最能提升评分的修复，附带负责人和截止日期，让安全官知道从何处着手。",
+      "STEP_ACTIONS_TEXT": "最重要的修复排在最前，每项都附有修复方法，让您知道从哪里开始。",
       "STEP_CATEGORIES_TITLE": "各领域评分",
       "STEP_CATEGORIES_TEXT": "身份、API 密钥、OAuth 应用、AI 代理、模块和配置，各有独立的评分和未解决的发现项。",
       "STEP_FINDINGS_LIST_TITLE": "发现项",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "规则包来自 GitHub 仓库，GitHub Advisories、OSV 和 CISA KEV 会标记存在漏洞的模块版本。您自己的仓库也以相同方式工作。",
       "STEP_HISTORY_TITLE": "评估历史",
       "STEP_HISTORY_TEXT": "每次运行都附有触发方式：计划、变更、代理或人员。未产生任何变化的运行不会保存，让历史记录保持清晰。",
-      "STEP_ASK_TITLE": "询问您的 AI 代理",
-      "STEP_ASK_TEXT": "Claude 和其他代理也可以通过 /admin/mcp 上的 MCP 获取相同的安全态势：每周简报、分类处理、修复请求。审批仍由人员负责。",
-      "STEP_LAB_SCENARIOS_TITLE": "实验室：用于演示和测试的模拟器",
-      "STEP_LAB_SCENARIOS_TEXT": "让模块处于已知情境，例如部署后的回归或过时的集成，然后测量 UI 和代理的点击次数与耗时。",
       "STEP_GUARD_REQUESTS_TITLE": "守卫请求需要第二人审批",
       "STEP_GUARD_REQUESTS_TEXT": "当安全守卫拦下高风险操作（例如将某人设为管理员）时，请求会在此等待。其他人批准后，请求人将该更改重新执行一次。",
       "STEP_GUARD_LEVELS_TITLE": "Security Guard 现在在做什么",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "严重性",
       "FIELD_CONTROL": "控制项",
       "FIELD_CONTROL_PLACEHOLDER": "控制项 ID",
-      "VIEW_URGENT": "严重和高危"
+      "VIEW_URGENT": "严重和高危",
+      "DOWNLOAD_PDF": "下载 PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "我的发现项",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "一切正常",
       "STEP_WAITING_TEXT": "每一项都是某人做出的高风险更改。请批准或拒绝。",
       "STEP_WAITING_TITLE": "{count} 项等待第二个人"
+    },
+    "REPORT": {
+      "TITLE": "安全发现",
+      "SCOPE_OPEN": "未解决的发现",
+      "TOTAL": "项发现",
+      "PAST_DUE": "已逾期",
+      "WITHOUT_OWNER": "无负责人",
+      "COL_SEVERITY": "严重性",
+      "COL_FINDING": "发现",
+      "COL_OWNER": "负责人",
+      "COL_DUE": "截止",
+      "COL_STATE": "状态",
+      "HOW_TO_FIX": "如何修复",
+      "NO_OWNER": "无负责人",
+      "LATE": "逾期 {days} 天",
+      "EMPTY": "没有匹配的发现。",
+      "FOOTER": "来自 Virto Commerce Security Posture。每项发现都对应一条规则；修复后请重新检查。",
+      "CANT_PRINT": "浏览器无法打印此报告。"
     }
   }
 }

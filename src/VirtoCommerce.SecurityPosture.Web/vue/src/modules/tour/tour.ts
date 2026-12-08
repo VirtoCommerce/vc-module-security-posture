@@ -9,7 +9,7 @@ export interface TourNavigator {
   openBlade(target: { route: string; workspace: string; blades?: { name: string; param?: string; options?: unknown }[] }): void;
 }
 
-type View = "overview" | "findings" | "finding" | "approvals" | "guard" | "compliance" | "rules" | "rule-sources" | "history" | "lab";
+type View = "overview" | "findings" | "finding" | "approvals" | "guard" | "compliance" | "rules" | "rule-sources" | "history";
 
 export interface TourStep {
   view: View;
@@ -27,19 +27,18 @@ const VIEWS: Record<Exclude<View, "finding" | "history" | "rule-sources">, { rou
   guard: { route: "/security-guard", workspace: "SecurityPostureGuard" },
   compliance: { route: "/security-compliance", workspace: "SecurityPostureCompliance" },
   rules: { route: "/security-rules", workspace: "SecurityPostureRules" },
-  lab: { route: "/security-lab", workspace: "SecurityPostureLab" },
 };
 
 export const STEPS: TourStep[] = [
   {
     view: "overview",
-    target: "hero",
-    id: "HERO",
+    target: "setup",
+    id: "SETUP",
   },
   {
     view: "overview",
-    target: "kpis",
-    id: "KPIS",
+    target: "needs",
+    id: "NEEDS",
   },
   {
     view: "overview",
@@ -133,16 +132,6 @@ export const STEPS: TourStep[] = [
     view: "history",
     target: "history",
     id: "HISTORY",
-  },
-  {
-    view: "overview",
-    target: "ask",
-    id: "ASK",
-  },
-  {
-    view: "lab",
-    target: "lab-scenarios",
-    id: "LAB_SCENARIOS",
   },
 ];
 

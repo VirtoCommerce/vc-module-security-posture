@@ -102,6 +102,10 @@
           "title": "Modifications de sécurité par minute",
           "description": "À partir de Strict : modifications des utilisateurs, rôles, clés API et applications autorisées par utilisateur et par minute."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Fonctionnalités en aperçu",
+        "description": "Affiche les fonctionnalités en cours de mise au point : Mes constats, responsables et échéances, approbateurs temporaires. Désactivé par défaut."
       }
     }
   }

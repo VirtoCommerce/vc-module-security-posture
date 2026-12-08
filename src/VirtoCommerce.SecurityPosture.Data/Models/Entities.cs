@@ -401,3 +401,21 @@ public class UxEventEntity : Entity
     [StringLength(512)] public string Target { get; set; }
     public DateTime CreatedDate { get; set; }
 }
+
+public class ApproverGrantEntity : AuditableEntity
+{
+    [StringLength(128)] public string UserId { get; set; }
+    [StringLength(256)] public string UserName { get; set; }
+    public DateTime ValidUntil { get; set; }
+    [StringLength(1024)] public string Reason { get; set; }
+    [StringLength(256)] public string GrantedBy { get; set; }
+    public DateTime? RevokedDate { get; set; }
+    [StringLength(256)] public string RevokedBy { get; set; }
+
+    public ApproverGrant ToModel() => new()
+    {
+        Id = Id, CreatedBy = CreatedBy, CreatedDate = CreatedDate, ModifiedBy = ModifiedBy, ModifiedDate = ModifiedDate,
+        UserId = UserId, UserName = UserName, ValidUntil = ValidUntil, Reason = Reason, GrantedBy = GrantedBy,
+        RevokedDate = RevokedDate, RevokedBy = RevokedBy,
+    };
+}

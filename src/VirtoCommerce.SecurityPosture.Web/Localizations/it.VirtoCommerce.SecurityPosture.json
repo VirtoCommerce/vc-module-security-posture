@@ -102,6 +102,10 @@
           "title": "Modifiche di sicurezza al minuto",
           "description": "Da Rigoroso in su: modifiche a utenti, ruoli, chiavi API e applicazioni consentite per utente al minuto."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Funzionalità in anteprima",
+        "description": "Mostra funzionalità ancora in sviluppo: I miei rilievi, responsabili e scadenze, approvatori temporanei. Disattivato per impostazione predefinita."
       }
     }
   }

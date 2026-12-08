@@ -354,12 +354,12 @@
       "AUTOPLAY": "Autoodtwarzanie",
       "PAUSE": "Wstrzymaj",
       "KEYS_HINT": "← → aby przejść, Spacja aby odtworzyć, Esc aby zamknąć",
-      "STEP_HERO_TITLE": "Stan bezpieczeństwa w skrócie",
-      "STEP_HERO_TEXT": "Jeden wynik dla całej instalacji, w odniesieniu do celu, ze zmianą w tym tygodniu. Każda ocena sprawdza rzeczywiste ustawienia platformy, użytkowników, klucze API i wersje modułów.",
-      "STEP_KPIS_TITLE": "Co wymaga uwagi teraz",
-      "STEP_KPIS_TEXT": "Krytyczne, z regresją, po terminie i oczekujące na zatwierdzenie. Każda liczba otwiera odpowiednią listę jednym kliknięciem.",
+      "STEP_SETUP_TITLE": "Konfiguracja w czterech etapach",
+      "STEP_SETUP_TEXT": "Obserwacja, Naprawa, Druga osoba, Guard. Każdy etap pokazuje, co zrobiono i jakie jest następne zadanie, więc nowa instalacja nie wymaga instrukcji.",
+      "STEP_NEEDS_TITLE": "Co czeka na Ciebie",
+      "STEP_NEEDS_TEXT": "Twoja lista na dziś: krytyczne i zaległe ustalenia, zatwierdzenia czekające na Ciebie i wszystko, co tylko Ty możesz odblokować.",
       "STEP_ACTIONS_TITLE": "Najważniejsze działania według wpływu",
-      "STEP_ACTIONS_TEXT": "Poprawki, które najbardziej podnoszą wynik, z właścicielem i terminem, aby specjalista ds. bezpieczeństwa wiedział, od czego zacząć.",
+      "STEP_ACTIONS_TEXT": "Najpierw najważniejsze poprawki, każda z opisem naprawy, aby wiadomo było, od czego zacząć.",
       "STEP_CATEGORIES_TITLE": "Wyniki według obszaru",
       "STEP_CATEGORIES_TEXT": "Tożsamość, klucze API, aplikacje OAuth, agenci AI, moduły i konfiguracja, każdy z własnym wynikiem i otwartymi ustaleniami.",
       "STEP_FINDINGS_LIST_TITLE": "Ustalenia",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Pakiety reguł pochodzą z repozytorium GitHub, a GitHub Advisories, OSV i CISA KEV oznaczają podatne wersje modułów. Własne repozytorium działa tak samo.",
       "STEP_HISTORY_TITLE": "Historia ocen",
       "STEP_HISTORY_TEXT": "Każdy przebieg z wyzwalaczem: harmonogram, zmiana, agent lub osoba. Przebiegi, które niczego nie zmieniają, nie są zapisywane, więc historia pozostaje czytelna.",
-      "STEP_ASK_TITLE": "Zapytaj swojego agenta AI",
-      "STEP_ASK_TEXT": "Ten sam stan jest dostępny dla Claude i innych agentów przez MCP pod /admin/mcp: cotygodniowe podsumowanie, triaż, wniosek o poprawkę. Zatwierdzenia pozostają w rękach ludzi.",
-      "STEP_LAB_SCENARIOS_TITLE": "Laboratorium: emulator do demonstracji i testów",
-      "STEP_LAB_SCENARIOS_TEXT": "Wprowadź moduł w znaną sytuację, na przykład regresję po wdrożeniu lub nieaktualne integracje, a następnie zmierz kliknięcia i czas w interfejsie i dla agenta.",
       "STEP_GUARD_REQUESTS_TITLE": "Wnioski Strażnika wymagają drugiej osoby",
       "STEP_GUARD_REQUESTS_TEXT": "Gdy Strażnik bezpieczeństwa wstrzyma ryzykowną operację, na przykład nadanie komuś roli administratora, wniosek czeka tutaj. Inna osoba go zatwierdza, a wnioskodawca jeden raz powtarza zmianę.",
       "STEP_GUARD_LEVELS_TITLE": "Co teraz robi Security Guard",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Istotność",
       "FIELD_CONTROL": "Kontrola",
       "FIELD_CONTROL_PLACEHOLDER": "Identyfikator kontroli",
-      "VIEW_URGENT": "Krytyczne i wysokie"
+      "VIEW_URGENT": "Krytyczne i wysokie",
+      "DOWNLOAD_PDF": "Pobierz PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Moje ustalenia",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Spokojnie",
       "STEP_WAITING_TEXT": "Każda to ryzykowna zmiana czyjegoś autorstwa. Zatwierdź ją lub odrzuć.",
       "STEP_WAITING_TITLE": "Czekają na drugą osobę: {count}"
+    },
+    "REPORT": {
+      "TITLE": "Ustalenia bezpieczeństwa",
+      "SCOPE_OPEN": "Otwarte ustalenia",
+      "TOTAL": "ustaleń",
+      "PAST_DUE": "po terminie",
+      "WITHOUT_OWNER": "bez właściciela",
+      "COL_SEVERITY": "Waga",
+      "COL_FINDING": "Ustalenie",
+      "COL_OWNER": "Właściciel",
+      "COL_DUE": "Termin",
+      "COL_STATE": "Stan",
+      "HOW_TO_FIX": "Jak naprawić",
+      "NO_OWNER": "brak właściciela",
+      "LATE": "{days} dni po terminie",
+      "EMPTY": "Brak pasujących ustaleń.",
+      "FOOTER": "Z Virto Commerce Security Posture. Każde ustalenie ma swoją regułę; napraw je i sprawdź ponownie.",
+      "CANT_PRINT": "Przeglądarka nie może wydrukować tego raportu."
     }
   }
 }

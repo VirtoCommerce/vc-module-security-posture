@@ -13,7 +13,8 @@ All settings are global and live in **Settings › Security Posture**.
 | `SecurityPosture.ScheduledAssessment.Cron` | Text | `0 3 * * *` | Schedule of the scheduled assessment, cron in UTC. One scheduled run per day is stored; a second run on the same day is skipped. |
 | `SecurityPosture.ChangeWatch.Minutes` | Integer | `10` | Registered but not read in this version. The change watch runs every 10 minutes. |
 | `SecurityPosture.ScoreTarget` | Integer | `85` | Target score shown on the overview and returned by `get_posture_summary`. |
-| `SecurityPosture.RetentionDays` | Integer | `395` | The maintenance job deletes assessments and Lab timing events older than this. Values below 30 are treated as 30. Findings, change requests, risk acceptances and evidence packs are kept. |
+| `SecurityPosture.PreviewFeatures` | Boolean | `false` | Shows features still being shaped: My findings, owners and due dates on findings, and temporary approvers. While it is off, temporary approver grants don't count and none can be given. |
+| `SecurityPosture.RetentionDays` | Integer | `395` | The maintenance job deletes assessments and timing events older than this. Values below 30 are treated as 30. Findings, change requests, risk acceptances and evidence packs are kept. |
 
 ### Rules
 
@@ -26,7 +27,7 @@ All settings are global and live in **Settings › Security Posture**.
 
 | Setting | Type | Default | What it does |
 |---|---|---|---|
-| `SecurityPosture.Emulator.Enabled` | Boolean | `false` | Allows Lab scenarios. Starting a scenario in the Lab sets it to `true`. |
+| `SecurityPosture.Emulator.Enabled` | Boolean | `false` | Allows emulator scenarios. Starting a scenario (`POST /emulator/scenarios/{id}/activate`) sets it to `true`. |
 | `SecurityPosture.Emulator.ActiveScenario` | Text | empty | Id of the running scenario. While it is set (and the emulator is enabled), every assessment and screen uses the scenario's facts. Stopping the scenario clears it. |
 
 See [Lab and demo](lab-and-demo.md).
@@ -72,7 +73,7 @@ Change the level on the Guard screen or through `PUT api/security-posture/guard/
 | `manual` | **Scan now** or `POST /api/security-posture/assessments` |
 | `agent` | The MCP tool `run_assessment` |
 | `rule-pack` | A rule pack version was activated |
-| `emulator` | A Lab scenario started |
+| `emulator` | An emulator scenario started |
 
 Only one assessment runs at a time in a process; the others wait.
 

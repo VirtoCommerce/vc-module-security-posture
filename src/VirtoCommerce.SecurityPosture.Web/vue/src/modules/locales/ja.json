@@ -354,12 +354,12 @@
       "AUTOPLAY": "自動再生",
       "PAUSE": "一時停止",
       "KEYS_HINT": "← → で移動、Space で再生、Esc で閉じる",
-      "STEP_HERO_TITLE": "セキュリティ態勢をひと目で",
-      "STEP_HERO_TEXT": "インストール全体を 1 つのスコアで示し、目標値と今週の変化を表示します。各評価では、プラットフォームの実際の設定、ユーザー、API キー、モジュールのバージョンを確認します。",
-      "STEP_KPIS_TITLE": "今すぐ対応が必要なもの",
-      "STEP_KPIS_TEXT": "重大、再発、期限超過、承認待ち。各数値を 1 クリックすると、その内訳の一覧が開きます。",
+      "STEP_SETUP_TITLE": "4つのステップで設定",
+      "STEP_SETUP_TEXT": "監視、修正、第二承認者、Guard。各ステップで完了した内容と次のタスクが表示されるため、新しい環境でもマニュアルは不要です。",
+      "STEP_NEEDS_TITLE": "あなたの対応が必要なもの",
+      "STEP_NEEDS_TEXT": "今日のリスト：重大および期限切れの検出事項、あなたを待っている承認、あなたにしか解除できない項目。",
       "STEP_ACTIONS_TITLE": "影響度順の優先アクション",
-      "STEP_ACTIONS_TEXT": "スコアを最も大きく上げる修正を、担当者と期日付きで表示します。セキュリティ担当者はどこから着手すべきかがわかります。",
+      "STEP_ACTIONS_TEXT": "最も重要な修正から順に、それぞれ修正方法とともに表示されるので、どこから始めればよいか分かります。",
       "STEP_CATEGORIES_TITLE": "領域別のスコア",
       "STEP_CATEGORIES_TEXT": "ID、API キー、OAuth アプリ、AI エージェント、モジュール、構成のそれぞれに、スコアと未対応の検出事項があります。",
       "STEP_FINDINGS_LIST_TITLE": "検出事項",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "ルールパックは GitHub リポジトリから取得され、GitHub Advisories、OSV、CISA KEV が脆弱なモジュールバージョンを検出します。独自のリポジトリも同じように使えます。",
       "STEP_HISTORY_TITLE": "評価履歴",
       "STEP_HISTORY_TEXT": "スケジュール、変更、エージェント、ユーザーといったトリガーとともに、すべての実行を記録します。何も変わらなかった実行は保存されないため、履歴が見やすく保たれます。",
-      "STEP_ASK_TITLE": "AI エージェントに質問",
-      "STEP_ASK_TEXT": "同じセキュリティ態勢は、/admin/mcp の MCP を通じて Claude などのエージェントからも利用できます。週次ブリーフ、トリアージ、修正リクエストが可能です。承認は人が行います。",
-      "STEP_LAB_SCENARIOS_TITLE": "ラボ: デモとテスト用のエミュレーター",
-      "STEP_LAB_SCENARIOS_TEXT": "デプロイ後の再発や古くなった連携など、既知の状況にモジュールを置き、UI とエージェントそれぞれのクリック数と時間を計測します。",
       "STEP_GUARD_REQUESTS_TITLE": "ガードのリクエストには 2 人目が必要です",
       "STEP_GUARD_REQUESTS_TEXT": "セキュリティガードが、誰かを管理者にするなどのリスクの高い操作を停止すると、そのリクエストはここで待機します。別の担当者が承認すると、依頼者は変更を 1 回だけ再実行します。",
       "STEP_GUARD_LEVELS_TITLE": "Security Guard が今していること",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "重大度",
       "FIELD_CONTROL": "コントロール",
       "FIELD_CONTROL_PLACEHOLDER": "コントロール ID",
-      "VIEW_URGENT": "重大と高"
+      "VIEW_URGENT": "重大と高",
+      "DOWNLOAD_PDF": "PDF をダウンロード"
     },
     "MY_FINDINGS": {
       "TITLE": "自分の検出結果",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "平穏です",
       "STEP_WAITING_TEXT": "それぞれ誰かが行った危険な変更です。承認するか却下してください。",
       "STEP_WAITING_TITLE": "{count} 件が 2 人目を待っています"
+    },
+    "REPORT": {
+      "TITLE": "セキュリティの検出事項",
+      "SCOPE_OPEN": "未解決の検出事項",
+      "TOTAL": "件",
+      "PAST_DUE": "期限切れ",
+      "WITHOUT_OWNER": "担当者なし",
+      "COL_SEVERITY": "重大度",
+      "COL_FINDING": "検出事項",
+      "COL_OWNER": "担当者",
+      "COL_DUE": "期限",
+      "COL_STATE": "状態",
+      "HOW_TO_FIX": "修正方法",
+      "NO_OWNER": "担当者なし",
+      "LATE": "{days} 日遅延",
+      "EMPTY": "一致する検出事項はありません。",
+      "FOOTER": "Virto Commerce Security Posture より。各検出事項にはルールがあります。修正してから再チェックしてください。",
+      "CANT_PRINT": "ブラウザーでこのレポートを印刷できません。"
     }
   }
 }

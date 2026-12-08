@@ -95,7 +95,7 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
             {
                 counts.Add(user);
                 // administrators hold every permission without a role; the roles are about the people who don't
-                if (!user.IsAdministrator && IsActive(user) && user.Roles?.Count > 0)
+                if (SecurityRoleCounter.IsRoleHolder(user))
                 {
                     roleHolders.Add((user.Id, user.Roles.Select(r => r.Id).ToList()));
                 }
@@ -111,41 +111,16 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
         return facts;
     }
 
-    private static bool IsActive(ApplicationUser user) => user.LockoutEnd is null || user.LockoutEnd < DateTimeOffset.UtcNow;
-
-    /// <summary>
-    /// Who can run the posture and who can approve its changes, through roles: officers hold security-posture:manage,
-    /// approvers security-posture:approve. A fix or a guard request needs an approver other than the requester.
-    /// </summary>
     private static async Task<Dictionary<string, object>> SecurityRolesAsync(RoleManager<Role> roleManager, IList<(string UserId, IList<string> RoleIds)> holders)
     {
-        var permissionsByRole = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
-        var roleIds = roleManager.SupportsQueryableRoles ? roleManager.Roles.Select(r => r.Id).Take(MaxRolesScanned).ToList() : [];
-        foreach (var id in roleIds.Union(holders.SelectMany(h => h.RoleIds)).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            // FindByIdAsync loads the role's permissions; a search doesn't
-            var role = await roleManager.FindByIdAsync(id);
-            permissionsByRole[id] = new HashSet<string>((role?.Permissions ?? []).Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
-        }
-
-        bool Grants(IList<string> roles, string permission) => roles.Any(r => permissionsByRole.TryGetValue(r, out var p) && p.Contains(permission));
-        var officers = holders.Where(h => Grants(h.RoleIds, Permissions.Manage)).Select(h => h.UserId).ToHashSet();
-        var approvers = holders.Where(h => Grants(h.RoleIds, Permissions.Approve)).Select(h => h.UserId).ToHashSet();
-
+        var counts = await SecurityRoleCounter.CountAsync(roleManager, holders, MaxRolesScanned);
         return new Dictionary<string, object>
         {
-            ["officers"] = (long)officers.Count,
-            ["approvers"] = (long)approvers.Count,
-            // someone other than the officer can approve: with one officer who is also the only approver, nothing can be
-            ["separateApprover"] = officers.Count > 0 && approvers.Any(a => officers.Any(o => o != a)),
-            ["rolesWithManageAndApprove"] = (long)permissionsByRole.Values.Count(p => p.Contains(Permissions.Manage) && p.Contains(Permissions.Approve)),
+            ["officers"] = (long)counts.Officers,
+            ["approvers"] = (long)counts.Approvers,
+            ["separateApprover"] = counts.SeparateApprover,
+            ["rolesWithManageAndApprove"] = (long)counts.RolesWithManageAndApprove,
         };
-    }
-
-    private static class Permissions
-    {
-        public const string Manage = ModuleConstants.Security.Permissions.Manage;
-        public const string Approve = ModuleConstants.Security.Permissions.Approve;
     }
 
     private T OptionsOrDefault<T>() where T : class, new() => services.GetService<IOptions<T>>()?.Value ?? new T();

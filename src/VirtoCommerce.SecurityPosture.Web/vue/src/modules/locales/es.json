@@ -354,12 +354,12 @@
       "AUTOPLAY": "Reproducción automática",
       "PAUSE": "Pausa",
       "KEYS_HINT": "← → para moverse, Espacio para reproducir, Esc para cerrar",
-      "STEP_HERO_TITLE": "La postura de seguridad de un vistazo",
-      "STEP_HERO_TEXT": "Una única puntuación para toda la instalación, comparada con su objetivo, con la variación de esta semana. Cada evaluación comprueba la configuración, los usuarios, las claves de API y las versiones de módulos reales de la plataforma.",
-      "STEP_KPIS_TITLE": "Lo que requiere atención ahora",
-      "STEP_KPIS_TEXT": "Críticos, con regresión, vencidos y pendientes de aprobación. Cada número abre la lista correspondiente con un clic.",
+      "STEP_SETUP_TITLE": "Configuración en cuatro etapas",
+      "STEP_SETUP_TEXT": "Observar, Corregir, Segunda persona, Guard. Cada etapa muestra lo hecho y la siguiente tarea, así que una instalación nueva no necesita manual.",
+      "STEP_NEEDS_TITLE": "Lo que requiere su atención",
+      "STEP_NEEDS_TEXT": "Su lista de hoy: hallazgos críticos y vencidos, aprobaciones que le esperan y todo lo que solo usted puede desbloquear.",
       "STEP_ACTIONS_TITLE": "Acciones principales, ordenadas por impacto",
-      "STEP_ACTIONS_TEXT": "Las correcciones que más aumentan la puntuación, con responsable y fecha límite, para que el responsable de seguridad sepa por dónde empezar.",
+      "STEP_ACTIONS_TEXT": "Primero las correcciones más importantes, cada una con cómo resolverla, para que sepa por dónde empezar.",
       "STEP_CATEGORIES_TITLE": "Puntuaciones por área",
       "STEP_CATEGORIES_TEXT": "Identidad, claves de API, aplicaciones OAuth, agentes de IA, módulos y configuración, cada uno con su propia puntuación y hallazgos abiertos.",
       "STEP_FINDINGS_LIST_TITLE": "Hallazgos",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Los paquetes de reglas provienen de un repositorio de GitHub, y GitHub Advisories, OSV y CISA KEV señalan las versiones de módulos vulnerables. Su propio repositorio funciona igual.",
       "STEP_HISTORY_TITLE": "Historial de evaluaciones",
       "STEP_HISTORY_TEXT": "Cada ejecución con su desencadenante: programación, un cambio, un agente o una persona. Las ejecuciones que no cambian nada no se guardan, para que el historial siga siendo legible.",
-      "STEP_ASK_TITLE": "Pregunte a su agente de IA",
-      "STEP_ASK_TEXT": "La misma postura está disponible para Claude y otros agentes a través de MCP en /admin/mcp: un resumen semanal, triaje, una solicitud de corrección. Las aprobaciones siguen en manos de personas.",
-      "STEP_LAB_SCENARIOS_TITLE": "Laboratorio: un emulador para demostraciones y pruebas",
-      "STEP_LAB_SCENARIOS_TEXT": "Ponga el módulo en una situación conocida, como una regresión tras un despliegue o integraciones obsoletas, y mida los clics y el tiempo para la interfaz y para el agente.",
       "STEP_GUARD_REQUESTS_TITLE": "Las solicitudes del guardián requieren una segunda persona",
       "STEP_GUARD_REQUESTS_TEXT": "Cuando el Guardián de seguridad detiene una operación de riesgo, como convertir a alguien en administrador, la solicitud espera aquí. Otra persona la aprueba y el solicitante repite el cambio una vez.",
       "STEP_GUARD_LEVELS_TITLE": "Qué hace Security Guard ahora",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Gravedad",
       "FIELD_CONTROL": "Control",
       "FIELD_CONTROL_PLACEHOLDER": "ID del control",
-      "VIEW_URGENT": "Críticos y altos"
+      "VIEW_URGENT": "Críticos y altos",
+      "DOWNLOAD_PDF": "Descargar PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Mis hallazgos",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Todo tranquilo",
       "STEP_WAITING_TEXT": "Cada una es un cambio de riesgo que alguien hizo. Apruébelo o rechácelo.",
       "STEP_WAITING_TITLE": "{count} esperan a una segunda persona"
+    },
+    "REPORT": {
+      "TITLE": "Hallazgos de seguridad",
+      "SCOPE_OPEN": "Hallazgos abiertos",
+      "TOTAL": "hallazgos",
+      "PAST_DUE": "vencidos",
+      "WITHOUT_OWNER": "sin responsable",
+      "COL_SEVERITY": "Gravedad",
+      "COL_FINDING": "Hallazgo",
+      "COL_OWNER": "Responsable",
+      "COL_DUE": "Vence",
+      "COL_STATE": "Estado",
+      "HOW_TO_FIX": "Cómo corregir",
+      "NO_OWNER": "sin responsable",
+      "LATE": "{days} d de retraso",
+      "EMPTY": "Ningún hallazgo coincide.",
+      "FOOTER": "De Virto Commerce Security Posture. Cada hallazgo tiene su regla; corríjalo y vuelva a comprobar.",
+      "CANT_PRINT": "El navegador no puede imprimir este informe."
     }
   }
 }

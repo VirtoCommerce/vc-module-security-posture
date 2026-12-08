@@ -44,12 +44,16 @@
             class="sp-finding__who"
           >
             <span
+              v-if="previewFeatures"
               class="sp-finding__avatar"
               :class="{ 'sp-finding__avatar--none': !f.ownerName }"
               aria-hidden="true"
               >{{ f.ownerName ? f.ownerName[0].toUpperCase() : "?" }}</span
             >
-            <span class="sp-finding__who-text">
+            <span
+              v-if="previewFeatures"
+              class="sp-finding__who-text"
+            >
               <span class="sp-finding__who-label">{{ t("SECURITY_POSTURE.FINDING.OWNER") }}</span>
               <b v-if="f.ownerName">{{ f.ownerName }}<template v-if="isMine"> ({{ t("SECURITY_POSTURE.FINDING.YOU") }})</template></b>
               <b
@@ -63,7 +67,7 @@
               <b :class="{ 'sp-late': f.isPastDue }">{{ dueText }}</b>
             </span>
             <button
-              v-if="canRemediate && f.ownerName && !panel"
+              v-if="previewFeatures && canRemediate && f.ownerName && !panel"
               type="button"
               class="sp-link sp-finding__change"
               @click="panel = 'assign'"
@@ -73,7 +77,7 @@
           </div>
 
           <div
-            v-if="f.isOpen && !panel && (!f.ownerName || (details.canAutoFix && canRemediate))"
+            v-if="f.isOpen && !panel && ((previewFeatures && !f.ownerName) || (details.canAutoFix && canRemediate))"
             class="sp-actions"
           >
             <VcButton
@@ -83,7 +87,7 @@
               >{{ t("SECURITY_POSTURE.FINDING.REQUEST_FIX") }}</VcButton
             >
             <VcButton
-              v-if="canRemediate && !f.ownerName"
+              v-if="previewFeatures && canRemediate && !f.ownerName"
               :variant="details.canAutoFix && canRemediate ? 'secondary' : undefined"
               icon="lucide-user-check"
               :loading="busy"
@@ -91,7 +95,7 @@
               >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_TO_ME") }}</VcButton
             >
             <VcButton
-              v-if="canRemediate && !f.ownerName"
+              v-if="previewFeatures && canRemediate && !f.ownerName"
               variant="outline"
               icon="lucide-users"
               @click="panel = 'assign'"
@@ -416,6 +420,7 @@ import {
 } from "../format";
 import { expectationsFromCel, expectedText, frameworkLabel, meets } from "../evidence-check";
 import { t } from "../i18n";
+import { loadPreviewFeatures, previewFeatures } from "../preview";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
 defineBlade({ url: "/security-finding", name: "SecurityPostureFinding", permissions: ["security-posture:read"] });
@@ -653,6 +658,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
 ]);
 
+void loadPreviewFeatures();
 watch(param, load, { immediate: true });
 
 useRefreshOnReturn(load);

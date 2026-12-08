@@ -102,6 +102,10 @@
           "title": "Tietoturvamuutoksia minuutissa",
           "description": "Tasolta Tiukka ylöspäin: sallitut muutokset käyttäjiin, rooleihin, API-avaimiin ja sovelluksiin käyttäjää kohden minuutissa."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Esikatseluominaisuudet",
+        "description": "Näyttää vielä kehitteillä olevat ominaisuudet: Omat havainnot, vastuuhenkilöt ja määräajat, väliaikaiset hyväksyjät. Oletuksena pois."
       }
     }
   }

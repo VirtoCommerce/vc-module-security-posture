@@ -19,7 +19,7 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Compliance evidence** — framework coverage (PCI DSS 4.0.1, OWASP ASVS 5.0, ...) and hash-chained evidence packs exported as JSON, OSCAL or SARIF
 * **AI agents** — MCP tools and prompts on `/admin/mcp` when the MCP module is installed; changes always wait for a person
 * **Security Guard** — risky security operations (a customer made an administrator, privileged roles and permissions, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation) are checked before they run: recorded, sent to a second person, or blocked, by guard level 0–3 (Observe, Guarded, Strict, Lockdown) with break-glass accounts and rate limits. See [Security Guard](docs/security-guard.md)
-* **Lab and demo tour** — emulated scenarios for tests and partner demos, and a 22-step guided tour over the live screens
+* **Emulator and demo tour** — emulated scenarios for tests and partner demos (API only), and a 20-step guided tour over the live screens
 * **Multi-database support** — SQL Server, MySQL and PostgreSQL via dedicated EF Core provider assemblies
 
 ## Configuration
@@ -33,11 +33,12 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 | `SecurityPosture.ScheduledAssessment.Cron` | Text | `0 3 * * *` | Schedule of the assessment (cron, UTC) |
 | `SecurityPosture.ChangeWatch.Minutes` | Integer | `10` | Registered, not used yet: the change watch runs every 10 minutes |
 | `SecurityPosture.ScoreTarget` | Integer | `85` | Target score shown on the overview |
-| `SecurityPosture.RetentionDays` | Integer | `395` | Assessments and Lab timing events older than this are deleted (minimum 30) |
+| `SecurityPosture.PreviewFeatures` | Boolean | `false` | Shows My findings, owners and due dates, and temporary approvers |
+| `SecurityPosture.RetentionDays` | Integer | `395` | Assessments and timing events older than this are deleted (minimum 30) |
 | `SecurityPosture.Rules.FeedCheck.Enabled` | Boolean | `true` | Checks rule and advisory sources on a schedule |
 | `SecurityPosture.Rules.FeedCheck.Cron` | Text | `0 * * * *` | Schedule of the source check (cron, UTC) |
-| `SecurityPosture.Emulator.Enabled` | Boolean | `false` | Allows Lab scenarios; keep it off in production |
-| `SecurityPosture.Emulator.ActiveScenario` | Text | empty | The running Lab scenario; empty when none runs |
+| `SecurityPosture.Emulator.Enabled` | Boolean | `false` | Allows emulator scenarios; keep it off in production |
+| `SecurityPosture.Emulator.ActiveScenario` | Text | empty | The running emulator scenario; empty when none runs |
 
 See [Configuration](docs/configuration.md) for jobs, the change watch, the profile and environments.
 
@@ -52,7 +53,7 @@ See [Configuration](docs/configuration.md) for jobs, the change watch, the profi
 | `security-posture:approve` | Approve or reject fixes and risk acceptances, roll back fixes |
 | `security-posture:accept-risk` | Request or revoke a risk acceptance |
 | `security-posture:evidence` | Create and export compliance evidence |
-| `security-posture:manage` | Manage rule sources, rule packs, custom rules, the profile and the Lab |
+| `security-posture:manage` | Manage rule sources, rule packs, custom rules, the profile, emulator scenarios and temporary approvers |
 
 ## Architecture
 
@@ -86,7 +87,7 @@ See [Configuration](docs/configuration.md) for jobs, the change watch, the profi
 | Project | Layer | Purpose |
 |---------|-------|---------|
 | `VirtoCommerce.SecurityPosture.Core` | Core | Domain models, service interfaces, events, settings and permissions |
-| `VirtoCommerce.SecurityPosture.Data` | Data | Fact providers, rule evaluation, sources, services, jobs, EF Core repository, built-in pack and Lab scenarios |
+| `VirtoCommerce.SecurityPosture.Data` | Data | Fact providers, rule evaluation, sources, services, jobs, EF Core repository, built-in pack and emulator scenarios |
 | `VirtoCommerce.SecurityPosture.Data.SqlServer` | Data | SQL Server migrations |
 | `VirtoCommerce.SecurityPosture.Data.MySql` | Data | MySQL migrations |
 | `VirtoCommerce.SecurityPosture.Data.PostgreSql` | Data | PostgreSQL migrations |
@@ -106,7 +107,9 @@ See [Configuration](docs/configuration.md) for jobs, the change watch, the profi
 | `ChangeRequestService` | `IChangeRequestService` | Fix preview, four-eyes approval, apply, verify, roll back |
 | `RiskAcceptanceService` | `IRiskAcceptanceService` | Risk acceptances and their expiry |
 | `EvidenceService` | `IEvidenceService` | Evidence packs and their export |
-| `EmulatorService` | `IEmulatorService` | Lab scenarios (fact overlays) |
+| `EmulatorService` | `IEmulatorService` | Emulator scenarios (fact overlays) |
+| `ApproverGrantService` | `IApproverGrantService` | Temporary approvers (preview) |
+| `SetupStatusService` | `ISetupStatusService` | Role counts for the home's setup stages |
 
 ### REST API
 

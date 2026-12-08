@@ -102,6 +102,10 @@
           "title": "Säkerhetsändringar per minut",
           "description": "Från Strikt och uppåt: tillåtna ändringar av användare, roller, API-nycklar och program per användare och minut."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Förhandsversionsfunktioner",
+        "description": "Visar funktioner under utveckling: Mina fynd, ansvariga och tidsfrister, tillfälliga godkännare. Av som standard."
       }
     }
   }

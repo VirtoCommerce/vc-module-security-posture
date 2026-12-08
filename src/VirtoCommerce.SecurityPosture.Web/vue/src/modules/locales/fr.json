@@ -354,12 +354,12 @@
       "AUTOPLAY": "Lecture automatique",
       "PAUSE": "Pause",
       "KEYS_HINT": "← → pour naviguer, Espace pour lancer la lecture, Échap pour fermer",
-      "STEP_HERO_TITLE": "La posture de sécurité en un coup d'œil",
-      "STEP_HERO_TEXT": "Un score unique pour toute l'installation, comparé à votre objectif, avec l'évolution de la semaine. Chaque évaluation vérifie les paramètres, utilisateurs, clés API et versions de modules réels de la plateforme.",
-      "STEP_KPIS_TITLE": "Ce qui demande votre attention",
-      "STEP_KPIS_TEXT": "Critiques, en régression, en retard et en attente d'approbation. Chaque chiffre ouvre la liste correspondante en un clic.",
+      "STEP_SETUP_TITLE": "Configuration en quatre étapes",
+      "STEP_SETUP_TEXT": "Observer, Corriger, Deuxième personne, Guard. Chaque étape montre ce qui est fait et la tâche suivante : une nouvelle installation n'a pas besoin de manuel.",
+      "STEP_NEEDS_TITLE": "Ce qui vous attend",
+      "STEP_NEEDS_TEXT": "Votre liste du jour : constats critiques et en retard, approbations qui vous attendent et tout ce que vous seul pouvez débloquer.",
       "STEP_ACTIONS_TITLE": "Actions prioritaires, classées par impact",
-      "STEP_ACTIONS_TEXT": "Les correctifs qui augmentent le plus le score, avec responsable et échéance, pour que le responsable de la sécurité sache par où commencer.",
+      "STEP_ACTIONS_TEXT": "Les corrections les plus importantes d'abord, chacune avec la marche à suivre, pour savoir par où commencer.",
       "STEP_CATEGORIES_TITLE": "Scores par domaine",
       "STEP_CATEGORIES_TEXT": "Identité, clés API, applications OAuth, agents IA, modules et configuration, chacun avec son propre score et ses constats ouverts.",
       "STEP_FINDINGS_LIST_TITLE": "Constats",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Les packs de règles proviennent d'un dépôt GitHub, et GitHub Advisories, OSV et CISA KEV signalent les versions de modules vulnérables. Votre propre dépôt fonctionne de la même façon.",
       "STEP_HISTORY_TITLE": "Historique des évaluations",
       "STEP_HISTORY_TEXT": "Chaque exécution avec son déclencheur : planification, modification, agent ou personne. Les exécutions sans changement ne sont pas conservées, pour que l'historique reste lisible.",
-      "STEP_ASK_TITLE": "Interrogez votre agent IA",
-      "STEP_ASK_TEXT": "La même posture est accessible à Claude et à d'autres agents via MCP sur /admin/mcp : un point hebdomadaire, un tri, une demande de correctif. Les approbations restent du ressort des humains.",
-      "STEP_LAB_SCENARIOS_TITLE": "Labo : un émulateur pour les démos et les tests",
-      "STEP_LAB_SCENARIOS_TEXT": "Placez le module dans une situation connue, comme une régression après un déploiement ou des intégrations obsolètes, puis mesurez les clics et le temps pour l'interface et pour l'agent.",
       "STEP_GUARD_REQUESTS_TITLE": "Les demandes du gardien exigent une deuxième personne",
       "STEP_GUARD_REQUESTS_TEXT": "Lorsque le Gardien de sécurité arrête une opération risquée, par exemple faire de quelqu'un un administrateur, la demande attend ici. Une autre personne l'approuve, puis le demandeur répète la modification une fois.",
       "STEP_GUARD_LEVELS_TITLE": "Ce que fait Security Guard maintenant",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Gravité",
       "FIELD_CONTROL": "Contrôle",
       "FIELD_CONTROL_PLACEHOLDER": "ID du contrôle",
-      "VIEW_URGENT": "Critiques et élevés"
+      "VIEW_URGENT": "Critiques et élevés",
+      "DOWNLOAD_PDF": "Télécharger le PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Mes constats",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Tout est calme",
       "STEP_WAITING_TEXT": "Chacune est un changement risqué fait par quelqu'un. Approuvez-le ou refusez-le.",
       "STEP_WAITING_TITLE": "{count} attendent une seconde personne"
+    },
+    "REPORT": {
+      "TITLE": "Constats de sécurité",
+      "SCOPE_OPEN": "Constats ouverts",
+      "TOTAL": "constats",
+      "PAST_DUE": "en retard",
+      "WITHOUT_OWNER": "sans responsable",
+      "COL_SEVERITY": "Gravité",
+      "COL_FINDING": "Constat",
+      "COL_OWNER": "Responsable",
+      "COL_DUE": "Échéance",
+      "COL_STATE": "État",
+      "HOW_TO_FIX": "Comment corriger",
+      "NO_OWNER": "aucun responsable",
+      "LATE": "{days} j de retard",
+      "EMPTY": "Aucun constat ne correspond.",
+      "FOOTER": "Issu de Virto Commerce Security Posture. Chaque constat a sa règle ; corrigez-le puis vérifiez à nouveau.",
+      "CANT_PRINT": "Le navigateur ne peut pas imprimer ce rapport."
     }
   }
 }

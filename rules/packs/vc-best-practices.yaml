@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.4
+  version: 2026.12.5
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -19,6 +19,9 @@ controls:
     description: "Swagger lists every API route and its parameters. In Production it gives an attacker a ready map of the Backoffice API."
     category: ApplicationHardening
     severity: high
+    impact: none
+    worseWith:
+      - { control: VC-IAM-004, text: "Swagger is open and admin keeps its known password: anyone can find the API and sign in." }
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "2.2.4" }
       - { framework: owasp-asvs-5.0, ref: "V13" }
@@ -37,6 +40,7 @@ controls:
     description: "The GraphQL Playground lets anyone explore and run xAPI queries from a browser, which makes probing the storefront API trivial."
     category: ApplicationHardening
     severity: medium
+    impact: none
     frameworks:
       - { framework: owasp-asvs-5.0, ref: "V13" }
     appliesTo: { environments: [Production], asset: installation }
@@ -52,6 +56,7 @@ controls:
     description: "A large search window lets one request page through the whole catalog or customer base, which is used for scraping and slows Elasticsearch for everyone."
     category: ApplicationHardening
     severity: low
+    impact: none
     frameworks:
       - { framework: owasp-api-2023, ref: "API4" }
     appliesTo: { environments: [Production], asset: installation }
@@ -68,6 +73,9 @@ controls:
     description: "Short or simple passwords fall to guessing and credential-stuffing; length matters more than symbols."
     category: IdentityAccess
     severity: high
+    impact: everyone
+    worseWith:
+      - { control: VC-IAM-003, text: "Weak passwords and no lockout: passwords can be guessed without limit." }
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.3.6" }
     appliesTo: { asset: installation }
@@ -85,6 +93,7 @@ controls:
     description: "Without a history, people rotate between two passwords, so a leaked old password keeps working."
     category: IdentityAccess
     severity: medium
+    impact: everyone
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.3.7" }
     appliesTo: { asset: installation }
@@ -100,6 +109,7 @@ controls:
     description: "Lockout slows down online guessing. Without it an attacker can try passwords against Backoffice accounts without limit."
     category: IdentityAccess
     severity: high
+    impact: everyone
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.3.4" }
     appliesTo: { asset: installation }
@@ -117,6 +127,9 @@ controls:
     description: "The seeded admin account and its default password are documented publicly; it's the first credential every attacker tries."
     category: IdentityAccess
     severity: critical
+    impact: admins
+    worseWith:
+      - { control: VC-MFA-001, text: "admin keeps its known password and Backoffice sign-in has no second factor: the password alone opens it." }
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "2.2.2" }
     appliesTo: { asset: installation }
@@ -134,6 +147,7 @@ controls:
     description: "Administrators bypass every permission check. Each extra one is another account whose compromise means full control."
     category: IdentityAccess
     severity: medium
+    impact: admins
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "7.2.2" }
     appliesTo: { asset: installation }
@@ -150,6 +164,7 @@ controls:
     description: "Fixes, risk acceptances and Security Guard requests wait for a second person. Without a security officer and someone else who can approve, findings pile up and every guarded change stops."
     category: IdentityAccess
     severity: high
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "7.2.2" }
     appliesTo: { asset: installation }
@@ -174,6 +189,7 @@ controls:
     description: "At Observe, Security Guard only records risky security operations: anyone with the permission can make a customer an administrator or install a module, and nobody is asked. Guarded sends such changes to a second person."
     category: IdentityAccess
     severity: high
+    impact: admins
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "6.5.1" }
     appliesTo: { asset: installation }
@@ -191,6 +207,7 @@ controls:
     description: "A second factor stops most account takeovers that start with a phished or reused password."
     category: IdentityAccess
     severity: high
+    impact: admins
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.4.1" }
     appliesTo: { environments: [Production], asset: installation }
@@ -211,6 +228,7 @@ controls:
     description: "Organization admins can add users and place orders for the company; a second factor protects B2B accounts from takeover."
     category: IdentityAccess
     severity: medium
+    impact: everyone
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.4.2" }
     appliesTo: { asset: store, whenModule: VirtoCommerce.MFA }
@@ -226,6 +244,7 @@ controls:
     description: "An account with lockout disabled can be attacked with unlimited password guesses."
     category: IdentityAccess
     severity: high
+    impact: admins
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.3.4" }
     appliesTo: { asset: installation }
@@ -241,6 +260,7 @@ controls:
     description: "Accounts of people who left or changed roles keep their access and are rarely watched; disabling them removes an easy way in."
     category: IdentityAccess
     severity: medium
+    impact: admins
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.2.6" }
     appliesTo: { asset: installation }
@@ -256,6 +276,7 @@ controls:
     description: "Demo credentials shown on the sign-in page give anyone a working account."
     category: IdentityAccess
     severity: high
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "2.2.2" }
     appliesTo: { environments: [Production], asset: installation }
@@ -272,6 +293,7 @@ controls:
     description: "A Backoffice left open on a shared or lost device stays signed in; a short idle timeout limits that window."
     category: SessionsTokens
     severity: medium
+    impact: admins
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.2.8" }
     appliesTo: { environments: [Production], asset: installation }
@@ -288,6 +310,7 @@ controls:
     description: "Old or unused API keys are often copied into scripts and tickets. Rotating them and removing idle ones limits the damage of a leak."
     category: ApiIntegrations
     severity: medium
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.6.3" }
     appliesTo: { asset: apiKey }
@@ -305,6 +328,7 @@ controls:
     description: "A client_credentials application acts without a person; with Administrator rights a leaked secret gives full control with no sign-in or second factor."
     category: ApiIntegrations
     severity: critical
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "7.2.5" }
     appliesTo: { asset: oauthApp }
@@ -321,6 +345,7 @@ controls:
     description: "Dynamic client registration lets any AI client register itself; limiting redirect hosts stops a malicious client from receiving tokens."
     category: AiAgents
     severity: high
+    impact: none
     frameworks:
       - { framework: owasp-asvs-5.0, ref: "V10" }
     appliesTo: { asset: installation }
@@ -338,6 +363,7 @@ controls:
     description: "An agent can be talked into calling a tool by text it reads (prompt injection). Approval keeps a person in the loop for every change."
     category: AiAgents
     severity: high
+    impact: admins
     appliesTo: { asset: installation, whenModule: VirtoCommerce.MCP }
     check:
       facts: [mcp]
@@ -353,6 +379,7 @@ controls:
     description: "Secret settings such as payment and SMTP passwords are readable by anyone with database access unless they're encrypted."
     category: DataProtection
     severity: high
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "3.5.1" }
     appliesTo: { asset: installation }
@@ -368,6 +395,7 @@ controls:
     description: "The default signing key password is public. With it an attacker who gets the key file can sign their own tokens."
     category: DataProtection
     severity: high
+    impact: everyone
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "3.6.1" }
     appliesTo: { environments: [Production], asset: installation }
@@ -383,6 +411,7 @@ controls:
     description: "When each instance keeps its own data protection keys, cookies and encrypted values break on scale-out, and keys in the app folder are lost or copied with it."
     category: DataProtection
     severity: low
+    impact: everyone
     appliesTo: { environments: [Production], asset: installation }
     check:
       facts: [data]
@@ -397,6 +426,7 @@ controls:
     description: "Investigations and PCI DSS need at least 12 months of sign-in history; shorter retention deletes the evidence."
     category: MonitoringAudit
     severity: medium
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "10.5.1" }
     appliesTo: { asset: installation }
@@ -413,6 +443,7 @@ controls:
     description: "Known vulnerabilities in installed modules and libraries are the most common way in; attackers scan for them within days of publication."
     category: ModulesSupplyChain
     severity: from-advisory
+    impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "6.3.3" }
     appliesTo: { asset: package }
@@ -428,6 +459,7 @@ controls:
     description: "Installing modules from the Backoffice lets anyone with that permission run new code on the server."
     category: ModulesSupplyChain
     severity: medium
+    impact: admins
     appliesTo: { environments: [Production], asset: installation }
     check:
       facts: [configuration]
@@ -442,6 +474,7 @@ controls:
     description: "Without allowed hosts, a forged Host header can poison links in emails, such as password reset links."
     category: Hosting
     severity: high
+    impact: none
     appliesTo: { environments: [Production], asset: installation }
     check:
       facts: [installation]

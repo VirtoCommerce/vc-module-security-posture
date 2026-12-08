@@ -126,6 +126,7 @@ public class PostureSummaryService(
         var soon = now.AddDays(ExpiringExceptionDays);
         summary.ExpiringExceptions = await db.RiskAcceptances.CountAsync(x => x.State == nameof(RiskAcceptanceState.Approved) && x.ExpiresDate < soon);
         summary.RuleUpdatesWaiting = await db.RulePackVersions.CountAsync(x => x.State == nameof(RulePackState.Staged));
+        summary.PreviewFeatures = await settingsManager.GetValueAsync<bool>(ModuleConstants.Settings.General.PreviewFeatures);
     }
 
     private static void FillFromLatestAssessment(PostureSummary summary, AssessmentRow latest, AssessmentRow weekAgo)

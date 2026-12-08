@@ -342,6 +342,8 @@ public class RuleSourceService(
         Compare("scope", before.AppliesTo, after.AppliesTo);
         Compare("fix", before.Remediation, after.Remediation);
         Compare("framework mapping", before.Frameworks, after.Frameworks);
+        Compare("impact", before.Impact, after.Impact);
+        Compare("worse together", before.WorseWith, after.WorseWith);
         return parts;
     }
 

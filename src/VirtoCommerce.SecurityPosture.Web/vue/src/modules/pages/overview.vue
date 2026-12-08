@@ -1,6 +1,6 @@
 <template>
   <VcBlade
-    :title="t('SECURITY_POSTURE.OVERVIEW.TITLE')"
+    :title="t('SECURITY_POSTURE.HOME.TITLE')"
     :subtitle="subtitle"
     :toolbar-items="toolbar"
     :loading="loading"
@@ -8,309 +8,472 @@
   >
     <VcContainer>
       <div
-        v-if="summary"
-        class="sp-overview"
+        v-if="data"
+        class="sp-page sp-hn"
       >
         <VcBanner
-          v-if="tourHint"
-          variant="info"
-        >
-          <span class="sp-tour-hint">
-            <span class="sp-tour-hint__text">
-              <VcIcon
-                icon="lucide-presentation"
-                size="m"
-              />
-              {{ t("SECURITY_POSTURE.OVERVIEW.TOUR_HINT") }}
-            </span>
-            <span class="sp-tour-hint__actions">
-              <VcButton
-                size="sm"
-                @click="closeTourHint(true)"
-                >{{ t("SECURITY_POSTURE.OVERVIEW.TOUR_HINT_START") }}</VcButton
-              >
-              <VcButton
-                size="sm"
-                variant="outline"
-                @click="closeTourHint(false)"
-                >{{ t("SECURITY_POSTURE.OVERVIEW.TOUR_HINT_DISMISS") }}</VcButton
-              >
-            </span>
-          </span>
-        </VcBanner>
-
-        <VcBanner
-          v-if="summary.scenarioId"
+          v-if="data.summary.scenarioId"
           variant="warning"
           icon="lucide-flask-conical"
         >
-          {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
-          {{ hasAccess("security-posture:manage") ? t("SECURITY_POSTURE.OVERVIEW.EMULATOR_STOP") : t("SECURITY_POSTURE.OVERVIEW.EMULATOR_STOP_ADMIN") }}
+          {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ data.summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
         </VcBanner>
 
-        <!-- Security Guard in lockdown: the first thing anyone opening Security sees -->
-        <button
-          v-if="guardLevel === 3"
-          type="button"
-          class="sp-guard-alarm"
-          role="alert"
-          @click="openWorkspace('SecurityPostureGuard')"
-        >
-          <VcIcon
-            icon="lucide-siren"
-            size="m"
-          />
-          <span>
-            <b>{{ t("SECURITY_POSTURE.OVERVIEW.GUARD_LOCKDOWN") }}</b>
-            {{
-              guard?.lockdownUntil
-                ? t("SECURITY_POSTURE.OVERVIEW.GUARD_LOCKDOWN_UNTIL", { date: formatDateTime(guard.lockdownUntil) })
-                : t("SECURITY_POSTURE.OVERVIEW.GUARD_LOCKDOWN_OPEN")
-            }}
-          </span>
-        </button>
-
-        <VcBanner
-          v-if="!summary.lastAssessment"
-          variant="info"
-          icon="lucide-info"
-        >
-          {{ t("SECURITY_POSTURE.OVERVIEW.NO_ASSESSMENT") }}
-        </VcBanner>
-
-        <section class="sp-hero" data-tour="hero">
-          <ScoreRing
-            :score="summary.score"
-            :target="summary.target"
-          />
-          <div class="sp-hero__text">
-            <div class="sp-hero__headline">
-              <span class="sp-hero__delta" :class="deltaClass">{{ deltaText }}</span>
-              <span class="sp-hero__target">{{ t("SECURITY_POSTURE.OVERVIEW.TARGET", { target: summary.target }) }}</span>
-            </div>
-            <p class="sp-hero__line">
-              {{ t("SECURITY_POSTURE.OVERVIEW.CONTROLS_PASS", { passing: summary.controlsPassing, evaluated: summary.controlsEvaluated }) }} ·
-              {{ summary.environment }} ·
-              {{ t("SECURITY_POSTURE.OVERVIEW.ASSESSED", { when: relative(summary.lastAssessment?.completedDate) }) }}
-              <template v-if="summary.lastAssessment"> ({{ triggerLabel(summary.lastAssessment.trigger) }})</template>
-            </p>
-            <button
-              v-if="guard"
-              type="button"
-              class="sp-guard-chip"
-              :class="`sp-guard-chip--${guardLevel}`"
-              data-tour="guard-chip"
-              @click="openWorkspace('SecurityPostureGuard')"
-            >
-              <VcIcon
-                :icon="LEVEL_ICONS[guardLevel]"
-                size="xs"
-              />
-              {{ guardLine }}
-            </button>
-            <div class="sp-kpis" data-tour="kpis">
-              <button
-                v-for="kpi in kpis"
-                :key="kpi.id"
-                type="button"
-                class="sp-kpi"
-                :class="[`sp-kpi--${kpi.tone}`, { 'sp-kpi--zero': !kpi.value }]"
-                @click="kpi.open()"
-              >
-                <span class="sp-kpi__value">{{ kpi.value }}</span>
-                <span class="sp-kpi__label">{{ kpi.label }}</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <div class="sp-columns">
-          <section class="sp-panel" data-tour="actions">
-            <header class="sp-panel__header">
-              <h3>{{ t("SECURITY_POSTURE.OVERVIEW.DO_NEXT") }}</h3>
-              <button
-                type="button"
-                class="sp-link"
-                @click="openFindings({})"
-              >
-                {{ t("SECURITY_POSTURE.OVERVIEW.ALL_FINDINGS") }}
-              </button>
-            </header>
-            <FindingList
-              v-if="actions.length"
-              :items="actions"
-              :active-id="activeChildParam"
-              @open="openFinding"
-            />
-            <p
-              v-else
-              class="sp-empty"
-            >
-              {{ t("SECURITY_POSTURE.OVERVIEW.NOTHING_TO_FIX") }}
-            </p>
-          </section>
-
-          <section class="sp-panel" data-tour="categories">
-            <header class="sp-panel__header">
-              <h3>{{ t("SECURITY_POSTURE.OVERVIEW.BY_CATEGORY") }}</h3>
-            </header>
-            <ul class="sp-cats">
-              <li
-                v-for="c in summary.categories"
-                :key="c.category"
-              >
-                <button
-                  type="button"
-                  class="sp-cat"
-                  @click="openFindings({ category: c.category })"
-                >
-                  <VcIcon
-                    :icon="CATEGORY_ICONS[c.category] ?? 'lucide-shield'"
-                    size="s"
-                  />
-                  <span class="sp-cat__name">{{ CATEGORY_LABELS[c.category] ?? c.category }}</span>
-                  <span
-                    class="sp-cat__bar"
-                    aria-hidden="true"
-                    ><i
-                      :class="`sp-cat__fill--${scoreTone(c.score, summary.target)}`"
-                      :style="{ width: `${c.score}%` }"
-                    ></i
-                  ></span>
-                  <span class="sp-cat__score">{{ c.score }}</span>
-                  <span
-                    class="sp-cat__open"
-                    :class="{ 'sp-cat__open--zero': !c.open }"
-                    >{{ c.open ? t("SECURITY_POSTURE.OVERVIEW.CATEGORY_OPEN", { count: c.open }) : t("SECURITY_POSTURE.OVERVIEW.CATEGORY_CLEAR") }}</span
-                  >
-                </button>
-              </li>
-            </ul>
-          </section>
-        </div>
-
+        <!-- 1. Setup: four stages that tick themselves off from the installation's state -->
         <section
-          v-if="summary.frameworks.length"
-          class="sp-panel" data-tour="frameworks"
+          v-if="!setupDone || showSetup"
+          class="sp-panel sp-hn-setup"
+          data-tour="setup"
         >
           <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.OVERVIEW.COMPLIANCE") }}</h3>
+            <h3>{{ t("SECURITY_POSTURE.HOME.SETUP_TITLE") }}</h3>
+            <span class="sp-note">{{ setupDone ? t("SECURITY_POSTURE.HOME.SETUP_DONE") : t("SECURITY_POSTURE.HOME.SETUP_PROGRESS", { stage: currentStage + 1, total: stages.length }) }}</span>
+          </header>
+          <div
+            class="sp-hn-progress"
+            role="progressbar"
+            :aria-valuenow="tasksDone"
+            :aria-valuemax="tasksTotal"
+            :aria-label="t('SECURITY_POSTURE.HOME.SETUP_TASKS', { done: tasksDone, total: tasksTotal })"
+          >
+            <span :style="{ width: `${tasksTotal ? (tasksDone / tasksTotal) * 100 : 0}%` }" />
+          </div>
+          <span class="sp-note sp-hn-progress__text">{{ t("SECURITY_POSTURE.HOME.SETUP_TASKS", { done: tasksDone, total: tasksTotal }) }}</span>
+          <ol
+            class="sp-hn-stages"
+            :aria-label="t('SECURITY_POSTURE.HOME.SETUP_TITLE')"
+          >
+            <li
+              v-for="(s, i) in stages"
+              :key="s.id"
+            >
+              <button
+                type="button"
+                class="sp-hn-stage"
+                :class="{ 'is-done': s.done, 'is-now': i === shownStage, 'is-current': i === currentStage && !setupDone }"
+                :aria-current="i === currentStage ? 'step' : undefined"
+                @click="pickedStage = i"
+              >
+                <span class="sp-hn-stage__num">
+                  <VcIcon
+                    v-if="s.done"
+                    icon="lucide-check"
+                    size="s"
+                  />
+                  <template v-else>{{ i + 1 }}</template>
+                </span>
+                <span class="sp-hn-stage__text">
+                  <b>{{ s.title }}</b>
+                  <span>{{ s.short }}</span>
+                </span>
+              </button>
+            </li>
+          </ol>
+          <div class="sp-hn-stage-body">
+            <p class="sp-hn-stage-body__what">{{ stages[shownStage].what }}</p>
+            <ul class="sp-hn-tasks">
+              <li
+                v-for="task in stages[shownStage].tasks"
+                :key="task.id"
+                class="sp-hn-row"
+                :class="{ 'is-done': task.done, 'is-optional': task.optional }"
+              >
+                <VcIcon
+                  class="sp-hn-row__icon sp-hn-tasks__mark"
+                  :icon="task.done ? 'lucide-circle-check' : 'lucide-circle'"
+                  size="m"
+                />
+                <span class="sp-hn-row__text">
+                  <b>{{ task.title }}</b>
+                  <span v-if="task.detail">{{ task.detail }}</span>
+                </span>
+                <VcButton
+                  v-if="task.action && !task.done"
+                  class="sp-hn-row__action"
+                  variant="outline"
+                  @click="task.action.run"
+                  >{{ task.action.label }}</VcButton
+                >
+              </li>
+            </ul>
+            <!-- the roles, explained where they are needed instead of in getting-started.md -->
+            <button
+              v-if="stages[shownStage].id === 'second'"
+              type="button"
+              class="sp-link sp-hn-self-start"
+              :aria-expanded="showRoleHelp"
+              @click="showRoleHelp = !showRoleHelp"
+            >
+              {{ showRoleHelp ? t("SECURITY_POSTURE.HOME.ROLES_HIDE") : t("SECURITY_POSTURE.HOME.ROLES_SHOW") }}
+            </button>
+            <div
+              v-if="stages[shownStage].id === 'second' && showRoleHelp"
+              class="sp-hn-help"
+            >
+              <p>{{ t("SECURITY_POSTURE.HOME.ROLES_HELP") }}</p>
+              <dl>
+                <dt>{{ t("SECURITY_POSTURE.HOME.ROLE_OFFICER") }}</dt>
+                <dd><code>access, read, assess, remediate, accept-risk, evidence, manage</code></dd>
+                <dt>{{ t("SECURITY_POSTURE.HOME.ROLE_APPROVER") }}</dt>
+                <dd><code>access, read, approve</code></dd>
+              </dl>
+              <p class="sp-note">{{ t("SECURITY_POSTURE.HOME.ROLES_HELP_NOTE") }}</p>
+            </div>
+          </div>
+          <button
+            v-if="setupDone"
+            type="button"
+            class="sp-link sp-hn-self-start"
+            @click="showSetup = false"
+          >
+            {{ t("SECURITY_POSTURE.HOME.SETUP_HIDE") }}
+          </button>
+        </section>
+        <button
+          v-else
+          type="button"
+          class="sp-hn-setup-done"
+          @click="showSetup = true"
+        >
+          <VcIcon
+            icon="lucide-circle-check"
+            size="s"
+          />
+          {{ t("SECURITY_POSTURE.HOME.SETUP_DONE") }}
+        </button>
+
+        <!-- 2. What needs this person now -->
+        <section
+          class="sp-panel"
+          data-tour="needs"
+        >
+          <header class="sp-panel__header">
+            <h3>{{ t("SECURITY_POSTURE.HOME.NEEDS_TITLE") }}</h3>
+            <span class="sp-note">{{ meLine }}</span>
+          </header>
+          <ul class="sp-hn-needs">
+            <li
+              v-for="(n, i) in needs"
+              :key="n.id"
+              class="sp-hn-row sp-hn-row--card"
+              :class="`is-${n.tone}`"
+            >
+              <VcIcon
+                class="sp-hn-row__icon"
+                :icon="n.icon"
+                size="m"
+              />
+              <span class="sp-hn-row__text">
+                <b>{{ n.title }}</b>
+                <span v-if="n.text">{{ n.text }}</span>
+              </span>
+              <VcButton
+                v-if="n.action"
+                class="sp-hn-row__action"
+                :variant="i === 0 && n.tone !== 'ok' ? 'primary' : 'outline'"
+                @click="n.action.run"
+                >{{ n.action.label }}</VcButton
+              >
+            </li>
+          </ul>
+        </section>
+
+        <!-- 3. Start here: risks that are worse together first, then the fixes that add the most -->
+        <section
+          v-if="startHere.length"
+          class="sp-panel"
+          data-tour="actions"
+        >
+          <header class="sp-panel__header">
+            <h3>{{ t("SECURITY_POSTURE.HOME.START_TITLE") }}</h3>
             <button
               type="button"
               class="sp-link"
-              @click="openWorkspace('SecurityPostureCompliance')"
+              @click="openFindings({})"
             >
-              {{ t("SECURITY_POSTURE.OVERVIEW.COVERAGE_AND_EVIDENCE") }}
+              {{ t("SECURITY_POSTURE.HOME.ALL_FINDINGS", { count: data.summary.openTotal }) }}
             </button>
           </header>
-          <div class="sp-frameworks">
-            <div
-              v-for="f in summary.frameworks"
-              :key="f.framework"
-              class="sp-framework"
+          <ol class="sp-hn-start">
+            <li
+              v-for="item in startHere"
+              :key="item.id"
             >
-              <span class="sp-framework__title">{{ f.title }}</span>
-              <span
-                class="sp-cat__bar"
-                aria-hidden="true"
-                ><i
-                  class="sp-cat__fill--good"
-                  :style="{ width: `${f.requirements ? (100 * f.passing) / f.requirements : 0}%` }"
-                ></i
-              ></span>
-              <span class="sp-framework__count">{{ f.passing }}/{{ f.requirements }}</span>
-            </div>
-          </div>
-          <p class="sp-note">{{ t("SECURITY_POSTURE.OVERVIEW.MAPPINGS_NOTE") }}</p>
+              <button
+                type="button"
+                class="sp-hn-start__item"
+                :class="{ 'is-active': item.findingId === activeChildParam }"
+                :aria-current="item.findingId === activeChildParam ? 'true' : undefined"
+                @click="openFinding(item.findingId)"
+              >
+                <span class="sp-hn-start__head">
+                  <VcStatus
+                    v-if="item.severity"
+                    :variant="severityVariant(item.severity)"
+                    >{{ item.severity }}</VcStatus
+                  >
+                  <span
+                    v-if="item.combo"
+                    class="sp-tag sp-tag--danger"
+                    >{{ t("SECURITY_POSTURE.HOME.COMBO_TAG") }}</span
+                  >
+                  <span
+                    v-if="item.points"
+                    class="sp-hn-points"
+                    >+{{ item.points }}</span
+                  >
+                </span>
+                <b class="sp-hn-start__title">{{ item.title }}</b>
+                <span class="sp-hn-start__meta">
+                  <span v-if="item.impact">{{ item.impact }}</span>
+                  <span v-if="item.checked">{{ t("SECURITY_POSTURE.HOME.CHECKED", { when: item.checked }) }}</span>
+                </span>
+              </button>
+            </li>
+          </ol>
         </section>
 
-        <section class="sp-panel sp-ask" data-tour="ask">
+        <!-- 4. Came back: never silently; say when it was fixed and that it is back -->
+        <section
+          v-if="data.regressed.length"
+          class="sp-panel"
+        >
           <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.OVERVIEW.ASK_AGENT") }}</h3>
-            <span class="sp-note">{{ t("SECURITY_POSTURE.OVERVIEW.ASK_AGENT_NOTE") }}</span>
+            <h3>{{ t("SECURITY_POSTURE.HOME.BACK_TITLE") }}</h3>
           </header>
-          <div class="sp-ask__chips">
-            <button
-              v-for="p in ASK_AGENT_PROMPTS"
-              :key="p"
-              type="button"
-              class="sp-chip"
-              @click="copyPrompt(p)"
+          <ul class="sp-hn-back">
+            <li
+              v-for="f in data.regressed.slice(0, 3)"
+              :key="f.id"
+            >
+              <button
+                type="button"
+                class="sp-hn-back__item"
+                @click="openFinding(f.id)"
+              >
+                <b>{{ f.title }}</b>
+                <span>{{ t("SECURITY_POSTURE.HOME.BACK_LINE", { count: f.regressionCount, when: relative(f.lastSeenDate) }) }}</span>
+                <span
+                  v-if="f.detail"
+                  class="sp-note"
+                  >{{ f.detail }}</span
+                >
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 5. Who can approve: the roles, and approvers for a while (PIM-style), checked by the module itself -->
+        <section class="sp-panel">
+          <header class="sp-panel__header">
+            <h3>{{ t("SECURITY_POSTURE.HOME.APPROVERS_TITLE") }}</h3>
+          </header>
+          <p class="sp-hn-approvers-line">
+            {{ approversLine }}
+          </p>
+          <ul
+            v-if="previewFeatures && grants.length"
+            class="sp-hn-grants"
+          >
+            <li
+              v-for="g in grants"
+              :key="g.id"
+              class="sp-hn-row sp-hn-row--card is-info"
             >
               <VcIcon
-                icon="lucide-sparkles"
-                size="xs"
+                class="sp-hn-row__icon"
+                icon="lucide-user-round-check"
+                size="m"
               />
-              {{ p }}
-            </button>
-          </div>
+              <span class="sp-hn-row__text">
+                <b>{{ t("SECURITY_POSTURE.HOME.GRANT_LINE", { user: g.userName, date: formatDate(g.validUntil) }) }}</b>
+                <span class="sp-note">{{ g.reason }} · {{ t("SECURITY_POSTURE.HOME.GRANT_SCOPE_SHORT") }}</span>
+              </span>
+              <VcButton
+                class="sp-hn-row__action"
+                variant="outline"
+                @click="revokeGrant(g.id)"
+                >{{ t("SECURITY_POSTURE.HOME.GRANT_REVOKE") }}</VcButton
+              >
+            </li>
+          </ul>
+          <template v-if="previewFeatures && canManage">
+            <VcButton
+              v-if="!grantOpen"
+              class="sp-hn-self-start"
+              variant="outline"
+              icon="lucide-user-plus"
+              @click="grantOpen = true"
+              >{{ t("SECURITY_POSTURE.HOME.GRANT_OPEN") }}</VcButton
+            >
+            <form
+              v-else
+              class="sp-hn-grant-form"
+              @submit.prevent="addGrant"
+            >
+              <VcInput
+                v-model="grantUser"
+                :label="t('SECURITY_POSTURE.HOME.GRANT_WHO')"
+                :placeholder="t('SECURITY_POSTURE.HOME.GRANT_WHO_PLACEHOLDER')"
+                required
+              />
+              <VcInput
+                v-model="grantDays"
+                type="number"
+                :label="t('SECURITY_POSTURE.HOME.GRANT_DAYS')"
+                :hint="t('SECURITY_POSTURE.HOME.GRANT_DAYS_HINT')"
+                required
+              />
+              <VcInput
+                v-model="grantReason"
+                class="sp-hn-grant-form__wide"
+                :label="t('SECURITY_POSTURE.HOME.GRANT_WHY')"
+                :placeholder="t('SECURITY_POSTURE.HOME.GRANT_WHY_PLACEHOLDER')"
+                required
+              />
+              <p class="sp-note sp-hn-grant-form__wide">{{ t("SECURITY_POSTURE.HOME.GRANT_SCOPE") }}</p>
+              <p
+                v-if="grantError"
+                class="sp-hn-error sp-hn-grant-form__wide"
+                role="alert"
+              >
+                {{ grantError }}
+              </p>
+              <div class="sp-actions sp-hn-grant-form__wide">
+                <!-- VcButton doesn't submit the form; Enter in a field still does (@submit above) -->
+                <VcButton
+                  :loading="grantSaving"
+                  :disabled="grantSaving"
+                  @click="addGrant"
+                  >{{ t("SECURITY_POSTURE.HOME.GRANT_SAVE") }}</VcButton
+                >
+                <VcButton
+                  variant="ghost"
+                  @click="grantOpen = false"
+                  >{{ t("SECURITY_POSTURE.HOME.CANCEL") }}</VcButton
+                >
+              </div>
+            </form>
+          </template>
         </section>
-      </div>
-      <div
-        v-else-if="loadError"
-        class="sp-overview"
-      >
-        <VcBanner
-          variant="danger"
-          icon="lucide-circle-alert"
+
+        <!-- 6. State: the score and the counts, compact, last -->
+        <section
+          class="sp-panel sp-hn-state"
+          data-tour="categories"
         >
-          {{ t("SECURITY_POSTURE.OVERVIEW.LOAD_ERROR", { error: loadError }) }}
-          <button
-            type="button"
-            class="sp-link"
-            @click="load"
+          <div class="sp-hn-state__ring">
+            <ScoreRing
+              :score="data.summary.score"
+              :target="data.summary.target"
+              :size="88"
+            />
+          </div>
+          <div class="sp-hn-state__main">
+            <p class="sp-hn-state__score">
+              <b>{{ data.summary.score }}/100</b> · {{ t("SECURITY_POSTURE.HOME.STATE_TARGET", { target: data.summary.target }) }}
+              <span :class="deltaClass">{{ deltaText }}</span>
+            </p>
+            <!-- each count opens what it counts -->
+            <div class="sp-hn-chips">
+              <button
+                v-for="c in stateChips"
+                :key="c.id"
+                type="button"
+                class="sp-hn-chip"
+                :class="[`is-${c.tone}`, { 'is-zero': c.zero }]"
+                @click="c.open"
+              >
+                <b>{{ c.value }}</b> {{ c.label }}
+              </button>
+            </div>
+            <VcButton
+              class="sp-hn-state__copy"
+              variant="outline"
+              icon="lucide-clipboard-copy"
+              @click="copySummary"
+              >{{ t("SECURITY_POSTURE.HOME.EXEC_SUMMARY") }}</VcButton
+            >
+          </div>
+          <!-- categories with something open, most open first; the rest pass -->
+          <ul
+            v-if="openCategories.length"
+            class="sp-hn-cats"
+            :aria-label="t('SECURITY_POSTURE.HOME.CATEGORIES')"
           >
-            {{ t("SECURITY_POSTURE.OVERVIEW.TRY_AGAIN") }}
-          </button>
-        </VcBanner>
+            <li
+              v-for="c in openCategories"
+              :key="c.category"
+            >
+              <button
+                type="button"
+                class="sp-hn-cat"
+                @click="openFindings({ category: c.category })"
+              >
+                <VcIcon
+                  :icon="CATEGORY_ICONS[c.category] ?? 'lucide-shield'"
+                  size="s"
+                />
+                <span class="sp-hn-cat__name">{{ CATEGORY_LABELS[c.category] ?? c.category }}</span>
+                <span class="sp-hn-cat__bar"><span :style="{ width: `${c.score}%` }" /></span>
+                <span
+                  class="sp-hn-cat__open"
+                  :class="{ 'is-critical': c.critical }"
+                  >{{ t("SECURITY_POSTURE.HOME.CAT_OPEN", { count: c.open }) }}</span
+                >
+              </button>
+            </li>
+          </ul>
+          <p
+            v-if="passingCategories"
+            class="sp-note sp-hn-cats-note"
+          >
+            {{ t("SECURITY_POSTURE.HOME.CATS_PASSING", { count: passingCategories }) }}
+          </p>
+        </section>
       </div>
     </VcContainer>
   </VcBlade>
 </template>
 
 <script setup lang="ts">
+// Security posture home (/security-posture): setup in four stages that tick themselves off, what needs
+// this person now, where to start, what came back, who can approve, and the score last.
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon } from "@vc-shell/framework/ui";
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { api, guardLevelIndex, type GuardStatus, type PostureSummary } from "../api";
-import FindingList from "../components/FindingList.vue";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput, VcStatus } from "@vc-shell/framework/ui";
+import { computed, getCurrentInstance, onMounted, ref } from "vue";
+import { api, type ApproverGrant, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
-import { startTour } from "../tour/tour";
+import { CATEGORY_ICONS, CATEGORY_LABELS, copyText, formatDate, relative, severityVariant } from "../format";
+import { modeName } from "../guard-format";
+import { guardMode, loadHome, type HomeData } from "../home/data";
+import { printFindingsReport } from "../findings-report";
+import { previewFeatures, setPreviewFeatures } from "../preview";
 import { t } from "../i18n";
-import { ASK_AGENT_PROMPTS, CATEGORY_ICONS, CATEGORY_LABELS, copyText, daysUntil, formatDate, formatDateTime, relative, scoreTone } from "../format";
-import { LEVEL_ICONS, levelName } from "../guard-format";
+import { useRefreshOnReturn } from "../refresh-on-return";
+import { startTour } from "../tour/tour";
 
 defineBlade({ url: "/security-posture", name: "SecurityPostureOverview", isWorkspace: true, permissions: ["security-posture:read"] });
 
-const { openBlade, activeChildParam, exposeToChildren } = useBlade();
-const { hasAccess } = usePermissions();
+const TOUR_KEY = "sp-tour-hint-seen";
+const MAX_GRANT_DAYS = 30;
 
-const summary = ref<PostureSummary>();
+const { openBlade, activeChildParam } = useBlade();
+const { hasAccess } = usePermissions();
+const canManage = computed(() => hasAccess("security-posture:manage"));
+
+const data = ref<HomeData>();
 const loading = ref(false);
 const running = ref(false);
 
-const loadError = ref<string>();
-
-// Security Guard's level and last week, next to the score; a server without the Guard API just doesn't show it
-const guard = ref<GuardStatus>();
-const guardLevel = computed(() => guardLevelIndex(guard.value?.level));
-const guardLine = computed(() => {
-  const stopped = (guard.value?.lastWeek.Block ?? 0) + (guard.value?.lastWeek.RequireApproval ?? 0);
-  return t("SECURITY_POSTURE.OVERVIEW.GUARD_LINE", { level: guardLevel.value, name: levelName(guardLevel.value), count: stopped });
-});
-
-async function loadGuard() {
-  guard.value = await api.guardStatus().catch(() => undefined);
-}
-
 async function load() {
   loading.value = true;
-  loadError.value = undefined;
-  void loadGuard();
   try {
-    summary.value = await api.summary();
+    data.value = await loadHome();
+    setPreviewFeatures(data.value.summary.previewFeatures);
+    grants.value = data.value.grants;
   } catch (error) {
-    loadError.value = (error as Error).message;
+    notification.error((error as Error).message);
   } finally {
     loading.value = false;
   }
@@ -319,8 +482,8 @@ async function load() {
 async function runAssessment() {
   running.value = true;
   try {
-    const result = await api.runAssessment();
-    notification.success(t("SECURITY_POSTURE.OVERVIEW.ASSESSED_NOTIFICATION", { score: result.score, opened: result.openedFindings, resolved: result.resolvedFindings }));
+    const r = await api.runAssessment();
+    notification.success(t("SECURITY_POSTURE.OVERVIEW.ASSESSED_NOTIFICATION", { score: r.score, opened: r.openedFindings, resolved: r.resolvedFindings }));
     await load();
   } catch (error) {
     notification.error(t("SECURITY_POSTURE.OVERVIEW.ASSESSMENT_FAILED", { error: (error as Error).message }));
@@ -329,243 +492,1187 @@ async function runAssessment() {
   }
 }
 
-const subtitle = computed(() =>
-  summary.value?.lastAssessment ? t("SECURITY_POSTURE.OVERVIEW.LAST_ASSESSED", { date: formatDate(summary.value.lastAssessment.completedDate) }) : t("SECURITY_POSTURE.OVERVIEW.NOT_ASSESSED"),
-);
+const checkedLine = computed(() => {
+  const at = data.value?.summary.lastAssessment?.completedDate;
+  return at ? t("SECURITY_POSTURE.HOME.CHECKED", { when: relative(at) }) : t("SECURITY_POSTURE.HOME.NOT_CHECKED");
+});
+const subtitle = computed(() => (data.value ? `${checkedLine.value} · ${data.value.summary.environment}` : ""));
+const mode = computed(() => guardMode(data.value?.guard));
+
+// ---- navigation -------------------------------------------------------------------------------------------------
+
+const openFinding = (id: string) => openBlade({ name: "SecurityPostureFinding", param: id });
+const openFindings = (options: Record<string, unknown>) => openBlade({ name: "SecurityPostureFindings", isWorkspace: true, options });
+const openWorkspace = (name: string) => openBlade({ name, isWorkspace: true });
+// a workspace with a blade open on it: the shell's navigator (the same one the demo tour uses) opens both at once
+type Navigator = { openBlade(target: { route: string; workspace: string; blades?: { name: string; options?: unknown }[] }): void };
+const nav = getCurrentInstance()?.appContext.config.globalProperties.$globalSearch as Navigator | undefined;
+function openIn(route: string, workspace: string, name: string, options?: unknown) {
+  if (nav) nav.openBlade({ route, workspace, blades: [{ name, options }] });
+  else openWorkspace(workspace);
+}
+const openGuardMode = (m?: number) => openIn("/security-guard", "SecurityPostureGuard", "SecurityPostureGuardMode", { mode: m });
+const openGuardAccess = () => openIn("/security-guard", "SecurityPostureGuard", "SecurityPostureGuardAccess");
+const openSources = () => openIn("/security-rules", "SecurityPostureRules", "SecurityPostureRuleSources");
+
+function tourSeen() {
+  try {
+    return localStorage.getItem(TOUR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+// ---- findings as a PDF for the team ----------------------------------------------------------------------------
+
+const REPORT_KEY = "sp-report-shared";
+function readFlag(key: string) {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+const reportShared = ref(readFlag(REPORT_KEY));
+async function downloadReport() {
+  try {
+    await printFindingsReport();
+    reportShared.value = true;
+    try {
+      localStorage.setItem(REPORT_KEY, "1");
+    } catch {
+      // nothing to remember in a private window
+    }
+  } catch (error) {
+    notification.error((error as Error).message);
+  }
+}
+
+function takeTour() {
+  try {
+    localStorage.setItem(TOUR_KEY, "1");
+  } catch {
+    // nothing to remember in a private window
+  }
+  startTour();
+}
+
+// ---- 1. Setup ---------------------------------------------------------------------------------------------------
+
+interface Task {
+  id: string;
+  title: string;
+  detail?: string;
+  done: boolean;
+  optional?: boolean;
+  action?: { label: string; run: () => void };
+}
+interface Stage {
+  id: string;
+  title: string;
+  short: string;
+  what: string;
+  tasks: Task[];
+  done: boolean;
+}
+
+const showRoleHelp = ref(false);
+const showSetup = ref(false);
+const pickedStage = ref<number>();
+
+const stages = computed<Stage[]>(() => {
+  const d = data.value;
+  if (!d) return [];
+  const advisory = d.sources.filter((s) => s.enabled && (s.kind === "Osv" || s.kind === "Kev" || s.kind === "GitHubAdvisories"));
+  const advisoryOk = advisory.length > 0 && advisory.every((s) => s.lastCheckSucceeded !== false);
+  const criticalNoOwner = d.open.filter((f) => f.severity === "Critical" && !f.ownerId).length;
+  const roles = d.roles;
+  const breakGlass = d.guard?.breakGlassUsers.length ?? 0;
+  const trusted = d.guard?.trustedClients.length ?? 0;
+
+  const list: Omit<Stage, "done">[] = [
+    {
+      id: "watch",
+      title: t("SECURITY_POSTURE.HOME.STAGE_WATCH"),
+      short: t("SECURITY_POSTURE.HOME.STAGE_WATCH_SHORT"),
+      what: t("SECURITY_POSTURE.HOME.STAGE_WATCH_WHAT"),
+      tasks: [
+        {
+          id: "scan",
+          title: t("SECURITY_POSTURE.HOME.TASK_SCAN"),
+          detail: d.summary.lastAssessment ? t("SECURITY_POSTURE.HOME.TASK_SCAN_DONE", { open: d.summary.openTotal, critical: d.summary.openBySeverity.Critical ?? 0 }) : undefined,
+          done: !!d.summary.lastAssessment,
+          action: { label: t("SECURITY_POSTURE.HOME.SCAN_NOW"), run: runAssessment },
+        },
+        {
+          id: "sources",
+          title: t("SECURITY_POSTURE.HOME.TASK_SOURCES"),
+          detail: advisory.length ? advisory.map((s) => s.name).join(", ") : t("SECURITY_POSTURE.HOME.TASK_SOURCES_NONE"),
+          done: advisoryOk,
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_SOURCES"), run: openSources },
+        },
+        {
+          id: "tour",
+          title: t("SECURITY_POSTURE.HOME.TASK_TOUR"),
+          done: tourSeen(),
+          optional: true,
+          action: { label: t("SECURITY_POSTURE.HOME.TAKE_TOUR"), run: takeTour },
+        },
+      ],
+    },
+    {
+      id: "fix",
+      title: t("SECURITY_POSTURE.HOME.STAGE_FIX"),
+      short: t("SECURITY_POSTURE.HOME.STAGE_FIX_SHORT"),
+      what: t("SECURITY_POSTURE.HOME.STAGE_FIX_WHAT"),
+      tasks: [
+        {
+          id: "share",
+          title: t("SECURITY_POSTURE.HOME.TASK_SHARE"),
+          detail: t("SECURITY_POSTURE.HOME.TASK_SHARE_DETAIL"),
+          done: reportShared.value,
+          optional: true,
+          action: { label: t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF"), run: downloadReport },
+        },
+        {
+          id: "updates",
+          title: t("SECURITY_POSTURE.HOME.TASK_UPDATES"),
+          detail: d.summary.ruleUpdatesWaiting ? t("SECURITY_POSTURE.HOME.TASK_UPDATES_LEFT", { count: d.summary.ruleUpdatesWaiting }) : undefined,
+          done: d.summary.ruleUpdatesWaiting === 0,
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_UPDATES"), run: () => openWorkspace("SecurityPostureRules") },
+        },
+      ],
+    },
+    {
+      id: "second",
+      title: t("SECURITY_POSTURE.HOME.STAGE_SECOND"),
+      short: t("SECURITY_POSTURE.HOME.STAGE_SECOND_SHORT"),
+      what: t("SECURITY_POSTURE.HOME.STAGE_SECOND_WHAT"),
+      tasks: [
+        {
+          id: "officer",
+          title: t("SECURITY_POSTURE.HOME.TASK_OFFICER"),
+          done: roles.officers >= 1,
+          action: { label: t("SECURITY_POSTURE.HOME.HOW"), run: () => (showRoleHelp.value = true) },
+        },
+        {
+          id: "approver",
+          title: t("SECURITY_POSTURE.HOME.TASK_APPROVER"),
+          detail: t("SECURITY_POSTURE.HOME.TASK_APPROVER_DETAIL"),
+          done: roles.approvers >= 1 && roles.separateApprover && roles.rolesWithManageAndApprove === 0,
+          action: { label: t("SECURITY_POSTURE.HOME.HOW"), run: () => (showRoleHelp.value = true) },
+        },
+        ...(previewFeatures.value
+          ? [
+              {
+                id: "owners",
+                title: t("SECURITY_POSTURE.HOME.TASK_OWNERS"),
+                detail: criticalNoOwner ? t("SECURITY_POSTURE.HOME.TASK_OWNERS_LEFT", { count: criticalNoOwner }) : undefined,
+                done: criticalNoOwner === 0,
+                action: { label: t("SECURITY_POSTURE.HOME.ASSIGN"), run: () => openFindings({ severity: "Critical" }) },
+              },
+            ]
+          : []),
+      ],
+    },
+    {
+      id: "guard",
+      title: t("SECURITY_POSTURE.HOME.STAGE_GUARD"),
+      short: t("SECURITY_POSTURE.HOME.STAGE_GUARD_SHORT"),
+      what: t("SECURITY_POSTURE.HOME.STAGE_GUARD_WHAT"),
+      tasks: [
+        {
+          id: "break-glass",
+          title: t("SECURITY_POSTURE.HOME.TASK_BREAK_GLASS"),
+          detail: breakGlass ? d.guard?.breakGlassUsers.join(", ") : undefined,
+          done: breakGlass > 0,
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_ACCESS"), run: openGuardAccess },
+        },
+        {
+          id: "trusted",
+          title: t("SECURITY_POSTURE.HOME.TASK_TRUSTED"),
+          detail: t("SECURITY_POSTURE.HOME.TASK_TRUSTED_DETAIL", { count: trusted }),
+          done: trusted > 0,
+          optional: true,
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_ACCESS"), run: openGuardAccess },
+        },
+        {
+          id: "guarded",
+          title: t("SECURITY_POSTURE.HOME.TASK_GUARDED"),
+          done: mode.value >= 1,
+          action: { label: t("SECURITY_POSTURE.HOME.TURN_ON_GUARDED"), run: () => openGuardMode(1) },
+        },
+      ],
+    },
+  ];
+  return list.map((s) => ({ ...s, done: s.tasks.every((x) => x.done || x.optional) }));
+});
+
+const currentStage = computed(() => {
+  const i = stages.value.findIndex((s) => !s.done);
+  return i < 0 ? stages.value.length - 1 : i;
+});
+const shownStage = computed(() => pickedStage.value ?? currentStage.value);
+const setupDone = computed(() => stages.value.length > 0 && stages.value.every((s) => s.done));
+/** required tasks only: an optional one (the tour, trusted clients) never holds the bar back */
+const requiredTasks = computed(() => stages.value.flatMap((s) => s.tasks).filter((x) => !x.optional));
+const tasksTotal = computed(() => requiredTasks.value.length);
+const tasksDone = computed(() => requiredTasks.value.filter((x) => x.done).length);
+
+// ---- 2. What needs this person ------------------------------------------------------------------------------------
+
+interface Need {
+  id: string;
+  tone: "danger" | "warn" | "info" | "ok";
+  icon: string;
+  title: string;
+  text?: string;
+  action?: { label: string; run: () => void };
+}
+
+const meLine = computed(() => {
+  const d = data.value;
+  if (!d) return "";
+  const parts = [d.me.userName ?? ""];
+  if (hasAccess("security-posture:manage")) parts.push(t("SECURITY_POSTURE.HOME.ME_OFFICER"));
+  if (hasAccess("security-posture:approve")) parts.push(t("SECURITY_POSTURE.HOME.ME_APPROVER"));
+  return parts.filter(Boolean).join(" · ");
+});
+
+const needs = computed<Need[]>(() => {
+  const d = data.value;
+  if (!d) return [];
+  const me = d.me.userName?.toLowerCase();
+  const mine = (by: string) => !!me && by.toLowerCase() === me;
+  const all = [...d.pendingChanges, ...d.pendingRisks, ...d.pendingGuard];
+  // a temporary approver sees what waits too; the server decides which of it the grant covers
+  const forMe = hasAccess("security-posture:approve") || d.setup.myGrant ? all.filter((x) => !mine(x.requestedBy)) : [];
+  const myRequests = all.filter((x) => mine(x.requestedBy));
+  const overdue = d.mine.filter((f) => f.isPastDue);
+  const list: Need[] = [];
+
+  const noApprover = d.roles.approvers === 0 || !d.roles.separateApprover;
+  if (noApprover && grants.value.length === 0) {
+    list.push({
+      id: "solo",
+      tone: "danger",
+      icon: "lucide-user-x",
+      title: t("SECURITY_POSTURE.HOME.NEED_SOLO"),
+      text: t("SECURITY_POSTURE.HOME.NEED_SOLO_TEXT", { count: myRequests.length }),
+      action: {
+        label: t("SECURITY_POSTURE.HOME.NEED_SOLO_ACTION"),
+        run: () => {
+          pickedStage.value = 2;
+          showSetup.value = true;
+          showRoleHelp.value = true;
+        },
+      },
+    });
+  }
+  if (forMe.length) {
+    list.push({
+      id: "decide",
+      tone: "warn",
+      icon: "lucide-badge-check",
+      title: t("SECURITY_POSTURE.HOME.NEED_DECIDE", { count: forMe.length }),
+      text: t("SECURITY_POSTURE.HOME.NEED_DECIDE_TEXT"),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN_APPROVALS"), run: () => openWorkspace("SecurityPostureApprovals") },
+    });
+  }
+  if (overdue.length) {
+    list.push({
+      id: "overdue",
+      tone: "warn",
+      icon: "lucide-clock-alert",
+      title: t("SECURITY_POSTURE.HOME.NEED_OVERDUE", { count: overdue.length }),
+      action: { label: t("SECURITY_POSTURE.HOME.MY_FINDINGS"), run: () => openWorkspace("SecurityPostureMyFindings") },
+    });
+  }
+  if (d.regressed.length) {
+    list.push({
+      id: "back",
+      tone: "warn",
+      icon: "lucide-rotate-ccw",
+      title: t("SECURITY_POSTURE.HOME.NEED_BACK", { count: d.regressed.length }),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ state: "Regressed" }) },
+    });
+  }
+  if (myRequests.length && !noApprover) {
+    list.push({
+      id: "mine",
+      tone: "info",
+      icon: "lucide-hourglass",
+      title: t("SECURITY_POSTURE.HOME.NEED_MINE", { count: myRequests.length }),
+      text: t("SECURITY_POSTURE.HOME.NEED_MINE_TEXT"),
+    });
+  }
+  if (d.summary.ruleUpdatesWaiting) {
+    list.push({
+      id: "updates",
+      tone: "info",
+      icon: "lucide-refresh-cw",
+      title: t("SECURITY_POSTURE.HOME.NEED_UPDATES", { count: d.summary.ruleUpdatesWaiting }),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN_UPDATES"), run: () => openWorkspace("SecurityPostureRules") },
+    });
+  }
+  const soon = grants.value.filter((g) => new Date(g.validUntil).getTime() - Date.now() < 2 * 86_400_000);
+  if (soon.length) {
+    list.push({
+      id: "grant-ends",
+      tone: "info",
+      icon: "lucide-calendar-clock",
+      title: t("SECURITY_POSTURE.HOME.NEED_GRANT_ENDS", { user: soon[0].userName, date: formatDate(soon[0].validUntil) }),
+    });
+  }
+  if (!list.length) {
+    list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.HOME.NEED_QUIET"), text: t("SECURITY_POSTURE.HOME.NEED_QUIET_TEXT") });
+  }
+  return list.slice(0, 5);
+});
+
+// ---- 3. Start here ------------------------------------------------------------------------------------------------
+
+const IMPACT_KEYS = { none: "IMPACT_NONE", admins: "IMPACT_ADMINS", everyone: "IMPACT_EVERYONE" } as const;
+
+const startHere = computed(() => {
+  const d = data.value;
+  if (!d) return [];
+  const byControl = new Map(d.open.map((f) => [f.controlId, f]));
+  const seen = new Set<string>();
+  const items: { id: string; findingId: string; title: string; severity?: Severity; points?: number; combo?: boolean; impact?: string; checked?: string }[] = [];
+  for (const c of d.combos) {
+    const a = byControl.get(c.controls[0]);
+    const b = byControl.get(c.controls[1]);
+    // each finding once, and at most two pairs, so a fix that adds the most points still makes the list
+    if (!a || !b || seen.has(a.id) || seen.has(b.id) || items.length >= 2) continue;
+    const title = c.textKey ? t(`SECURITY_POSTURE.HOME.${c.textKey}`) : c.text;
+    items.push({ id: c.id, findingId: a.id, title, severity: "Critical", combo: true, checked: relative(a.lastSeenDate) });
+    seen.add(a.id);
+    seen.add(b.id);
+    seen.add(a.controlId);
+    seen.add(b.controlId);
+  }
+  for (const a of d.summary.topActions) {
+    if (items.length >= 3) break;
+    // one line per rule: two OAuth apps failing the same rule are one fix to explain
+    if (seen.has(a.findingId) || seen.has(a.controlId)) continue;
+    seen.add(a.controlId);
+    const f = d.open.find((x) => x.id === a.findingId);
+    const impact = d.impacts.get(a.controlId);
+    items.push({
+      id: a.findingId,
+      findingId: a.findingId,
+      title: a.title,
+      severity: a.severity,
+      points: a.points,
+      impact: impact ? t(`SECURITY_POSTURE.HOME.${IMPACT_KEYS[impact]}`) : undefined,
+      checked: f ? relative(f.lastSeenDate) : undefined,
+    });
+  }
+  return items.slice(0, 3);
+});
+
+// ---- 5. Approvers ---------------------------------------------------------------------------------------------------
+
+const grants = ref<ApproverGrant[]>([]);
+const grantSaving = ref(false);
+const grantOpen = ref(false);
+const grantUser = ref<string | number | Date | null | undefined>("");
+const grantDays = ref<string | number | Date | null | undefined>(7);
+const grantReason = ref<string | number | Date | null | undefined>("");
+const grantError = ref<string>();
+
+const approversLine = computed(() => {
+  const r = data.value?.roles;
+  if (!r) return "";
+  const base =
+    r.approvers === 0
+      ? t("SECURITY_POSTURE.HOME.APPROVERS_NONE")
+      : r.separateApprover
+        ? t("SECURITY_POSTURE.HOME.APPROVERS_OK")
+        : t("SECURITY_POSTURE.HOME.APPROVERS_SAME");
+  return grants.value.length ? `${base} ${t("SECURITY_POSTURE.HOME.APPROVERS_PLUS_GRANTS", { count: grants.value.length })}` : base;
+});
+
+async function addGrant() {
+  const user = String(grantUser.value ?? "").trim();
+  const reason = String(grantReason.value ?? "").trim();
+  const days = Number(grantDays.value);
+  if (!user || !reason) {
+    grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_FIELDS");
+    return;
+  }
+  if (!Number.isInteger(days) || days < 1 || days > MAX_GRANT_DAYS) {
+    grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_DAYS", { max: MAX_GRANT_DAYS });
+    return;
+  }
+  if (data.value?.me.userName && user.toLowerCase() === data.value.me.userName.toLowerCase()) {
+    grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_SELF");
+    return;
+  }
+  grantError.value = undefined;
+  grantSaving.value = true;
+  try {
+    // the form takes a user name; the server wants the id
+    const found = (await api.owners(user)).find((o) => o.userName.toLowerCase() === user.toLowerCase());
+    if (!found) {
+      grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_USER", { user });
+      return;
+    }
+    const grant = await api.grantApprover({ userId: found.id, days, reason });
+    grants.value = [...grants.value.filter((g) => g.userId !== grant.userId), grant];
+    grantOpen.value = false;
+    grantUser.value = "";
+    grantReason.value = "";
+    notification.success(t("SECURITY_POSTURE.HOME.GRANT_SAVED", { user: grant.userName, date: formatDate(grant.validUntil) }));
+  } catch (e) {
+    grantError.value = (e as Error).message;
+  } finally {
+    grantSaving.value = false;
+  }
+}
+
+async function revokeGrant(id: string) {
+  try {
+    await api.revokeApprover(id);
+    grants.value = grants.value.filter((g) => g.id !== id);
+  } catch (e) {
+    notification.error((e as Error).message);
+  }
+}
+
+// ---- 6. State ---------------------------------------------------------------------------------------------------
 
 const deltaText = computed(() => {
-  const d = summary.value?.scoreDelta ?? 0;
-  if (d > 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_UP", { points: d });
-  if (d < 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_DOWN", { points: Math.abs(d) });
+  const dlt = data.value?.summary.scoreDelta ?? 0;
+  if (dlt > 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_UP", { points: dlt });
+  if (dlt < 0) return t("SECURITY_POSTURE.OVERVIEW.DELTA_DOWN", { points: Math.abs(dlt) });
   return t("SECURITY_POSTURE.OVERVIEW.DELTA_NONE");
 });
 const deltaClass = computed(() => {
-  const d = summary.value?.scoreDelta ?? 0;
-  if (d > 0) return "up";
-  if (d < 0) return "down";
-  return "";
+  const dlt = data.value?.summary.scoreDelta ?? 0;
+  return dlt > 0 ? "sp-hn-up" : dlt < 0 ? "sp-hn-down" : "sp-note";
 });
 
-function dueLabel(days?: number): string | undefined {
-  if (days === undefined) return undefined;
-  if (days < 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_DAYS", { days: -days });
-  if (days === 0) return t("SECURITY_POSTURE.OVERVIEW.DUE_TODAY");
-  return t("SECURITY_POSTURE.OVERVIEW.DUE_IN_DAYS", { days });
-}
-
-function triggerLabel(trigger: string) {
-  return (
-    {
-      manual: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_MANUAL"),
-      schedule: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_SCHEDULE"),
-      startup: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_STARTUP"),
-      change: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_CHANGE"),
-      agent: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_AGENT"),
-      emulator: t("SECURITY_POSTURE.OVERVIEW.TRIGGER_EMULATOR"),
-      "rule-pack": t("SECURITY_POSTURE.OVERVIEW.TRIGGER_RULE_PACK"),
-    }[trigger] ?? trigger
-  );
-}
-
-// fixes, risk acceptances and Security Guard requests all wait in Approvals
-const waiting = computed(() =>
-  summary.value ? summary.value.pendingChanges + summary.value.pendingRiskAcceptances + (guard.value?.pendingRequests ?? 0) : 0,
-);
-
-const kpis = computed(() => {
-  const s = summary.value;
+const stateChips = computed(() => {
+  const s = data.value?.summary;
   if (!s) return [];
+  const critical = s.openBySeverity.Critical ?? 0;
+  const high = s.openBySeverity.High ?? 0;
   return [
-    { id: "critical", label: t("SECURITY_POSTURE.OVERVIEW.KPI_CRITICAL"), value: s.openBySeverity.Critical ?? 0, tone: "danger", open: () => openFindings({ severity: "Critical" }) },
-    { id: "high", label: t("SECURITY_POSTURE.OVERVIEW.KPI_HIGH"), value: s.openBySeverity.High ?? 0, tone: "warn", open: () => openFindings({ severity: "High" }) },
-    { id: "regressed", label: t("SECURITY_POSTURE.OVERVIEW.KPI_REGRESSED"), value: s.regressed, tone: "danger", open: () => openFindings({ state: "Regressed" }) },
-    { id: "late", label: t("SECURITY_POSTURE.OVERVIEW.KPI_PAST_DUE"), value: s.pastDue, tone: "warn", open: () => openFindings({ pastDue: true }) },
-    { id: "waiting", label: t("SECURITY_POSTURE.OVERVIEW.KPI_WAITING"), value: waiting.value, tone: "info", open: () => openWorkspace("SecurityPostureApprovals") },
+    { id: "critical", tone: "danger", value: critical, zero: !critical, label: t("SECURITY_POSTURE.HOME.CHIP_CRITICAL"), open: () => openFindings({ severity: "Critical" }) },
+    { id: "high", tone: "warn", value: high, zero: !high, label: t("SECURITY_POSTURE.HOME.CHIP_HIGH"), open: () => openFindings({ severity: "High" }) },
+    { id: "late", tone: "warn", value: s.pastDue, zero: !s.pastDue, label: t("SECURITY_POSTURE.HOME.CHIP_LATE"), open: () => openFindings({ pastDue: true }) },
+    { id: "guard", tone: "info", value: modeName(mode.value), zero: false, label: t("SECURITY_POSTURE.HOME.CHIP_GUARD"), open: () => openWorkspace("SecurityPostureGuard") },
   ];
 });
 
-const actions = computed(() =>
-  (summary.value?.topActions ?? []).map((a) => {
-    const days = daysUntil(a.dueDate);
-    return {
-      id: a.findingId,
-      title: a.title,
-      severity: a.severity,
-      asset: a.assetName,
-      owner: a.ownerName,
-      due: dueLabel(days),
-      pastDue: a.pastDue,
-      regressed: a.regressed,
-    };
-  }),
-);
+const openCategories = computed(() => [...(data.value?.summary.categories ?? [])].filter((c) => c.open > 0).sort((a, b) => b.critical - a.critical || b.open - a.open));
+const passingCategories = computed(() => (data.value?.summary.categories ?? []).filter((c) => c.open === 0).length);
 
-function openFinding(id: string) {
-  openBlade({ name: "SecurityPostureFinding", param: id });
-}
-
-function openFindings(filter: Record<string, unknown>) {
-  openBlade({ name: "SecurityPostureFindings", isWorkspace: true, options: filter });
-}
-
-function openWorkspace(name: string) {
-  openBlade({ name, isWorkspace: true });
-}
-
-async function copyPrompt(prompt: string) {
-  const ok = await copyText(prompt);
-  if (ok) notification.success(t("SECURITY_POSTURE.OVERVIEW.PROMPT_COPIED"));
-  else notification.warning(t("SECURITY_POSTURE.OVERVIEW.COPY_PROMPT", { prompt }));
+async function copySummary() {
+  const d = data.value;
+  if (!d) return;
+  const lines = [
+    t("SECURITY_POSTURE.HOME.EXEC_LINE_SCORE", { score: d.summary.score, target: d.summary.target, delta: deltaText.value }),
+    t("SECURITY_POSTURE.HOME.EXEC_LINE_OPEN", { critical: d.summary.openBySeverity.Critical ?? 0, high: d.summary.openBySeverity.High ?? 0, late: d.summary.pastDue }),
+    t("SECURITY_POSTURE.HOME.EXEC_LINE_GUARD", { mode: modeName(mode.value) }),
+    t("SECURITY_POSTURE.HOME.EXEC_LINE_TOP"),
+    ...startHere.value.map((s, i) => `${i + 1}. ${s.title}`),
+  ];
+  const ok = await copyText(lines.join("\n"));
+  if (ok) notification.success(t("SECURITY_POSTURE.HOME.EXEC_COPIED"));
 }
 
 const toolbar = computed<IBladeToolbar[]>(() => [
   {
-    id: "run",
-    title: running.value ? t("SECURITY_POSTURE.OVERVIEW.ASSESSING") : t("SECURITY_POSTURE.OVERVIEW.ASSESS_NOW"),
+    id: "scan",
+    title: t("SECURITY_POSTURE.HOME.SCAN_NOW"),
     icon: "lucide-play",
+    loading: running.value,
     disabled: running.value || !hasAccess("security-posture:assess"),
     clickHandler: runAssessment,
   },
-  { id: "history", title: t("SECURITY_POSTURE.OVERVIEW.HISTORY"), icon: "lucide-history", clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }) },
-  // No Refresh: the screen reloads after a scan and when you come back to the window. The demo tour lives in Lab,
-  // and a first-visit hint below offers it once.
+  {
+    id: "pdf",
+    title: t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF"),
+    icon: "lucide-file-down",
+    clickHandler: downloadReport,
+  },
+  {
+    id: "history",
+    title: t("SECURITY_POSTURE.HISTORY.TITLE"),
+    icon: "lucide-history",
+    clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }),
+  },
 ]);
 
-// First visit: offer the tour once; either answer hides it for good in this browser.
-const TOUR_HINT_KEY = "sp-tour-hint-seen";
-function readHintSeen() {
-  try {
-    return localStorage.getItem(TOUR_HINT_KEY) === "1";
-  } catch {
-    return true;
-  }
-}
-const tourHint = ref(!readHintSeen());
-function closeTourHint(start: boolean) {
-  tourHint.value = false;
-  try {
-    localStorage.setItem(TOUR_HINT_KEY, "1");
-  } catch {
-    // private window: the hint shows again next time, which is harmless
-  }
-  if (start) startTour();
-}
-
-exposeToChildren({ reload: load });
-
-// No polling: background requests would keep an idle Backoffice session alive (PCI DSS 8.2.8). Coming back to the
-// window is a person's action, so the posture refreshes then, at most every 30 seconds.
-let lastLoad = 0;
-function refreshOnReturn() {
-  if (document.visibilityState !== "visible" || loading.value || Date.now() - lastLoad < 30_000) return;
-  load();
-}
-watch(loading, (now) => {
-  if (!now) lastLoad = Date.now();
-});
-onMounted(() => {
-  load();
-  window.addEventListener("focus", refreshOnReturn);
-  document.addEventListener("visibilitychange", refreshOnReturn);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("focus", refreshOnReturn);
-  document.removeEventListener("visibilitychange", refreshOnReturn);
-});
+onMounted(load);
+useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">
 @use "../styles/shared";
 
-.sp-tour-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  width: 100%;
+// Security posture home. Admin Shell tokens only (--neutrals-*, --primary-*, --success-*, --warning-*,
+// --danger-*, --additional-50), so light and dark themes both work. Spacing: 4 / 8 / 12 / 16.
+// The shell resets <button> padding with [dir] button, so every clickable card here is styled as [dir] .x too.
+
+.sp-hn {
+  --hn-surface: var(--additional-50, #fff);
+  --hn-subtle: var(--neutrals-50, #fafafa);
+  // the shell's own border token: visible on cards in both themes
+  --hn-border: var(--surface-border, var(--neutrals-200, #e5e7eb));
+  --hn-text: var(--neutrals-900, #111827);
+  --hn-text-2: var(--neutrals-600, #4b5563);
+  --hn-text-3: var(--neutrals-500, #6b7280);
+  --hn-focus: var(--primary-500, #319ed4);
+
+  gap: 16px;
+
+  .sp-panel {
+    gap: 12px;
+  }
+
+  .sp-panel__header {
+    align-items: baseline;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+  }
+}
+
+.sp-hn-self-start {
+  align-self: flex-start;
+}
+
+
+// ---- Setup ------------------------------------------------------------------------------------------------------
+
+.sp-hn-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--neutrals-100, #f3f4f6);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--success-500, #4a9b69);
+    transition: width 0.3s ease;
+  }
 
   &__text {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
+    margin-top: -4px;
+  }
+}
 
-    .vc-icon {
-      flex: none;
-      color: var(--primary-500, #3d7bd9);
+.sp-hn-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @container (max-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+[dir] .sp-hn-stage,
+.sp-hn-stage {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--hn-border);
+  border-radius: 8px;
+  background: var(--hn-subtle);
+  text-align: start;
+  font: inherit;
+  color: var(--hn-text);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--primary-300, #8cc8e6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--hn-focus);
+    outline-offset: 2px;
+  }
+
+  &.is-done {
+    border-color: var(--success-100, #cfe8d8);
+    background: var(--success-50, #ecf7f0);
+  }
+
+  &.is-now {
+    border-color: var(--primary-500, #319ed4);
+    background: var(--hn-surface);
+    box-shadow: 0 0 0 1px var(--primary-500, #319ed4);
+  }
+}
+
+.sp-hn-stage__num {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--neutrals-200, #e5e7eb);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hn-text);
+
+  .is-done & {
+    background: var(--success-500, #4a9b69);
+    color: #fff;
+  }
+
+  .is-current & {
+    background: var(--primary-500, #319ed4);
+    color: #fff;
+  }
+}
+
+.sp-hn-stage__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--hn-text-2);
+
+  b {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--hn-text);
+  }
+
+  // a done stage needs only its name on a narrow blade
+  @container (max-width: 560px) {
+    .is-done:not(.is-now) & span {
+      display: none;
+    }
+  }
+}
+
+.sp-hn-stage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-hn-stage-body__what {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--hn-text-2);
+}
+
+.sp-hn-help {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--primary-50, #eef7fc);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--hn-text);
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 12px;
+    margin: 0 0 8px;
+
+    @container (max-width: 480px) {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  &__actions {
-    display: flex;
-    gap: 8px;
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0 0 4px;
+  }
+
+  code {
+    overflow-wrap: anywhere;
   }
 }
 
-// two classes: the Admin Shell's `[dir] button` reset outranks a single class
-.sp-overview .sp-guard-alarm {
-  display: flex;
+[dir] .sp-hn-setup-done,
+.sp-hn-setup-done {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 16px;
-  border: 1px solid var(--color-danger-500, #ff4a4a);
-  border-radius: 12px;
-  background: var(--color-danger-50, #fff1f1);
-  color: var(--color-danger-700, #b71414);
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--success-100, #cfe8d8);
+  border-radius: 999px;
+  background: var(--success-50, #ecf7f0);
   font: inherit;
   font-size: 13px;
+  color: var(--success-700, #2b6141);
+  cursor: pointer;
+}
+
+// ---- Rows: tasks, what needs you, approvers — icon · text · action, one layout everywhere -------------------------
+
+.sp-hn-tasks,
+.sp-hn-needs,
+.sp-hn-grants,
+.sp-hn-back {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-hn-needs,
+.sp-hn-grants,
+.sp-hn-back {
+  gap: 8px;
+}
+
+.sp-hn-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 8px;
+  min-height: 56px;
+  padding: 10px 0;
+
+  & + & {
+    border-top: 1px solid var(--neutrals-100, #f3f4f6);
+  }
+
+  // in a card (what needs you, approvers) each row is its own box
+  &--card {
+    padding: 10px 12px;
+    border: 1px solid var(--hn-border);
+    border-radius: 8px;
+    background: var(--hn-surface);
+
+    & + & {
+      border-top: 1px solid var(--hn-border);
+    }
+  }
+
+  &__icon {
+    color: var(--hn-text-3);
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--hn-text-2);
+
+    b {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--hn-text);
+    }
+
+  }
+
+  &__action {
+    justify-self: end;
+  }
+
+  // a narrow blade: the action goes under the text, lined up with it
+  @container (max-width: 480px) {
+    grid-template-columns: 20px minmax(0, 1fr);
+
+    &__action {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+
+  &.is-done .sp-hn-row__icon {
+    color: var(--success-500, #4a9b69);
+  }
+
+  &.is-done .sp-hn-row__text b {
+    font-weight: 500;
+    color: var(--hn-text-2);
+  }
+
+  &.is-danger {
+    border-color: var(--danger-100, #fbd5d5);
+    background: var(--danger-50, #fff1f1);
+
+    .sp-hn-row__icon {
+      color: var(--danger-500, #ff4a4a);
+    }
+  }
+
+  &.is-warn {
+    border-color: var(--warning-100, #fbe7c0);
+    background: var(--warning-50, #fdf6e7);
+
+    .sp-hn-row__icon {
+      color: var(--warning-500, #f5a524);
+    }
+  }
+
+  &.is-info .sp-hn-row__icon {
+    color: var(--primary-500, #319ed4);
+  }
+
+  &.is-ok .sp-hn-row__icon {
+    color: var(--success-500, #4a9b69);
+  }
+}
+
+// ---- Start here ---------------------------------------------------------------------------------------------------
+
+.sp-hn-start {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @container (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[dir] .sp-hn-start__item,
+.sp-hn-start__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--hn-border);
+  border-radius: 8px;
+  background: var(--hn-surface);
   text-align: start;
+  font: inherit;
+  color: var(--hn-text);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--primary-300, #8cc8e6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--hn-focus);
+    outline-offset: 2px;
+  }
+
+  &.is-active {
+    border-color: var(--primary-500, #319ed4);
+    background: var(--primary-50, #eef7fc);
+  }
+}
+
+.sp-hn-start__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.sp-hn-start__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.sp-hn-start__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--hn-text-2);
+}
+
+.sp-hn-points {
+  margin-inline-start: auto;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--success-700, #2b6141);
+}
+
+// ---- Came back -----------------------------------------------------------------------------------------------------
+
+[dir] .sp-hn-back__item,
+.sp-hn-back__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hn-border);
+  border-radius: 8px;
+  background: var(--hn-surface);
+  text-align: start;
+  font: inherit;
+  font-size: 13px;
+  color: var(--hn-text-2);
   cursor: pointer;
 
   b {
-    margin-inline-end: 6px;
     font-size: 14px;
+    color: var(--hn-text);
+  }
+}
+
+// ---- Who can approve -----------------------------------------------------------------------------------------------
+
+.sp-hn-approvers-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hn-text-2);
+}
+
+.sp-hn-grant-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--hn-border);
+  border-radius: 8px;
+  background: var(--hn-subtle);
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+
+  .sp-note {
+    margin: 0;
+  }
+
+  @container (max-width: 480px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sp-hn-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger-600, #ed2020);
+}
+
+// ---- State -----------------------------------------------------------------------------------------------------------
+
+.sp-panel.sp-hn-state {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.sp-hn-state__ring {
+  flex: none;
+  width: 88px;
+}
+
+.sp-hn-state__main {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sp-hn-state__score {
+  margin: 0;
+  font-size: 13px;
+  color: var(--hn-text-2);
+
+  b {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--hn-text);
+  }
+}
+
+.sp-hn-state__copy {
+  align-self: flex-start;
+}
+
+.sp-hn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[dir] .sp-hn-chip,
+.sp-hn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--hn-border);
+  border-radius: 999px;
+  background: var(--hn-surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--hn-text-2);
+  cursor: pointer;
+
+  b {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hn-text);
+  }
+
+  &.is-danger:not(.is-zero) b {
+    color: var(--danger-600, #ed2020);
+  }
+
+  &.is-warn:not(.is-zero) b {
+    color: var(--warning-700, #8a5a07);
+  }
+
+  &.is-zero {
+    color: var(--hn-text-3);
+
+    b {
+      color: var(--hn-text-3);
+    }
+  }
+
+  &:hover {
+    border-color: var(--primary-300, #8cc8e6);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-danger-500, #ff4a4a);
+    outline: 2px solid var(--hn-focus);
     outline-offset: 2px;
   }
 }
 
-.sp-hero .sp-guard-chip {
-  align-self: flex-start;
-  display: inline-flex;
+.sp-hn-cats {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--neutrals-100, #f3f4f6);
+  list-style: none;
+
+  @container (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[dir] .sp-hn-cat,
+.sp-hn-cat {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border: 1px solid var(--border-default, #ebebeb);
-  border-radius: 999px;
-  background: var(--bg-subtle, #fafafa);
-  color: var(--fg-1, #404040);
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  color: var(--hn-text);
+  text-align: start;
   cursor: pointer;
-  min-height: 28px;
 
   &:hover {
-    border-color: var(--color-primary-400, #5db4dc);
+    background: var(--hn-subtle);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-primary-500, #319ed4);
-    outline-offset: 2px;
+    outline: 2px solid var(--hn-focus);
+    outline-offset: -2px;
   }
 
-  &--2 {
-    border-color: var(--color-warning-500, #f0ad4e);
+  > .vc-icon,
+  > [class*="icon"] {
+    color: var(--hn-text-3);
+  }
+}
+
+.sp-hn-cat__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-hn-cat__bar {
+  // on a phone the name needs the room more than the bar
+  @container (max-width: 420px) {
+    display: none;
   }
 
-  &--3 {
-    border-color: var(--color-danger-500, #ff4a4a);
-    background: var(--color-danger-50, #fff1f1);
-    color: var(--color-danger-700, #b71414);
-  }
+  flex: none;
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--neutrals-200, #e5e7eb);
+  overflow: hidden;
 
-  @container (max-width: 600px) {
-    align-self: center;
+  span {
+    display: block;
+    height: 100%;
+    background: var(--success-500, #4a9b69);
   }
+}
+
+.sp-hn-cat__open {
+  flex: none;
+  min-width: 64px;
+  text-align: end;
+  white-space: nowrap;
+  color: var(--warning-700, #8a5a07);
+
+  &.is-critical {
+    font-weight: 600;
+    color: var(--danger-600, #ed2020);
+  }
+}
+
+.sp-hn-cats-note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.sp-hn-up {
+  color: var(--success-700, #2b6141);
+}
+
+.sp-hn-down {
+  color: var(--danger-600, #ed2020);
 }
 </style>

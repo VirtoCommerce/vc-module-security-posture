@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Services;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
@@ -16,7 +17,8 @@ namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
 /// <summary>Security Guard: level, audit trail, approvals and the guard rules.</summary>
 [Authorize]
 [Route("api/security-posture/guard")]
-public class SecurityGuardController(IGuardService guardService, UserManager<ApplicationUser> userManager) : Controller
+public class SecurityGuardController(IGuardService guardService, UserManager<ApplicationUser> userManager,
+    IApproverGrantService grantService, IAuthorizationService authorizationService) : Controller
 {
     private const string CustomerUserType = "Customer";
     private const int MaxSearchTake = 200;
@@ -24,6 +26,25 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
     private string UserName => User.Identity?.Name ?? "unknown";
 
     private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
+
+    /// <summary>
+    /// security-posture:approve, or a temporary approver grant that covers the request: a blocked operation of a medium or low rule
+    /// that hands over no account. Null when the user may decide; a 403 otherwise.
+    /// </summary>
+    private async Task<ActionResult> DenyUnlessApproverAsync(GuardRequest request)
+    {
+        if ((await authorizationService.AuthorizeAsync(User, Permissions.Approve)).Succeeded)
+        {
+            return null;
+        }
+        var grant = await grantService.GetActiveForUserAsync(User.GetUserId());
+        if (grant is null)
+        {
+            return Forbid();
+        }
+        var rule = (await guardService.GetRulesAsync()).FirstOrDefault(r => string.Equals(r.Id, request.RuleId, StringComparison.OrdinalIgnoreCase));
+        return ApproverGrantScope.CoversGuard(grant, request, rule) ? null : Forbid();
+    }
 
     [HttpGet("status")]
     [Authorize(Permissions.Read)]
@@ -89,32 +110,40 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
 
     /// <summary>Another person than the requester approves: an operation request becomes a one-time permit, a level request applies the level.</summary>
     [HttpPost("requests/{id}/approve")]
-    [Authorize(Permissions.Approve)]
+    [Authorize(Permissions.Read)]
     public async Task<ActionResult<GuardRequest>> Approve(string id, [FromBody] GuardDecisionRequest request)
     {
         if (request is null)
         {
             return BadRequest(new { message = "Give the decision." });
         }
-        if (await guardService.GetRequestAsync(id) is null)
+        if (await guardService.GetRequestAsync(id) is not { } pending)
         {
             return NotFound();
+        }
+        if (await DenyUnlessApproverAsync(pending) is { } denied)
+        {
+            return denied;
         }
         try { return Ok(await guardService.ApproveAsync(id, UserName, request.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("requests/{id}/reject")]
-    [Authorize(Permissions.Approve)]
+    [Authorize(Permissions.Read)]
     public async Task<ActionResult<GuardRequest>> Reject(string id, [FromBody] GuardDecisionRequest request)
     {
         if (request is null)
         {
             return BadRequest(new { message = "Give the decision." });
         }
-        if (await guardService.GetRequestAsync(id) is null)
+        if (await guardService.GetRequestAsync(id) is not { } pending)
         {
             return NotFound();
+        }
+        if (await DenyUnlessApproverAsync(pending) is { } denied)
+        {
+            return denied;
         }
         try { return Ok(await guardService.RejectAsync(id, UserName, request.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }

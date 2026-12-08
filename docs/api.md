@@ -39,8 +39,8 @@ Errors from a business rule (for example "another person must approve it") retur
 | `POST` | `/changes` | `remediate` | Request the automatic fix of a finding (`findingId`, `reason`). Returns the pending request if one exists. Same finding rules as `fix-preview`. Numbers (`CR-0001`) continue from the highest one given |
 | `POST` | `/changes/search` | `read` | Change requests by state or finding; `take` up to 200 |
 | `GET` | `/changes/{id}` | `read` | One change request |
-| `POST` | `/changes/{id}/approve` | `approve` | Approve, apply and verify. Not by the requester. If the verifying assessment fails, the change stays `Applied` and the next assessment verifies it |
-| `POST` | `/changes/{id}/reject` | `approve` | Reject with a comment |
+| `POST` | `/changes/{id}/approve` | `approve`, or a temporary approver (see below) | Approve, apply and verify. Not by the requester. If the verifying assessment fails, the change stays `Applied` and the next assessment verifies it |
+| `POST` | `/changes/{id}/reject` | `approve`, or a temporary approver (see below) | Reject with a comment |
 | `POST` | `/changes/{id}/rollback` | `approve` | Restore the previous value of an applied change. Refused when the target no longer holds the value the change set (the setting was changed, the key activated, the user unlocked) |
 
 States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejected`, `RolledBack`, `Expired` (pending for more than 7 days).
@@ -51,8 +51,8 @@ States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejecte
 |---|---|---|---|
 | `POST` | `/risk-acceptances` | `accept-risk` | Request (`findingId`, `reason`, `compensatingControl`, `expiresDate` within 90 days) |
 | `POST` | `/risk-acceptances/search` | `read` | By state, finding, or approved ones expiring within N days; `take` up to 200 |
-| `POST` | `/risk-acceptances/{id}/approve` | `approve` | Approve; the finding becomes `RiskAccepted`. Not by the requester |
-| `POST` | `/risk-acceptances/{id}/reject` | `approve` | Reject |
+| `POST` | `/risk-acceptances/{id}/approve` | `approve`, or a temporary approver (see below) | Approve; the finding becomes `RiskAccepted`. Not by the requester |
+| `POST` | `/risk-acceptances/{id}/reject` | `approve`, or a temporary approver (see below) | Reject |
 | `POST` | `/risk-acceptances/{id}/revoke` | `accept-risk` | Revoke; the finding opens again |
 
 ## Rules and sources
@@ -81,7 +81,7 @@ States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejecte
 | `POST` | `/evidence` | `evidence` | Create a pack (`framework`, `from`, `to`; default the last 90 days). The same content returns the existing pack |
 | `GET` | `/evidence/{id}/export?format=` | `evidence` | Download as `json` (default), `oscal` (OSCAL 1.1.2 assessment results) or `sarif` (SARIF 2.1.0, open findings) |
 
-Each pack stores the SHA-256 of its content and the hash of the previous pack, so the packs form a hash chain. Lab scenario findings are never included.
+Each pack stores the SHA-256 of its content and the hash of the previous pack, so the packs form a hash chain. Emulator scenario findings are never included.
 
 ## Security Guard
 
@@ -95,8 +95,8 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 | `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
 | `POST` | `/guard/requests/search` | `read` | Guard requests by states and requester; newest first, `take` up to 200 |
 | `GET` | `/guard/requests/{id}` | `read` | One guard request |
-| `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester. An operation request becomes a one-time permit for `PermitMinutes`; a level request applies the level |
-| `POST` | `/guard/requests/{id}/reject` | `approve` | Reject (`comment`). Not by the requester |
+| `POST` | `/guard/requests/{id}/approve` | `approve`, or a temporary approver (see below) | Approve (`comment`). Not by the requester. An operation request becomes a one-time permit for `PermitMinutes`; a level request applies the level |
+| `POST` | `/guard/requests/{id}/reject` | `approve`, or a temporary approver (see below) | Reject (`comment`). Not by the requester |
 | `GET` | `/guard/rules` | `read` | Active guard rules: the built-in `vc-guard` pack plus the `guards:` of active rule packs |
 | `POST` | `/guard/sessions/revoke` | `manage` | Sign out every backoffice user except the break-glass accounts (new security stamp); returns `{ "count": n }` |
 
@@ -109,13 +109,32 @@ Request numbers (`GR-0001`) continue from the highest one given. States: `Pendin
 | `GET` | `/profile` | `read` | The default profile |
 | `PUT` | `/profile` | `manage` | Save overrides and days to fix; see [Configuration](configuration.md#profile) |
 
+## Setup and temporary approvers
+
+| Method | Endpoint | Permission | Purpose |
+|---|---|---|---|
+| `GET` | `/setup` | `read` | What the home's setup stages read: who holds the Security Posture roles (`roles`: officers, approvers, `separateApprover`, roles with both manage and approve; administrators aren't counted), the number of temporary approvers in force, whether the signed-in user holds `approve` and their own grant |
+| `GET` | `/approver-grants` | `read` | Temporary approvers in force. Empty while `SecurityPosture.PreviewFeatures` is off |
+| `POST` | `/approver-grants` | `manage` | Let a backoffice user approve for a while (`userId`, `days` 1 to 30, `reason`). Not oneself. A new grant replaces the person's grant in force. Refused while preview features are off |
+| `POST` | `/approver-grants/{id}/revoke` | `manage` | End a grant at once |
+
+A temporary approver may approve or reject, without the `approve` permission:
+
+* change requests (fixes);
+* risk acceptances that end at most 30 days from now;
+* Security Guard operation requests whose rule is `medium` or `low`, except setting another user's password and signing in on behalf of another user.
+
+Never a Guard level or custom-rules request, a rollback, a false positive or a rule pack, and never what the person who granted the rights asked for. The module reads the grant on each decision, so a grant works and ends at once, without a new sign-in. Grants are a preview feature: while `SecurityPosture.PreviewFeatures` is off, none counts.
+
 ## Owners
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
 | `GET` | `/owners?keyword=` | `remediate` | Up to 20 back-office users (administrators, Administrator or Manager type) to assign |
 
-## Lab
+## Emulator and timing
+
+These have no screen since the home replaced the Lab; tests and demos call them directly.
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|

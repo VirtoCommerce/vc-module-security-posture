@@ -69,6 +69,8 @@ A pack that fails is not stored; the source status shows the error. Validate wit
 | `remediation.requiresModule` | Module id | Informational |
 | `remediation.action` | Object | Only for `automatic` |
 | `references` | URLs | Further reading |
+| `impact` | `none`, `admins`, `everyone` | Whom the fix affects: nobody notices, backoffice users, or every user (customers too). Shown next to the fix on the home. Optional |
+| `worseWith` | List of `{ control, text }` | Open findings of these controls together with this one are worse than each alone. `text` (up to 512 characters) says why; the home lists such pairs first. A control can't name itself |
 
 ## Assets
 
@@ -81,8 +83,6 @@ A pack that fails is not stored; the source status shows the error. Validate wit
 | `package` | package (advisory checks) | `name`, `version`, `module`, `source`, `otherVersions` | package name |
 
 When the list for an asset is empty, the control has no results and doesn't count in the score.
-
-Note: no fact provider fills `oauthApps` in this module version; only Lab scenarios do. Controls on `oauthApp` (such as `VC-API-002`) are evaluated in the Lab only.
 
 ## Facts
 
@@ -104,7 +104,7 @@ The expression sees these variables: one per fact area, `item` (the current asse
 | `data` | `secureSettingsEncrypted` (always `false` up to platform 3.1107), `dataProtectionKeysShared` |
 | `stores` | List of stores (first 200) with `settings` `MultiFactorAuthentication.StoreMode`, `Stores.EmailVerificationEnabled`, `Stores.EmailVerificationRequired` |
 | `mcp` | `installed`, `tools[]` with `name`, `readOnly`, `destructive`, `requiresApproval`, `enabled` (MCP module installed) |
-| `oauthApps` | Lab scenarios only |
+| `oauthApps` | OAuth applications: `id`, `name`, `grantTypes`, `isAdministrator` (a `client_credentials` application signs in with the Administrator role), `requirePkce`, `clientType` |
 
 Numbers are 64-bit integers or doubles, so compare with numbers (`>= 365`), not strings. `GET /api/security-posture/facts` returns the current snapshot: read it before writing an expression.
 
@@ -218,7 +218,7 @@ See [rules/PUBLISHING.md](../rules/PUBLISHING.md) for Virto's own process, advis
 
 ## Test a rule
 
-1. **Against the live installation.** `POST /api/security-posture/rules/test` with `{ "cel": "...", "asset": "installation" }` (or `store`, `apiKey`, ...) returns whether it compiles and the outcome for each asset. It needs only `security-posture:read` and changes nothing. While a Lab scenario runs, it uses the scenario's facts.
+1. **Against the live installation.** `POST /api/security-posture/rules/test` with `{ "cel": "...", "asset": "installation" }` (or `store`, `apiKey`, ...) returns whether it compiles and the outcome for each asset. It needs only `security-posture:read` and changes nothing. While an emulator scenario runs, it uses the scenario's facts.
 2. **Against a fact snapshot, offline.** Save a snapshot from `GET /api/security-posture/facts`, or write one like `rules/facts/*.json`, and run:
 
    ```powershell
@@ -227,4 +227,4 @@ See [rules/PUBLISHING.md](../rules/PUBLISHING.md) for Virto's own process, advis
 
    The runner evaluates every pack in the folder with the profile in `rules/profiles/`, matches packages against `advisories/osv/`, verifies the example feed, and compares the result with `rules/expected/<snapshot>.json`. It exits with 1 when the result differs. After reviewing a change, run it with `--update-expected`.
 3. **Before activation.** A staged version shows how many findings would open and close and the score before and after.
-4. **In the Lab.** Start a scenario that has the problem the rule looks for and check that the rule fails. See [Lab and demo](lab-and-demo.md).
+4. **In the emulator.** Start a scenario that has the problem the rule looks for and check that the rule fails. See [Lab and demo](lab-and-demo.md).

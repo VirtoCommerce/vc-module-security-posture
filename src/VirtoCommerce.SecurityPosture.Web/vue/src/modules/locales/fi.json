@@ -354,12 +354,12 @@
       "AUTOPLAY": "Automaattinen toisto",
       "PAUSE": "Tauko",
       "KEYS_HINT": "← → siirtyy, välilyönti toistaa, Esc sulkee",
-      "STEP_HERO_TITLE": "Tietoturvan tila yhdellä silmäyksellä",
-      "STEP_HERO_TEXT": "Yksi pistemäärä koko asennukselle suhteessa tavoitteeseen sekä tämän viikon muutos. Jokainen arviointi tarkistaa alustan todelliset asetukset, käyttäjät, API-avaimet ja moduulien versiot.",
-      "STEP_KPIS_TITLE": "Mikä vaatii huomiota nyt",
-      "STEP_KPIS_TEXT": "Kriittiset, uusiutuneet, myöhässä olevat ja hyväksyntää odottavat. Jokainen luku avaa taustalla olevan luettelon yhdellä napsautuksella.",
+      "STEP_SETUP_TITLE": "Käyttöönotto neljässä vaiheessa",
+      "STEP_SETUP_TEXT": "Seuraa, Korjaa, Toinen henkilö, Guard. Jokainen vaihe näyttää, mitä on tehty ja mikä on seuraava tehtävä, joten uusi asennus ei tarvitse ohjekirjaa.",
+      "STEP_NEEDS_TITLE": "Mitä sinulta odotetaan",
+      "STEP_NEEDS_TEXT": "Päivän listasi: kriittiset ja myöhässä olevat havainnot, sinua odottavat hyväksynnät ja kaikki, minkä vain sinä voit avata.",
       "STEP_ACTIONS_TITLE": "Tärkeimmät toimet vaikutuksen mukaan",
-      "STEP_ACTIONS_TEXT": "Eniten pisteitä nostavat korjaukset omistajineen ja määräpäivineen, jotta tietoturvavastaava tietää, mistä aloittaa.",
+      "STEP_ACTIONS_TEXT": "Tärkeimmät korjaukset ensin, kukin korjausohjeineen, jotta tiedät mistä aloittaa.",
       "STEP_CATEGORIES_TITLE": "Pisteet alueittain",
       "STEP_CATEGORIES_TEXT": "Identiteetti, API-avaimet, OAuth-sovellukset, tekoälyagentit, moduulit ja konfiguraatio, kullakin omat pisteet ja avoimet havainnot.",
       "STEP_FINDINGS_LIST_TITLE": "Havainnot",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Sääntöpaketit tulevat GitHub-repositoriosta, ja GitHub Advisories, OSV ja CISA KEV merkitsevät haavoittuvat moduuliversiot. Oma repositoriosi toimii samalla tavalla.",
       "STEP_HISTORY_TITLE": "Arviointihistoria",
       "STEP_HISTORY_TEXT": "Jokainen ajo käynnistäjineen: ajastus, muutos, agentti tai henkilö. Ajoja, jotka eivät muuta mitään, ei tallenneta, joten historia pysyy luettavana.",
-      "STEP_ASK_TITLE": "Kysy tekoälyagentiltasi",
-      "STEP_ASK_TEXT": "Sama tietoturvan tila on Clauden ja muiden agenttien käytettävissä MCP:n kautta osoitteessa /admin/mcp: viikkokatsaus, priorisointi, korjauspyyntö. Hyväksynnät jäävät ihmisille.",
-      "STEP_LAB_SCENARIOS_TITLE": "Lab: emulaattori esittelyihin ja testeihin",
-      "STEP_LAB_SCENARIOS_TEXT": "Aseta moduuli tunnettuun tilanteeseen, kuten käyttöönoton jälkeiseen uusiutumiseen tai vanhentuneisiin integraatioihin, ja mittaa napsautukset ja aika käyttöliittymälle ja agentille.",
       "STEP_GUARD_REQUESTS_TITLE": "Vahdin pyynnöt vaativat toisen henkilön",
       "STEP_GUARD_REQUESTS_TEXT": "Kun Tietoturvavahti pysäyttää riskialttiin toiminnon, kuten jonkun tekemisen ylläpitäjäksi, pyyntö odottaa täällä. Toinen henkilö hyväksyy sen, ja pyytäjä toistaa muutoksen kerran.",
       "STEP_GUARD_LEVELS_TITLE": "Mitä Security Guard tekee nyt",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Vakavuus",
       "FIELD_CONTROL": "Kontrolli",
       "FIELD_CONTROL_PLACEHOLDER": "Kontrollin tunniste",
-      "VIEW_URGENT": "Kriittiset ja korkeat"
+      "VIEW_URGENT": "Kriittiset ja korkeat",
+      "DOWNLOAD_PDF": "Lataa PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Omat havainnot",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Kaikki rauhallista",
       "STEP_WAITING_TEXT": "Jokainen on jonkun tekemä riskialtis muutos. Hyväksy tai hylkää se.",
       "STEP_WAITING_TITLE": "Odottaa toista henkilöä: {count}"
+    },
+    "REPORT": {
+      "TITLE": "Tietoturvalöydökset",
+      "SCOPE_OPEN": "Avoimet löydökset",
+      "TOTAL": "löydöstä",
+      "PAST_DUE": "myöhässä",
+      "WITHOUT_OWNER": "ilman omistajaa",
+      "COL_SEVERITY": "Vakavuus",
+      "COL_FINDING": "Löydös",
+      "COL_OWNER": "Omistaja",
+      "COL_DUE": "Määräpäivä",
+      "COL_STATE": "Tila",
+      "HOW_TO_FIX": "Näin korjaat",
+      "NO_OWNER": "ei omistajaa",
+      "LATE": "{days} pv myöhässä",
+      "EMPTY": "Yksikään löydös ei vastaa.",
+      "FOOTER": "Virto Commerce Security Posturesta. Jokaisella löydöksellä on sääntönsä; korjaa se ja tarkista uudelleen.",
+      "CANT_PRINT": "Selain ei voi tulostaa raporttia."
     }
   }
 }

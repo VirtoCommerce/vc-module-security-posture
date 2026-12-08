@@ -354,12 +354,12 @@
       "AUTOPLAY": "Riproduzione automatica",
       "PAUSE": "Pausa",
       "KEYS_HINT": "← → per spostarsi, Spazio per riprodurre, Esc per chiudere",
-      "STEP_HERO_TITLE": "La postura di sicurezza in sintesi",
-      "STEP_HERO_TEXT": "Un unico punteggio per l'intera installazione, confrontato con il Suo obiettivo, con la variazione di questa settimana. Ogni valutazione controlla le impostazioni, gli utenti, le chiavi API e le versioni dei moduli reali della piattaforma.",
-      "STEP_KPIS_TITLE": "Cosa richiede attenzione ora",
-      "STEP_KPIS_TEXT": "Critici, in regressione, scaduti e in attesa di approvazione. Ogni numero apre con un clic l'elenco corrispondente.",
+      "STEP_SETUP_TITLE": "Configurazione in quattro fasi",
+      "STEP_SETUP_TEXT": "Osservare, Correggere, Seconda persona, Guard. Ogni fase mostra cosa è fatto e il prossimo compito, così una nuova installazione non richiede un manuale.",
+      "STEP_NEEDS_TITLE": "Cosa richiede la tua attenzione",
+      "STEP_NEEDS_TEXT": "La tua lista di oggi: rilievi critici e scaduti, approvazioni in attesa e tutto ciò che solo tu puoi sbloccare.",
       "STEP_ACTIONS_TITLE": "Azioni principali, ordinate per impatto",
-      "STEP_ACTIONS_TEXT": "Le correzioni che aumentano di più il punteggio, con responsabile e scadenza, così il responsabile della sicurezza sa da dove iniziare.",
+      "STEP_ACTIONS_TEXT": "Prima le correzioni più importanti, ognuna con le istruzioni, per sapere da dove iniziare.",
       "STEP_CATEGORIES_TITLE": "Punteggi per area",
       "STEP_CATEGORIES_TEXT": "Identità, chiavi API, app OAuth, agenti IA, moduli e configurazione, ciascuno con il proprio punteggio e i rilievi aperti.",
       "STEP_FINDINGS_LIST_TITLE": "Rilievi",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "I pacchetti di regole provengono da un repository GitHub, e GitHub Advisories, OSV e CISA KEV segnalano le versioni vulnerabili dei moduli. Il Suo repository funziona allo stesso modo.",
       "STEP_HISTORY_TITLE": "Cronologia delle valutazioni",
       "STEP_HISTORY_TEXT": "Ogni esecuzione con la sua causa: pianificazione, modifica, agente o persona. Le esecuzioni che non cambiano nulla non vengono salvate, così la cronologia resta leggibile.",
-      "STEP_ASK_TITLE": "Chieda al Suo agente IA",
-      "STEP_ASK_TEXT": "La stessa postura è disponibile per Claude e altri agenti tramite MCP su /admin/mcp: un riepilogo settimanale, triage, una richiesta di correzione. Le approvazioni restano alle persone.",
-      "STEP_LAB_SCENARIOS_TITLE": "Laboratorio: un emulatore per demo e test",
-      "STEP_LAB_SCENARIOS_TEXT": "Porti il modulo in una situazione nota, ad esempio una regressione dopo un deployment o integrazioni obsolete, poi misuri clic e tempo per l'interfaccia e per l'agente.",
       "STEP_GUARD_REQUESTS_TITLE": "Le richieste del guardiano richiedono una seconda persona",
       "STEP_GUARD_REQUESTS_TEXT": "Quando il Guardiano di sicurezza ferma un'operazione rischiosa, come rendere qualcuno amministratore, la richiesta attende qui. Un'altra persona la approva e il richiedente ripete la modifica una volta.",
       "STEP_GUARD_LEVELS_TITLE": "Cosa fa ora Security Guard",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Gravità",
       "FIELD_CONTROL": "Controllo",
       "FIELD_CONTROL_PLACEHOLDER": "ID del controllo",
-      "VIEW_URGENT": "Critici e alti"
+      "VIEW_URGENT": "Critici e alti",
+      "DOWNLOAD_PDF": "Scarica PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "I miei rilievi",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Tutto tranquillo",
       "STEP_WAITING_TEXT": "Ognuna è una modifica rischiosa fatta da qualcuno. Approvala o rifiutala.",
       "STEP_WAITING_TITLE": "{count} attendono una seconda persona"
+    },
+    "REPORT": {
+      "TITLE": "Rilievi di sicurezza",
+      "SCOPE_OPEN": "Rilievi aperti",
+      "TOTAL": "rilievi",
+      "PAST_DUE": "scaduti",
+      "WITHOUT_OWNER": "senza responsabile",
+      "COL_SEVERITY": "Gravità",
+      "COL_FINDING": "Rilievo",
+      "COL_OWNER": "Responsabile",
+      "COL_DUE": "Scadenza",
+      "COL_STATE": "Stato",
+      "HOW_TO_FIX": "Come correggere",
+      "NO_OWNER": "nessun responsabile",
+      "LATE": "{days} g di ritardo",
+      "EMPTY": "Nessun rilievo corrisponde.",
+      "FOOTER": "Da Virto Commerce Security Posture. Ogni rilievo ha la sua regola; correggilo e ricontrolla.",
+      "CANT_PRINT": "Il browser non può stampare questo report."
     }
   }
 }

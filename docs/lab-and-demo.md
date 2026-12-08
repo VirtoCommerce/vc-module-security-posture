@@ -1,20 +1,19 @@
 # Lab and demo
 
-The Lab puts the module into a known situation for tests and partner demos. The Demo tour walks an audience over the live Security screens.
+The emulator puts the module into a known situation for tests and partner demos. The Demo tour walks an audience over the live Security screens.
 
-## Lab emulator
+## Emulator
 
-**Security › Lab** (needs `security-posture:manage`) lists the scenarios. A scenario is a fact overlay: it changes what the module sees, never the platform's real settings.
+The emulator has no screen: the Lab was removed when the Security posture home took its place. Scenarios are listed and started through the API (`GET /emulator`, `POST /emulator/scenarios/{id}/activate`, `POST /emulator/deactivate`, all but the first need `security-posture:manage`; see [REST API](api.md#emulator-and-timing)). A scenario is a fact overlay: it changes what the module sees, never the platform's real settings.
 
 While a scenario runs:
 
 * every assessment, screen, MCP tool and the change watch use the real facts with the scenario's facts merged on top;
 * findings, assessments, change requests and risk acceptances of the scenario are kept apart from the real ones;
 * an approved fix changes nothing real: the module marks the finding as fixed inside the scenario;
-* a warning banner on the Lab says that a scenario is active;
 * evidence packs still contain only real findings.
 
-**Start** (or **Restart**) deletes what the scenario produced before, then assesses, so every run starts from the same state. Starting a scenario sets `SecurityPosture.Emulator.Enabled` to `true`. **Stop the scenario** clears `SecurityPosture.Emulator.ActiveScenario`; the real posture is back at once.
+Activating a scenario (again) deletes what it produced before, then assesses, so every run starts from the same state. Starting a scenario sets `SecurityPosture.Emulator.Enabled` to `true`. Deactivating clears `SecurityPosture.Emulator.ActiveScenario`; the real posture is back at once.
 
 > Don't leave a scenario running on a production installation: scheduled assessments and the change watch would assess the emulated facts. After a demo, stop the scenario and set `SecurityPosture.Emulator.Enabled` back to `false`.
 
@@ -45,14 +44,14 @@ Agent tool calls are counted the same way (channel `mcp`). `GET /api/security-po
 
 ## Demo tour
 
-The **Demo tour** button is in the toolbar of **Lab**. The Overview offers the tour once, on the first visit in a browser. The tour opens each screen, highlights one part of it and shows a caption next to it. It only opens screens and switches the Rules tab; it clicks nothing else and changes nothing.
+The Security posture home offers the tour once, on the first visit in a browser, and keeps a **Take the tour** step in its setup. The tour opens each screen, highlights one part of it and shows a caption next to it. It only opens screens and switches the Rules tab; it clicks nothing else and changes nothing.
 
 | # | Screen | Shows |
 |---|---|---|
-| 1 | Overview | The score against the target, with this week's change |
-| 2 | Overview | What needs attention: critical, regressed, past due, waiting for approval |
-| 3 | Overview | Top actions ranked by the points they add |
-| 4 | Overview | Scores by category |
+| 1 | Security posture | Setup in four stages (Watch, Fix, Second person, Guard), each with what is done and the next task |
+| 2 | Security posture | What needs you: critical and past-due findings, approvals waiting for you |
+| 3 | Security posture | Start here: the fixes that matter most, risks worse together first |
+| 4 | Security posture | The score and the categories |
 | 5 | Findings | Filters and the list (cards on a phone) |
 | 6 | Finding | Severity, state, regressions, points |
 | 7 | Finding | Request a fix, assign, accept the risk |
@@ -69,8 +68,6 @@ The **Demo tour** button is in the toolbar of **Lab**. The Overview offers the t
 | 18 | Rules › Updates | Rule packs as code, staged with a dry-run diff |
 | 19 | Rules › Sources | A GitHub repository as a rule source; advisories from GitHub, OSV and KEV |
 | 20 | Scan history | Every run with its trigger |
-| 21 | Overview | **Ask your AI agent**: the same posture through MCP |
-| 22 | Lab | Scenarios for demos and tests |
 
 The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when there is no GitHub repository source, step 19 shows the first source.
 
@@ -94,15 +91,15 @@ Preparation, on a demo or staging installation (not production):
 2. Create two users: a **security officer** with every `security-posture:*` permission except `approve`, and an **approver** with `security-posture:access`, `security-posture:read` and `security-posture:approve`.
 3. Add a `GitHubRepository` source so step 14 shows it: a repository with the layout of the module's `rules/` folder (see [Authoring rules](authoring-rules.md#publish-a-pack-to-a-github-repository)). Leave **auto-activate** off: a pack that is not newer than the active one is stored as rejected, a newer one waits in **Rules › Updates**, so nothing changes during the demo.
 4. Add an `Osv` source and check it, so real advisories are present.
-5. As the officer, start the scenario `post-deploy-regression` in the Lab.
+5. As the officer, start the scenario `post-deploy-regression`: `POST /api/security-posture/emulator/scenarios/post-deploy-regression/activate`.
 
 The demo (about 15 minutes):
 
-1. **Tour.** Select **Demo tour** in Lab and play it with **Autoplay**, or step through it with the arrow keys while you talk.
+1. **Tour.** Select **Take the tour** on the Security posture home and play it with **Autoplay**, or step through it with the arrow keys while you talk.
 2. **Regression.** Open a Regressed finding: the history shows when it was fixed and when it came back.
 3. **Fix with approval.** As the officer, request the MFA fix. Sign in as the approver in another browser, open **Approvals**, show the before and after, and approve. The finding becomes Fixed, then Resolved after the verification run. Nothing real changed: the scenario is emulated.
 4. **Agent.** In Claude (connected to `/admin/mcp`), ask "Did anything regress since yesterday?" and "Request the fix for the MFA finding." The agent asks for confirmation; the request waits for the approver.
-5. **Audit.** Switch to `audit-week` and open **Compliance** to show the coverage of PCI DSS.
-6. **Close.** Stop the scenario: the real posture of the installation appears. Create an evidence pack and download it as OSCAL or SARIF; evidence packs always use the real findings, never a scenario's.
+5. **Audit.** Activate `audit-week` and open **Compliance** to show the coverage of PCI DSS.
+6. **Close.** Deactivate the scenario: the real posture of the installation appears. Create an evidence pack and download it as OSCAL or SARIF; evidence packs always use the real findings, never a scenario's.
 
 After the demo, set `SecurityPosture.Emulator.Enabled` to `false`.

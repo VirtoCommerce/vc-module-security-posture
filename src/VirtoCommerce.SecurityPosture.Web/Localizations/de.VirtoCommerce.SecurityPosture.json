@@ -102,6 +102,10 @@
           "title": "Sicherheitsänderungen pro Minute",
           "description": "Ab Streng: zulässige Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Vorschaufunktionen",
+        "description": "Zeigt Funktionen in Entwicklung: Meine Befunde, Verantwortliche und Fristen, befristete Freigebende. Standardmäßig aus."
       }
     }
   }

@@ -102,6 +102,10 @@
           "title": "Alterações de segurança por minuto",
           "description": "A partir de Rigor: alterações em usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Recursos em prévia",
+        "description": "Mostra recursos ainda em desenvolvimento: Minhas constatações, responsáveis e prazos, aprovadores temporários. Desativado por padrão."
       }
     }
   }

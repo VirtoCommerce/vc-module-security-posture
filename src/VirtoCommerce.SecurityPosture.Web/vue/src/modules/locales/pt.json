@@ -354,12 +354,12 @@
       "AUTOPLAY": "Reprodução automática",
       "PAUSE": "Pausar",
       "KEYS_HINT": "← → para navegar, Espaço para reproduzir, Esc para fechar",
-      "STEP_HERO_TITLE": "A postura de segurança em um relance",
-      "STEP_HERO_TEXT": "Uma única pontuação para toda a instalação, comparada à sua meta, com a variação desta semana. Cada avaliação verifica as configurações, usuários, chaves de API e versões de módulos reais da plataforma.",
-      "STEP_KPIS_TITLE": "O que precisa de atenção agora",
-      "STEP_KPIS_TEXT": "Críticos, com regressão, vencidos e aguardando aprovação. Cada número abre a lista correspondente com um clique.",
+      "STEP_SETUP_TITLE": "Configuração em quatro etapas",
+      "STEP_SETUP_TEXT": "Observar, Corrigir, Segunda pessoa, Guard. Cada etapa mostra o que foi feito e a próxima tarefa, para que uma nova instalação não precise de manual.",
+      "STEP_NEEDS_TITLE": "O que precisa de você",
+      "STEP_NEEDS_TEXT": "Sua lista de hoje: constatações críticas e atrasadas, aprovações à sua espera e tudo o que só você pode desbloquear.",
       "STEP_ACTIONS_TITLE": "Principais ações, ordenadas por impacto",
-      "STEP_ACTIONS_TEXT": "As correções que mais aumentam a pontuação, com responsável e prazo, para que o responsável pela segurança saiba por onde começar.",
+      "STEP_ACTIONS_TEXT": "As correções mais importantes primeiro, cada uma com como corrigir, para saber por onde começar.",
       "STEP_CATEGORIES_TITLE": "Pontuação por área",
       "STEP_CATEGORIES_TEXT": "Identidade, chaves de API, aplicativos OAuth, agentes de IA, módulos e configuração, cada um com sua própria pontuação e achados em aberto.",
       "STEP_FINDINGS_LIST_TITLE": "Achados",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Os pacotes de regras vêm de um repositório GitHub, e GitHub Advisories, OSV e CISA KEV sinalizam versões de módulos vulneráveis. Seu próprio repositório funciona da mesma forma.",
       "STEP_HISTORY_TITLE": "Histórico de avaliações",
       "STEP_HISTORY_TEXT": "Cada execução com seu gatilho: agendamento, uma alteração, um agente ou uma pessoa. Execuções que não mudam nada não são armazenadas, para que o histórico continue legível.",
-      "STEP_ASK_TITLE": "Pergunte ao seu agente de IA",
-      "STEP_ASK_TEXT": "A mesma postura está disponível para o Claude e outros agentes via MCP em /admin/mcp: um resumo semanal, triagem, uma solicitação de correção. As aprovações ficam com as pessoas.",
-      "STEP_LAB_SCENARIOS_TITLE": "Laboratório: um emulador para demonstrações e testes",
-      "STEP_LAB_SCENARIOS_TEXT": "Coloque o módulo em uma situação conhecida, como uma regressão após um deploy ou integrações obsoletas, e meça cliques e tempo na interface e com o agente.",
       "STEP_GUARD_REQUESTS_TITLE": "Solicitações da Guarda precisam de uma segunda pessoa",
       "STEP_GUARD_REQUESTS_TEXT": "Quando a Guarda de segurança interrompe uma operação arriscada, como tornar alguém administrador, a solicitação aguarda aqui. Outra pessoa a aprova, e o solicitante repete a alteração uma vez.",
       "STEP_GUARD_LEVELS_TITLE": "O que o Security Guard faz agora",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Severidade",
       "FIELD_CONTROL": "Controle",
       "FIELD_CONTROL_PLACEHOLDER": "ID do controle",
-      "VIEW_URGENT": "Críticos e altos"
+      "VIEW_URGENT": "Críticos e altos",
+      "DOWNLOAD_PDF": "Baixar PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Meus achados",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Tudo tranquilo",
       "STEP_WAITING_TEXT": "Cada uma é uma alteração de risco feita por alguém. Aprove ou rejeite.",
       "STEP_WAITING_TITLE": "{count} aguardam uma segunda pessoa"
+    },
+    "REPORT": {
+      "TITLE": "Achados de segurança",
+      "SCOPE_OPEN": "Achados abertos",
+      "TOTAL": "achados",
+      "PAST_DUE": "vencidos",
+      "WITHOUT_OWNER": "sem responsável",
+      "COL_SEVERITY": "Gravidade",
+      "COL_FINDING": "Achado",
+      "COL_OWNER": "Responsável",
+      "COL_DUE": "Prazo",
+      "COL_STATE": "Estado",
+      "HOW_TO_FIX": "Como corrigir",
+      "NO_OWNER": "sem responsável",
+      "LATE": "{days} d de atraso",
+      "EMPTY": "Nenhum achado corresponde.",
+      "FOOTER": "Do Virto Commerce Security Posture. Cada achado tem sua regra; corrija-o e verifique de novo.",
+      "CANT_PRINT": "O navegador não consegue imprimir este relatório."
     }
   }
 }

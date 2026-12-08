@@ -105,6 +105,8 @@ public class PostureAction
 
 public class PostureSummary
 {
+    /// <summary>The "Preview features" setting: the screens show what is still being shaped.</summary>
+    public bool PreviewFeatures { get; set; }
     public int Score { get; set; }
     public int ScoreDelta { get; set; }
     public int Target { get; set; } = 85;

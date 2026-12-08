@@ -354,12 +354,12 @@
       "AUTOPLAY": "Autoavspilling",
       "PAUSE": "Pause",
       "KEYS_HINT": "← → for å flytte, mellomrom for å spille av, Esc for å lukke",
-      "STEP_HERO_TITLE": "Sikkerhetsstatus med ett blikk",
-      "STEP_HERO_TEXT": "Én poengsum for hele installasjonen, sett mot målet ditt, med denne ukens endring. Hver vurdering sjekker plattformens faktiske innstillinger, brukere, API-nøkler og modulversjoner.",
-      "STEP_KPIS_TITLE": "Hva som trenger oppmerksomhet nå",
-      "STEP_KPIS_TEXT": "Kritiske, tilbakefall, forfalte og ventende på godkjenning. Hvert tall åpner listen bak det med ett klikk.",
+      "STEP_SETUP_TITLE": "Oppsett i fire trinn",
+      "STEP_SETUP_TEXT": "Overvåk, Rett opp, Andre person, Guard. Hvert trinn viser hva som er gjort og neste oppgave, så en ny installasjon trenger ingen manual.",
+      "STEP_NEEDS_TITLE": "Hva som venter på deg",
+      "STEP_NEEDS_TEXT": "Listen din for i dag: kritiske og forfalte funn, godkjenninger som venter på deg og alt bare du kan låse opp.",
       "STEP_ACTIONS_TITLE": "Viktigste tiltak, rangert etter effekt",
-      "STEP_ACTIONS_TEXT": "Utbedringene som hever poengsummen mest, med eier og frist, slik at sikkerhetsansvarlig vet hvor man skal begynne.",
+      "STEP_ACTIONS_TEXT": "De viktigste rettelsene først, hver med hvordan den rettes, så du vet hvor du skal begynne.",
       "STEP_CATEGORIES_TITLE": "Poengsum per område",
       "STEP_CATEGORIES_TEXT": "Identitet, API-nøkler, OAuth-apper, AI-agenter, moduler og konfigurasjon, hver med egen poengsum og åpne funn.",
       "STEP_FINDINGS_LIST_TITLE": "Funn",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Regelpakker kommer fra et GitHub-repositorium, og GitHub Advisories, OSV og CISA KEV markerer sårbare modulversjoner. Ditt eget repositorium fungerer på samme måte.",
       "STEP_HISTORY_TITLE": "Vurderingshistorikk",
       "STEP_HISTORY_TEXT": "Hver kjøring med sin utløser: tidsplan, en endring, en agent eller en person. Kjøringer som ikke endrer noe, lagres ikke, så historikken forblir lesbar.",
-      "STEP_ASK_TITLE": "Spør AI-agenten din",
-      "STEP_ASK_TEXT": "Den samme sikkerhetsstatusen er tilgjengelig for Claude og andre agenter via MCP på /admin/mcp: en ukentlig oppsummering, triage, en forespørsel om utbedring. Godkjenninger forblir hos mennesker.",
-      "STEP_LAB_SCENARIOS_TITLE": "Lab: en emulator for demoer og tester",
-      "STEP_LAB_SCENARIOS_TEXT": "Sett modulen i en kjent situasjon, for eksempel et tilbakefall etter utrulling eller utdaterte integrasjoner, og mål klikk og tid for brukergrensesnittet og for agenten.",
       "STEP_GUARD_REQUESTS_TITLE": "Vaktforespørsler krever en ny person",
       "STEP_GUARD_REQUESTS_TEXT": "Når Sikkerhetsvakten stopper en risikabel operasjon, for eksempel å gjøre noen til administrator, venter forespørselen her. En annen person godkjenner den, og den som ba om det, gjentar endringen én gang.",
       "STEP_GUARD_LEVELS_TITLE": "Hva Security Guard gjør nå",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Alvorlighetsgrad",
       "FIELD_CONTROL": "Kontroll",
       "FIELD_CONTROL_PLACEHOLDER": "Kontroll-ID",
-      "VIEW_URGENT": "Kritiske og høye"
+      "VIEW_URGENT": "Kritiske og høye",
+      "DOWNLOAD_PDF": "Last ned PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Mine funn",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Alt er rolig",
       "STEP_WAITING_TEXT": "Hver er en risikabel endring noen gjorde. Godkjenn eller avvis den.",
       "STEP_WAITING_TITLE": "{count} venter på en ny person"
+    },
+    "REPORT": {
+      "TITLE": "Sikkerhetsfunn",
+      "SCOPE_OPEN": "Åpne funn",
+      "TOTAL": "funn",
+      "PAST_DUE": "forfalt",
+      "WITHOUT_OWNER": "uten eier",
+      "COL_SEVERITY": "Alvorlighet",
+      "COL_FINDING": "Funn",
+      "COL_OWNER": "Eier",
+      "COL_DUE": "Frist",
+      "COL_STATE": "Status",
+      "HOW_TO_FIX": "Slik retter du",
+      "NO_OWNER": "ingen eier",
+      "LATE": "{days} d forsinket",
+      "EMPTY": "Ingen funn passer.",
+      "FOOTER": "Fra Virto Commerce Security Posture. Hvert funn har sin regel; rett det og sjekk igjen.",
+      "CANT_PRINT": "Nettleseren kan ikke skrive ut rapporten."
     }
   }
 }

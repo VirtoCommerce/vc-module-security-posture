@@ -10,7 +10,6 @@ export { default as SecurityPostureRuleSources } from "./rule-sources.vue";
 export { default as SecurityPostureRuleControls } from "./rule-controls.vue";
 export { default as SecurityPostureRuleCustom } from "./rule-custom.vue";
 export { default as SecurityPostureAssessments } from "./assessments.vue";
-export { default as SecurityPostureLab } from "./lab.vue";
 export { default as SecurityPostureGuard } from "./guard.vue";
 export { default as SecurityPostureGuardRules } from "./guard-rules.vue";
 export { default as SecurityPostureGuardRule } from "./guard-rule.vue";

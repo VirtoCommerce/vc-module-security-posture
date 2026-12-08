@@ -102,6 +102,10 @@
           "title": "Zmiany bezpieczeństwa na minutę",
           "description": "Od poziomu Rygor wzwyż: dozwolona liczba zmian użytkowników, ról, kluczy API i aplikacji przez jednego użytkownika na minutę."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Funkcje w wersji zapoznawczej",
+        "description": "Pokazuje funkcje w przygotowaniu: Moje ustalenia, osoby odpowiedzialne i terminy, tymczasowi zatwierdzający. Domyślnie wyłączone."
       }
     }
   }

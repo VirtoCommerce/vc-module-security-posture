@@ -56,6 +56,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { api, type Finding, type FindingSearch, type FindingState, type Severity } from "../api";
 import FindingList from "../components/FindingList.vue";
 import { CATEGORIES, CATEGORY_LABELS, daysUntil } from "../format";
+import { printFindingsReport } from "../findings-report";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -218,7 +219,30 @@ function openFinding(id: string) {
   openBlade({ name: "SecurityPostureFinding", param: id });
 }
 
-const toolbar = computed<IBladeToolbar[]>(() => []);
+const printing = ref(false);
+/** the findings the screen shows (its filters), as a PDF for the team */
+async function downloadReport() {
+  printing.value = true;
+  try {
+    const { skip: _skip, take: _take, ...filter } = criteria(0);
+    await printFindingsReport({ criteria: filter, scope: stateLabel.value });
+  } catch (error) {
+    notification.error((error as Error).message);
+  } finally {
+    printing.value = false;
+  }
+}
+
+const toolbar = computed<IBladeToolbar[]>(() => [
+  {
+    id: "pdf",
+    title: t("SECURITY_POSTURE.FINDINGS.DOWNLOAD_PDF"),
+    icon: "lucide-file-down",
+    loading: printing.value,
+    disabled: printing.value || !total.value,
+    clickHandler: downloadReport,
+  },
+]);
 
 exposeToChildren({ reload });
 

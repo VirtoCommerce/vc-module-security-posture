@@ -1,5 +1,8 @@
 {
-  "remote": { "name": "security_posture_admin", "exposed": "./Module" },
+  "remote": {
+    "name": "security_posture_admin",
+    "exposed": "./Module"
+  },
   "contributions": {
     "menuSections": [
       {
@@ -31,16 +34,6 @@
         "route": "/security-findings",
         "permission": "security-posture:read",
         "priority": 20
-      },
-      {
-        "id": "securityPostureMyFindings",
-        "sectionId": "security",
-        "title": "My findings",
-        "titleKey": "SECURITY_POSTURE.MENU.MY_FINDINGS",
-        "icon": "lucide-user-check",
-        "route": "/security-my-findings",
-        "permission": "security-posture:read",
-        "priority": 15
       },
       {
         "id": "securityPostureApprovals",
@@ -81,16 +74,6 @@
         "route": "/security-rules",
         "permission": "security-posture:read",
         "priority": 50
-      },
-      {
-        "id": "securityPostureLab",
-        "sectionId": "security",
-        "title": "Lab",
-        "titleKey": "SECURITY_POSTURE.MENU.LAB",
-        "icon": "lucide-flask-conical",
-        "route": "/security-lab",
-        "permission": "security-posture:manage",
-        "priority": 60
       }
     ]
   }

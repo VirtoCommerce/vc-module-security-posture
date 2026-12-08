@@ -102,6 +102,10 @@
           "title": "Security changes per minute",
           "description": "From Strict up: changes to users, roles, API keys and applications allowed per user per minute."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Preview features",
+        "description": "Shows features still being shaped: My findings, owners and due dates, temporary approvers. Off by default."
       }
     }
   }

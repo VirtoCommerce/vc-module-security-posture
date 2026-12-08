@@ -102,6 +102,10 @@
           "title": "Sikkerhetsendringer per minutt",
           "description": "Fra Streng og oppover: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Forhåndsvisningsfunksjoner",
+        "description": "Viser funksjoner under utvikling: Mine funn, ansvarlige og frister, midlertidige godkjennere. Av som standard."
       }
     }
   }

@@ -354,12 +354,12 @@
       "AUTOPLAY": "Spela upp automatiskt",
       "PAUSE": "Pausa",
       "KEYS_HINT": "← → för att flytta, Mellanslag för att spela upp, Esc för att stänga",
-      "STEP_HERO_TITLE": "Säkerhetsläget i en överblick",
-      "STEP_HERO_TEXT": "En poäng för hela installationen, jämfört med ert mål, med veckans förändring. Varje bedömning kontrollerar plattformens verkliga inställningar, användare, API-nycklar och modulversioner.",
-      "STEP_KPIS_TITLE": "Vad som behöver åtgärdas nu",
-      "STEP_KPIS_TEXT": "Kritiska, regressioner, försenade och väntande på godkännande. Varje siffra öppnar listan bakom den med ett klick.",
+      "STEP_SETUP_TITLE": "Konfiguration i fyra steg",
+      "STEP_SETUP_TEXT": "Bevaka, Åtgärda, Andra person, Guard. Varje steg visar vad som är klart och nästa uppgift, så en ny installation behöver ingen manual.",
+      "STEP_NEEDS_TITLE": "Vad som väntar på dig",
+      "STEP_NEEDS_TEXT": "Din lista för i dag: kritiska och försenade fynd, godkännanden som väntar på dig och allt som bara du kan låsa upp.",
       "STEP_ACTIONS_TITLE": "Viktigaste åtgärderna, rangordnade efter effekt",
-      "STEP_ACTIONS_TEXT": "De åtgärder som höjer poängen mest, med ansvarig och förfallodatum, så att säkerhetsansvarig vet var hen ska börja.",
+      "STEP_ACTIONS_TEXT": "De viktigaste åtgärderna först, var och en med hur den åtgärdas, så att du vet var du ska börja.",
       "STEP_CATEGORIES_TITLE": "Poäng per område",
       "STEP_CATEGORIES_TEXT": "Identitet, API-nycklar, OAuth-appar, AI-agenter, moduler och konfiguration, var och en med egen poäng och öppna fynd.",
       "STEP_FINDINGS_LIST_TITLE": "Fynd",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Regelpaketen kommer från ett GitHub-repository, och GitHub Advisories, OSV och CISA KEV flaggar sårbara modulversioner. Ert eget repository fungerar på samma sätt.",
       "STEP_HISTORY_TITLE": "Bedömningshistorik",
       "STEP_HISTORY_TEXT": "Varje körning med sin utlösare: schema, en ändring, en agent eller en person. Körningar som inte ändrar något sparas inte, så historiken förblir läsbar.",
-      "STEP_ASK_TITLE": "Fråga din AI-agent",
-      "STEP_ASK_TEXT": "Samma säkerhetsläge är tillgängligt för Claude och andra agenter via MCP på /admin/mcp: en veckosammanfattning, triage, en åtgärdsbegäran. Godkännanden ligger kvar hos människor.",
-      "STEP_LAB_SCENARIOS_TITLE": "Labb: en emulator för demonstrationer och tester",
-      "STEP_LAB_SCENARIOS_TEXT": "Försätt modulen i en känd situation, till exempel en regression efter driftsättning eller inaktuella integrationer, och mät sedan klick och tid för gränssnittet och för agenten.",
       "STEP_GUARD_REQUESTS_TITLE": "Vaktförfrågningar kräver en andra person",
       "STEP_GUARD_REQUESTS_TEXT": "När Säkerhetsvakten stoppar en riskfylld operation, till exempel att göra någon till administratör, väntar förfrågan här. En annan person godkänner den, och den som begärde upprepar ändringen en gång.",
       "STEP_GUARD_LEVELS_TITLE": "Vad Security Guard gör nu",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Allvarlighetsgrad",
       "FIELD_CONTROL": "Kontroll",
       "FIELD_CONTROL_PLACEHOLDER": "Kontroll-id",
-      "VIEW_URGENT": "Kritiska och höga"
+      "VIEW_URGENT": "Kritiska och höga",
+      "DOWNLOAD_PDF": "Ladda ner PDF"
     },
     "MY_FINDINGS": {
       "TITLE": "Mina fynd",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Lugnt",
       "STEP_WAITING_TEXT": "Varje är en riskabel ändring någon gjort. Godkänn eller avvisa den.",
       "STEP_WAITING_TITLE": "{count} väntar på en andra person"
+    },
+    "REPORT": {
+      "TITLE": "Säkerhetsfynd",
+      "SCOPE_OPEN": "Öppna fynd",
+      "TOTAL": "fynd",
+      "PAST_DUE": "försenade",
+      "WITHOUT_OWNER": "utan ägare",
+      "COL_SEVERITY": "Allvarlighet",
+      "COL_FINDING": "Fynd",
+      "COL_OWNER": "Ägare",
+      "COL_DUE": "Förfaller",
+      "COL_STATE": "Status",
+      "HOW_TO_FIX": "Så åtgärdar du",
+      "NO_OWNER": "ingen ägare",
+      "LATE": "{days} d sen",
+      "EMPTY": "Inga fynd matchar.",
+      "FOOTER": "Från Virto Commerce Security Posture. Varje fynd har sin regel; åtgärda det och kontrollera igen.",
+      "CANT_PRINT": "Webbläsaren kan inte skriva ut rapporten."
     }
   }
 }

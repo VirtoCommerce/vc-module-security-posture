@@ -19,6 +19,10 @@ public class Control
     public ControlCheck Check { get; set; } = new();
     public ControlRemediation Remediation { get; set; } = new();
     public IList<string> References { get; set; } = [];
+    /// <summary>Whom the fix affects: none (nobody notices), admins (backoffice users) or everyone (every user, customers too). Empty when the pack doesn't say.</summary>
+    public string Impact { get; set; }
+    /// <summary>Open findings of these controls together with this one are worse than each alone (a "toxic combination").</summary>
+    public IList<ControlCombination> WorseWith { get; set; } = [];
 
     // Where the control comes from; set when the pack is loaded.
     public string PackId { get; set; }
@@ -83,4 +87,11 @@ public class RemediationAction
     public string Name { get; set; }
     public string ObjectType { get; set; }
     public object Value { get; set; }
+}
+
+/// <summary>Another control whose open finding makes this one worse, and why.</summary>
+public class ControlCombination
+{
+    public string Control { get; set; }
+    public string Text { get; set; }
 }

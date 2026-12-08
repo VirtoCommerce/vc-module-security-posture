@@ -23,6 +23,8 @@ public class ParsedRulePack
 public static class RulePackParser
 {
     private static readonly string[] _allowedActions = ["setSetting", "setObjectSetting", "deactivateApiKey", "lockUser"];
+    private static readonly string[] _allowedImpacts = ["none", "admins", "everyone"];
+    private const int MaxCombinationText = 512;
     private static readonly string[] _allowedAssets = ["installation", "store", "apiKey", "oauthApp", "package"];
     private static readonly char[] _versionSeparators = ['.', '-'];
 
@@ -114,6 +116,7 @@ public static class RulePackParser
         {
             action.Value = NormalizeScalar(s);
         }
+        ValidateImpactAndCombinations(control);
         control.PackId = metadata.Id;
         control.PackVersion = metadata.Version;
     }
@@ -127,6 +130,30 @@ public static class RulePackParser
         if (control.Check.Kind != "advisory" && string.IsNullOrWhiteSpace(control.Check.Cel))
         {
             throw new InvalidOperationException($"Control {control.Id} has no check.cel.");
+        }
+    }
+
+    private static void ValidateImpactAndCombinations(Control control)
+    {
+        if (!string.IsNullOrEmpty(control.Impact))
+        {
+            control.Impact = control.Impact.Trim().ToLowerInvariant();
+            if (!_allowedImpacts.Contains(control.Impact))
+            {
+                throw new InvalidOperationException($"Control {control.Id}: impact '{control.Impact}' must be none, admins or everyone.");
+            }
+        }
+        control.WorseWith ??= [];
+        foreach (var combination in control.WorseWith)
+        {
+            if (string.IsNullOrWhiteSpace(combination?.Control) || string.Equals(combination.Control, control.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"Control {control.Id}: each worseWith entry names another control.");
+            }
+            if (string.IsNullOrWhiteSpace(combination.Text) || combination.Text.Length > MaxCombinationText)
+            {
+                throw new InvalidOperationException($"Control {control.Id}: worseWith {combination.Control} needs a text of at most {MaxCombinationText} characters.");
+            }
         }
     }
 

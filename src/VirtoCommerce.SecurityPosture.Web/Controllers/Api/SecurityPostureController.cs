@@ -10,6 +10,7 @@ using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Security.Search;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Services;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
@@ -30,7 +31,11 @@ public class SecurityPostureController(
     IProfileService profileService,
     IEmulatorService emulator,
     IUxMetricsService uxMetrics,
-    IUserSearchService userSearchService) : Controller
+    IUserSearchService userSearchService,
+    IApproverGrantService grantService,
+    ISetupStatusService setupService,
+    IAuthorizationService authorizationService,
+    ISecurityPostureClock clock) : Controller
 {
     private const int MaxAssessmentTake = 100;
     private const int MaxSearchTake = 200;
@@ -39,6 +44,28 @@ public class SecurityPostureController(
     private string UserName => User.Identity?.Name ?? "unknown";
 
     private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
+
+    private async Task<bool> HasApprovePermissionAsync() => (await authorizationService.AuthorizeAsync(User, Permissions.Approve)).Succeeded;
+
+    /// <summary>
+    /// Approvals need security-posture:approve, or a temporary approver grant that covers the item. Null when the user may decide;
+    /// a 403 otherwise.
+    /// </summary>
+    private async Task<ActionResult> DenyUnlessApproverAsync(Func<ApproverGrant, Task<bool>> covers)
+    {
+        if (await HasApprovePermissionAsync())
+        {
+            return null;
+        }
+        var grant = await grantService.GetActiveForUserAsync(User.GetUserId());
+        return grant is not null && await covers(grant) ? null : Forbid();
+    }
+
+    private Task<ActionResult> DenyUnlessChangeApproverAsync(string id) =>
+        DenyUnlessApproverAsync(async g => ApproverGrantScope.CoversChange(g, await changeService.GetAsync(id)));
+
+    private Task<ActionResult> DenyUnlessRiskApproverAsync(string id) =>
+        DenyUnlessApproverAsync(async g => ApproverGrantScope.CoversRisk(g, await riskService.GetAsync(id), clock.UtcNow));
 
     private static TResult ToSearchResult<TResult, T>(GenericSearchResult<T> source)
         where TResult : GenericSearchResult<T>, new()
@@ -188,17 +215,25 @@ public class SecurityPostureController(
     }
 
     [HttpPost("changes/{id}/approve")]
-    [Authorize(Permissions.Approve)]
+    [Authorize(Permissions.Read)]
     public async Task<ActionResult<ChangeRequest>> ApproveChange(string id, [FromBody] DecisionRequest request)
     {
+        if (await DenyUnlessChangeApproverAsync(id) is { } denied)
+        {
+            return denied;
+        }
         try { return Ok(await changeService.ApproveAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("changes/{id}/reject")]
-    [Authorize(Permissions.Approve)]
+    [Authorize(Permissions.Read)]
     public async Task<ActionResult<ChangeRequest>> RejectChange(string id, [FromBody] DecisionRequest request)
     {
+        if (await DenyUnlessChangeApproverAsync(id) is { } denied)
+        {
+            return denied;
+        }
         try { return Ok(await changeService.RejectAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
@@ -232,17 +267,25 @@ public class SecurityPostureController(
     }
 
     [HttpPost("risk-acceptances/{id}/approve")]
-    [Authorize(Permissions.Approve)]
+    [Authorize(Permissions.Read)]
     public async Task<ActionResult<RiskAcceptance>> ApproveRisk(string id, [FromBody] DecisionRequest request)
     {
+        if (await DenyUnlessRiskApproverAsync(id) is { } denied)
+        {
+            return denied;
+        }
         try { return Ok(await riskService.ApproveAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("risk-acceptances/{id}/reject")]
-    [Authorize(Permissions.Approve)]
+    [Authorize(Permissions.Read)]
     public async Task<ActionResult<RiskAcceptance>> RejectRisk(string id, [FromBody] DecisionRequest request)
     {
+        if (await DenyUnlessRiskApproverAsync(id) is { } denied)
+        {
+            return denied;
+        }
         try { return Ok(await riskService.RejectAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
@@ -252,6 +295,48 @@ public class SecurityPostureController(
     public async Task<ActionResult<RiskAcceptance>> RevokeRisk(string id)
     {
         try { return Ok(await riskService.RevokeAsync(id, UserName)); }
+        catch (InvalidOperationException ex) { return Problem(ex); }
+    }
+
+    // ---------- Setup and temporary approvers ----------
+
+    /// <summary>What the home's setup stages read: who holds the roles, temporary approvers, the signed-in user's approval rights.</summary>
+    [HttpGet("setup")]
+    [Authorize(Permissions.Read)]
+    public async Task<ActionResult<SetupStatus>> GetSetup()
+    {
+        var grants = await grantService.GetActiveAsync();
+        return Ok(new SetupStatus
+        {
+            Roles = await setupService.GetRoleCountsAsync(),
+            ActiveGrants = grants.Count,
+            CanApprove = await HasApprovePermissionAsync(),
+            MyGrant = await grantService.GetActiveForUserAsync(User.GetUserId()),
+        });
+    }
+
+    [HttpGet("approver-grants")]
+    [Authorize(Permissions.Read)]
+    public async Task<ActionResult<ApproverGrantList>> GetApproverGrants() => Ok(new ApproverGrantList { Results = await grantService.GetActiveAsync() });
+
+    /// <summary>Lets a backoffice user approve for 1 to 30 days (preview features only). Never oneself.</summary>
+    [HttpPost("approver-grants")]
+    [Authorize(Permissions.Manage)]
+    public async Task<ActionResult<ApproverGrant>> GrantApprover([FromBody] ApproverGrantRequest request)
+    {
+        if (request is null)
+        {
+            return BadRequest(new { message = "Choose the person and the days." });
+        }
+        try { return Ok(await grantService.GrantAsync(request, User.GetUserId(), UserName)); }
+        catch (InvalidOperationException ex) { return Problem(ex); }
+    }
+
+    [HttpPost("approver-grants/{id}/revoke")]
+    [Authorize(Permissions.Manage)]
+    public async Task<ActionResult<ApproverGrant>> RevokeApprover(string id)
+    {
+        try { return Ok(await grantService.RevokeAsync(id, UserName)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 

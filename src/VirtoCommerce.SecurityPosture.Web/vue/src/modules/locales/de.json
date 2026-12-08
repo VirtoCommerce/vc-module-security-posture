@@ -354,12 +354,12 @@
       "AUTOPLAY": "Automatisch abspielen",
       "PAUSE": "Pause",
       "KEYS_HINT": "← → zum Wechseln, Leertaste zum Abspielen, Esc zum Schließen",
-      "STEP_HERO_TITLE": "Sicherheitslage auf einen Blick",
-      "STEP_HERO_TEXT": "Ein Score für die gesamte Installation, verglichen mit Ihrem Zielwert, samt Veränderung dieser Woche. Jede Bewertung prüft die tatsächlichen Einstellungen, Benutzer, API-Schlüssel und Modulversionen der Plattform.",
-      "STEP_KPIS_TITLE": "Was jetzt Aufmerksamkeit braucht",
-      "STEP_KPIS_TEXT": "Kritisch, regressiert, überfällig und wartend auf Genehmigung. Jede Zahl öffnet mit einem Klick die zugehörige Liste.",
+      "STEP_SETUP_TITLE": "Einrichtung in vier Schritten",
+      "STEP_SETUP_TEXT": "Beobachten, Beheben, zweite Person, Guard. Jeder Schritt zeigt, was erledigt ist und was als Nächstes kommt, sodass eine neue Installation kein Handbuch braucht.",
+      "STEP_NEEDS_TITLE": "Was Sie erledigen müssen",
+      "STEP_NEEDS_TEXT": "Ihre Liste für heute: kritische und überfällige Befunde, Freigaben, die auf Sie warten, und alles, was nur Sie freigeben können.",
       "STEP_ACTIONS_TITLE": "Wichtigste Maßnahmen, nach Wirkung sortiert",
-      "STEP_ACTIONS_TEXT": "Die Korrekturen, die den Score am stärksten erhöhen, mit Verantwortlichem und Fälligkeitsdatum, damit der Sicherheitsbeauftragte weiß, wo er anfangen soll.",
+      "STEP_ACTIONS_TEXT": "Die wichtigsten Korrekturen zuerst, jeweils mit Anleitung, damit Sie wissen, wo Sie anfangen.",
       "STEP_CATEGORIES_TITLE": "Scores nach Bereich",
       "STEP_CATEGORIES_TEXT": "Identität, API-Schlüssel, OAuth-Apps, KI-Agenten, Module und Konfiguration, jeweils mit eigenem Score und offenen Befunden.",
       "STEP_FINDINGS_LIST_TITLE": "Befunde",
@@ -384,10 +384,6 @@
       "STEP_SOURCE_GITHUB_TEXT": "Regelpakete kommen aus einem GitHub-Repository, und GitHub Advisories, OSV und CISA KEV kennzeichnen anfällige Modulversionen. Ihr eigenes Repository funktioniert genauso.",
       "STEP_HISTORY_TITLE": "Bewertungsverlauf",
       "STEP_HISTORY_TEXT": "Jeder Lauf mit seinem Auslöser: Zeitplan, Änderung, Agent oder Person. Läufe ohne Änderungen werden nicht gespeichert, damit der Verlauf übersichtlich bleibt.",
-      "STEP_ASK_TITLE": "Fragen Sie Ihren KI-Agenten",
-      "STEP_ASK_TEXT": "Dieselbe Sicherheitslage steht Claude und anderen Agenten über MCP unter /admin/mcp zur Verfügung: ein Wochenbericht, Triage, eine Korrekturanfrage. Genehmigungen bleiben bei Menschen.",
-      "STEP_LAB_SCENARIOS_TITLE": "Labor: ein Emulator für Demos und Tests",
-      "STEP_LAB_SCENARIOS_TEXT": "Versetzen Sie das Modul in eine bekannte Situation, etwa eine Regression nach einem Deployment oder veraltete Integrationen, und messen Sie dann Klicks und Zeit für die Oberfläche und für den Agenten.",
       "STEP_GUARD_REQUESTS_TITLE": "Wächter-Anfragen brauchen eine zweite Person",
       "STEP_GUARD_REQUESTS_TEXT": "Wenn der Sicherheitswächter einen riskanten Vorgang anhält, etwa wenn jemand zum Administrator gemacht wird, wartet die Anfrage hier. Eine andere Person genehmigt sie, und die anfragende Person wiederholt die Änderung einmal.",
       "STEP_GUARD_LEVELS_TITLE": "Was Security Guard jetzt tut",
@@ -521,7 +517,8 @@
       "FIELD_SEVERITY": "Schweregrad",
       "FIELD_CONTROL": "Kontrolle",
       "FIELD_CONTROL_PLACEHOLDER": "Kontroll-ID",
-      "VIEW_URGENT": "Kritisch und hoch"
+      "VIEW_URGENT": "Kritisch und hoch",
+      "DOWNLOAD_PDF": "PDF herunterladen"
     },
     "MY_FINDINGS": {
       "TITLE": "Meine Befunde",
@@ -858,6 +855,24 @@
       "STEP_QUIET_TITLE": "Alles ruhig",
       "STEP_WAITING_TEXT": "Jede ist eine riskante Änderung von jemandem. Freigeben oder ablehnen.",
       "STEP_WAITING_TITLE": "{count} warten auf eine zweite Person"
+    },
+    "REPORT": {
+      "TITLE": "Sicherheitsbefunde",
+      "SCOPE_OPEN": "Offene Befunde",
+      "TOTAL": "Befunde",
+      "PAST_DUE": "überfällig",
+      "WITHOUT_OWNER": "ohne Verantwortlichen",
+      "COL_SEVERITY": "Schweregrad",
+      "COL_FINDING": "Befund",
+      "COL_OWNER": "Verantwortlich",
+      "COL_DUE": "Fällig",
+      "COL_STATE": "Status",
+      "HOW_TO_FIX": "So beheben",
+      "NO_OWNER": "kein Verantwortlicher",
+      "LATE": "{days} T überfällig",
+      "EMPTY": "Keine passenden Befunde.",
+      "FOOTER": "Aus Virto Commerce Security Posture. Jeder Befund gehört zu einer Regel; beheben und erneut prüfen.",
+      "CANT_PRINT": "Der Browser kann diesen Bericht nicht drucken."
     }
   }
 }

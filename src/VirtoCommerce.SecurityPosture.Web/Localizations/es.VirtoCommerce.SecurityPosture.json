@@ -102,6 +102,10 @@
           "title": "Cambios de seguridad por minuto",
           "description": "A partir de Estricto: cambios en usuarios, roles, claves de API y aplicaciones permitidos por usuario y minuto."
         }
+      },
+      "PreviewFeatures": {
+        "title": "Funciones en vista previa",
+        "description": "Muestra funciones aún en desarrollo: Mis hallazgos, responsables y plazos, aprobadores temporales. Desactivado por defecto."
       }
     }
   }

@@ -40,7 +40,7 @@ Create two roles. Keep requester and approver in separate roles: the module refu
 
 Notes:
 
-* The **Lab** screen needs `security-posture:manage`. Give it only to people who run tests or demos.
+* `SecurityPosture.PreviewFeatures` (off by default) shows My findings, owners and due dates, and temporary approvers. Turn it on only to try them.
 * The owner picker for assignment lists administrators and users of type Administrator or Manager.
 * The MCP tool `investigate_signins` also needs the platform permission `platform:security:sign_in_log:read`.
 
@@ -115,7 +115,7 @@ Walk the security officer through the weekly routine:
 4. **Compliance**: coverage per framework and evidence packs for auditors.
 5. **Rules**: review staged rule updates before activating them.
 
-The built-in **Demo tour** (Lab toolbar; the Overview offers it once on the first visit) shows the same path in 22 steps. See [Lab and demo](lab-and-demo.md).
+The built-in **Demo tour** (the **Take the tour** step on the Security posture home) shows the same path in 20 steps. See [Lab and demo](lab-and-demo.md).
 
 ## Hosting notes
 

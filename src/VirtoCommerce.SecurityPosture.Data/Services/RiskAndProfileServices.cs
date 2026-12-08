@@ -46,6 +46,9 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
         return model;
     }
 
+    public async Task<RiskAcceptance> GetAsync(string id) =>
+        (await db.RiskAcceptances.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id))?.ToModel();
+
     public async Task<RiskAcceptance> ApproveAsync(string id, string approver, string comment)
     {
         var entity = await db.RiskAcceptances.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Risk acceptance not found.");

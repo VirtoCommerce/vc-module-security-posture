@@ -48,8 +48,38 @@ export interface Control {
   appliesTo: { asset: string; environments: string[]; whenModule?: string };
   check: { facts: string[]; cel?: string; kind?: string };
   remediation: { kind: string; guidance?: string; risk?: string; action?: { type: string; name?: string; value?: unknown } };
+  /** whom the fix affects; empty when the pack doesn't say */
+  impact?: "none" | "admins" | "everyone";
+  /** open findings of these controls together with this one are worse than each alone */
+  worseWith?: { control: string; text: string }[];
   packId: string;
   packVersion: string;
+}
+
+/** who holds the Security Posture roles (administrators aren't counted) */
+export interface SecurityRoleCounts {
+  officers: number;
+  approvers: number;
+  separateApprover: boolean;
+  rolesWithManageAndApprove: number;
+}
+
+/** approval rights for a while (a preview feature): fixes, risk acceptances up to 30 days, medium and low Guard requests */
+export interface ApproverGrant {
+  id: string;
+  userId: string;
+  userName: string;
+  validUntil: string;
+  reason: string;
+  grantedBy: string;
+  createdDate: string;
+}
+
+export interface SetupStatus {
+  roles: SecurityRoleCounts;
+  activeGrants: number;
+  canApprove: boolean;
+  myGrant?: ApproverGrant;
 }
 
 export interface FindingEvent {
@@ -188,6 +218,8 @@ export interface FrameworkCoverage {
 }
 
 export interface PostureSummary {
+  /** the "Preview features" setting */
+  previewFeatures?: boolean;
   score: number;
   scoreDelta: number;
   target: number;
@@ -646,6 +678,10 @@ export const api = {
   activatePack: (id: string) => request<RulePackVersion>("POST", `/packs/${id}/activate`),
   dismissPack: (id: string, comment?: string) => request<RulePackVersion>("POST", `/packs/${id}/dismiss`, { comment }),
   saveCustomRule: (control: Partial<Control>) => request<RulePackVersion>("POST", "/rules/custom", control),
+  setup: () => request<SetupStatus>("GET", "/setup"),
+  approverGrants: () => request<{ results: ApproverGrant[] }>("GET", "/approver-grants").then((r) => r.results),
+  grantApprover: (grant: { userId: string; days: number; reason: string }) => request<ApproverGrant>("POST", "/approver-grants", grant),
+  revokeApprover: (id: string) => request<ApproverGrant>("POST", `/approver-grants/${id}/revoke`),
   testRule: (cel: string, asset?: string) => request<{ valid: boolean; error?: string; results: { asset: string; outcome: string }[] }>("POST", "/rules/test", { cel, asset }),
   advisories: () => request<Advisory[]>("GET", "/advisories"),
   evidence: () => request<EvidencePack[]>("GET", "/evidence"),

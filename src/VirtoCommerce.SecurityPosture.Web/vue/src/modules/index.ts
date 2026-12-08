@@ -5,6 +5,8 @@ import { createApp, markRaw, type App } from "vue";
 import { api, changeListeners } from "./api";
 import * as locales from "./locales";
 import * as blades from "./pages";
+// the colour names the screens use, mapped to the Admin Shell tokens (light and dark)
+import "./styles/tokens.css";
 import { startListening } from "./telemetry";
 import DemoTour from "./tour/DemoTour.vue";
 import { setTourNavigator } from "./tour/tour";
@@ -87,24 +89,6 @@ export default {
           api.findings({ states: ["Regressed"], take: 0 }),
         ]);
         return critical.totalCount + regressed.totalCount;
-      },
-    });
-    // the counter needs the signed-in user's id; it is read once and kept
-    let me: Promise<string | undefined> | undefined;
-    const myId = () =>
-      (me ??= fetch("/api/platform/security/currentuser", { credentials: "same-origin" })
-        .then((r) => (r.ok ? r.json() : undefined))
-        .then((u) => u?.id as string | undefined)
-        .catch(() => undefined));
-    counters?.register({
-      itemId: "securityPostureMyFindings",
-      hint: "SECURITY_POSTURE.MENU.COUNTER_MY_FINDINGS",
-      permission: "security-posture:read",
-      tone: "total",
-      hideWhenZero: true,
-      count: async () => {
-        const id = await myId();
-        return id ? (await api.findings({ onlyOpen: true, ownerId: id, take: 0 })).totalCount : 0;
       },
     });
     counters?.register({

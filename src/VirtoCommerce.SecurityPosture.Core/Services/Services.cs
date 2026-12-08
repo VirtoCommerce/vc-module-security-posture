@@ -78,6 +78,7 @@ public interface IRiskAcceptanceService
     Task<RiskAcceptance> ApproveAsync(string id, string approver, string comment);
     Task<RiskAcceptance> RejectAsync(string id, string approver, string comment);
     Task<RiskAcceptance> RevokeAsync(string id, string actor);
+    Task<RiskAcceptance> GetAsync(string id);
     Task<GenericSearchResult<RiskAcceptance>> SearchAsync(RiskAcceptanceSearchCriteria criteria);
     Task<int> ExpireDueAsync();
 }
@@ -145,4 +146,21 @@ public interface ISecurityPostureClock
 public class SystemClock : ISecurityPostureClock
 {
     public DateTime UtcNow => DateTime.UtcNow;
+}
+
+/// <summary>Temporary approvers: who may approve for a while without the approve permission.</summary>
+public interface IApproverGrantService
+{
+    /// <summary>Grants in force now.</summary>
+    Task<IList<ApproverGrant>> GetActiveAsync();
+    /// <summary>The user's grant in force now, or null; null too while preview features are off.</summary>
+    Task<ApproverGrant> GetActiveForUserAsync(string userId);
+    Task<ApproverGrant> GrantAsync(ApproverGrantRequest request, string grantedById, string grantedBy);
+    Task<ApproverGrant> RevokeAsync(string id, string revokedBy);
+}
+
+/// <summary>The setup stages of the home: roles, temporary approvers, the signed-in user's approval rights.</summary>
+public interface ISetupStatusService
+{
+    Task<SecurityRoleCounts> GetRoleCountsAsync();
 }
