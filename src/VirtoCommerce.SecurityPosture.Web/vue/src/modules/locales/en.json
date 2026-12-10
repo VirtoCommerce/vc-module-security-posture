@@ -624,7 +624,8 @@
       "TODAY": "today",
       "IN_DAYS": "in {days} days",
       "CHANGE": "Change",
-      "YOU": "you"
+      "YOU": "you",
+      "LIBRARY_ADVISORIES": "The library's own advisories:"
     },
     "FINDING_LIST": {
       "LATE": "past due {due}",
@@ -997,10 +998,10 @@
       "VULN_UPDATE_DOTNET": "Update .NET on the server to {version}",
       "VULN_IN": "Vulnerable packages in {component}: {count}",
       "VULN_FIXES": "Fixes vulnerable packages: {count}.",
-      "VULN_WAITING": "No fixed release yet: contact Virto Commerce.",
+      "VULN_WAITING": "No fix yet: contact Virto Commerce to learn when it's coming.",
       "VULN_AUTHOR": "Ask the module's author for a release.",
       "VULN_HOSTING": "Whoever hosts the platform updates it.",
-      "VULN_FIXES_REST": "Without a fixed release, contact Virto Commerce: {count}."
+      "VULN_FIXES_REST": "No fix yet for {count}: contact Virto Commerce."
     },
     "FIX_PLAN": {
       "WHAT": "Update",
@@ -1009,11 +1010,11 @@
       "NOT_YET": "no fixed release yet",
       "PLATFORM": "the platform",
       "RUNTIME": ".NET on the server",
-      "OWNER_VIRTO": "Virto Commerce releases it; you install the update",
+      "OWNER_VIRTO": "Virto Commerce has released the fix; your developer or SI installs the update",
       "OWNER_PARTNER": "the module's author (usually your SI)",
       "OWNER_HOSTING": "whoever hosts the platform",
       "TEXT_AVAILABLE": "Update {component} to {version} or later. It is the release of your line that ships the fixed package.",
-      "TEXT_WAITING": "Virto Commerce hasn't registered a release of {component} with the fix for your line yet. Contact Virto Commerce: copy the details and paste them into the request.",
+      "TEXT_WAITING": "There's no fix for your release line yet. Contact Virto Commerce: they'll tell you when it's coming and how to reduce the risk meanwhile. Copy the details and paste them into the request.",
       "TEXT_AUTHOR": "{component} isn't published by Virto Commerce: ask its author for a release with the fixed package.",
       "TEXT_HOSTING": "Update .NET on the server to {version} or later.",
       "TEXT_HOSTING_LATER": "Update .NET on the server when a fixed version is out.",
@@ -1021,9 +1022,15 @@
       "COPY": "Copy details",
       "COPIED": "Details copied",
       "COPIED_CONTACT": "Details copied: paste them into the request",
-      "TEXT_OPEN": "{advisory} still has no fixed release: contact Virto Commerce about it.",
+      "TEXT_OPEN": "{advisory} has no fix yet. Contact Virto Commerce: they'll tell you when it's coming and how to reduce the risk meanwhile.",
       "TITLE_UPDATE": "Update {component} → {version}",
-      "TITLE_NO_FIX": "{component}: no fixed release yet"
+      "TITLE_NO_FIX": "{component}: no fixed release yet",
+      "OWNER_VIRTO_WAITING": "Virto Commerce prepares the fix; your developer or SI installs it",
+      "LIBRARY_FIXED_IN": "the library is fixed in {fixed}; you get it with {component} {version}",
+      "LIBRARY_FIXED_LATER": "the library is fixed in {fixed}; it comes with a {component} update",
+      "FOUND_LOADED": "runs now",
+      "FOUND_SHIPPED": "shipped, not loaded yet",
+      "FOUND_OLD_COPY": "an older copy next to the one that runs"
     }
   }
 }

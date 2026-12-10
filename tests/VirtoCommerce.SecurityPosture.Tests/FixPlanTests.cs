@@ -20,11 +20,14 @@ public class FixPlanTests
         PackageName = "Microsoft.Bcl.Cryptography", Introduced = "10.0.0", Fixed = "10.0.16", Aliases = ["CVE-2026-1"],
     };
 
+    private const string Summary = "The platform could be made to stop responding.";
+    private const string Details = "Every installation is affected.";
+
     /// <summary>One range per line: Stable 16 fixed in 3.1076.26, Edge in 3.1108.0.</summary>
     private static IEnumerable<Advisory> PlatformVcsa(string alias) =>
     [
-        new() { Id = "VCSA-2026-0010|VirtoCommerce.Platform.Core|3.1040.0|3.1076.26", PackageName = "VirtoCommerce.Platform.Core", Introduced = "3.1040.0", Fixed = "3.1076.26", Aliases = [alias], Severity = Severity.High },
-        new() { Id = "VCSA-2026-0010|VirtoCommerce.Platform.Core|3.1077.0|3.1108.0", PackageName = "VirtoCommerce.Platform.Core", Introduced = "3.1077.0", Fixed = "3.1108.0", Aliases = [alias], Severity = Severity.High },
+        new() { Id = "VCSA-2026-0010|VirtoCommerce.Platform.Core|3.1040.0|3.1076.26", PackageName = "VirtoCommerce.Platform.Core", Introduced = "3.1040.0", Fixed = "3.1076.26", Aliases = [alias], Severity = Severity.High, Summary = Summary, Details = Details },
+        new() { Id = "VCSA-2026-0010|VirtoCommerce.Platform.Core|3.1077.0|3.1108.0", PackageName = "VirtoCommerce.Platform.Core", Introduced = "3.1077.0", Fixed = "3.1108.0", Aliases = [alias], Severity = Severity.High, Summary = Summary, Details = Details },
     ];
 
     private static IDictionary<string, object> Facts(string platform, string libraryOwner = "platform", string libraryVersion = "10.0.2") => new Dictionary<string, object>
@@ -59,6 +62,9 @@ public class FixPlanTests
         Assert.Equal(AdvisoryMatcher.FixAvailable, evidence["fix.status"]);
         Assert.Equal(fixedIn, evidence["fix.version"]);
         Assert.Equal("VCSA-2026-0010", evidence["fix.advisory"]);
+        // one Virto advisory governs the fix: its texts say what could happen
+        Assert.Equal(Summary, evidence["fix.summary"]);
+        Assert.Equal(Details, evidence["fix.details"]);
     }
 
     [Fact]
@@ -121,6 +127,8 @@ public class FixPlanTests
 
         Assert.Equal("3.1111.0", evidence["fix.version"]);
         Assert.Equal("VCSA-2026-0014", evidence["fix.advisory"]);
+        // several advisories: no single summary to put in the title
+        Assert.Null(evidence["fix.summary"]);
     }
 
     [Fact]

@@ -54,7 +54,7 @@
               {{ planTitle }}
             </p>
             <p class="sp-plan__meta">
-              <span>{{ ownerName(plan.owner) }}</span>
+              <span>{{ ownerName(plan.owner, plan.status) }}</span>
               <a
                 v-if="plan.advisory"
                 class="sp-link"
@@ -310,6 +310,12 @@
         >
           <template v-if="whyItMatters">
             <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.WHY_IT_MATTERS") }}</h3>
+            <p
+              v-if="plan?.details"
+              class="sp-text"
+            >
+              {{ plan.details }}
+            </p>
             <p class="sp-text">{{ whyItMatters }}</p>
           </template>
           <div
@@ -339,17 +345,37 @@
         </section>
 
         <section
-          v-if="details.advisories.length"
+          v-if="details.advisories.length || virtoAdvisory"
           class="sp-panel"
         >
           <h3 class="sp-section-title">{{ t("SECURITY_POSTURE.FINDING.ADVISORIES") }}</h3>
+          <!-- the Virto advisory that names the fix, when the finding is on a library it covers -->
+          <div
+            v-if="virtoAdvisory"
+            class="sp-advisory"
+          >
+            <b>{{ virtoAdvisory.id }}</b> · {{ virtoAdvisory.summary }}
+            <a
+              class="sp-link"
+              :href="advisoryUrl(virtoAdvisory.id)"
+              target="_blank"
+              rel="noopener"
+              >{{ t("SECURITY_POSTURE.FINDING.DETAILS") }}</a
+            >
+          </div>
+          <p
+            v-if="virtoAdvisory && details.advisories.length"
+            class="sp-note"
+          >
+            {{ t("SECURITY_POSTURE.FINDING.LIBRARY_ADVISORIES") }}
+          </p>
           <div
             v-for="a in details.advisories"
             :key="a.id"
             class="sp-advisory"
           >
             <b>{{ a.id }}</b> · {{ a.summary }}
-            <span class="sp-note">{{ t("SECURITY_POSTURE.FINDING.FIXED_IN", { version: a.fixed ?? t("SECURITY_POSTURE.FINDING.NO_FIXED_VERSION") }) }}{{ a.exploited ? ` · ${t("SECURITY_POSTURE.FINDING.EXPLOITED_LOWER")}` : "" }}</span>
+            <span class="sp-note">{{ advisoryFixedIn(a) }}{{ a.exploited ? ` · ${t("SECURITY_POSTURE.FINDING.EXPLOITED_LOWER")}` : "" }}</span>
             <a
               v-if="safeUrl(a.url)"
               class="sp-link"
@@ -475,7 +501,7 @@ import {
   stateVariant,
 } from "../format";
 import { expectationsFromCel, expectedText, frameworkLabel, meets } from "../evidence-check";
-import { advisoryUrl, componentName, contactVirto, copySupportDetails, fixPlanOf, ownerName } from "../fix-plan";
+import { advisoryUrl, componentName, contactVirto, copySupportDetails, fixPlanOf, isVirtoAdvisory, ownerName } from "../fix-plan";
 import { t } from "../i18n";
 import { loadPreviewFeatures, previewFeatures } from "../preview";
 import { useRefreshOnReturn } from "../refresh-on-return";
@@ -505,6 +531,22 @@ const planText = computed(() => {
       return t("SECURITY_POSTURE.FIX_PLAN.TEXT_WAITING", { component: name });
   }
 });
+// the Virto advisory of a library finding isn't among the finding's own advisories: show it first, from the plan
+const virtoAdvisory = computed(() => {
+  const p = plan.value;
+  if (!p?.advisory || !isVirtoAdvisory(p.advisory) || details.value?.advisories.some((a) => a.id === p.advisory)) return undefined;
+  return { id: p.advisory, summary: p.summary ?? "" };
+});
+// a library's fixed version isn't something the customer installs: they get it with the platform or module release
+function advisoryFixedIn(a: { id: string; fixed?: string | null }) {
+  const p = plan.value;
+  if (!a.fixed) return t("SECURITY_POSTURE.FINDING.FIXED_IN", { version: t("SECURITY_POSTURE.FINDING.NO_FIXED_VERSION") });
+  if (!p || p.component === "runtime" || isVirtoAdvisory(a.id)) return t("SECURITY_POSTURE.FINDING.FIXED_IN", { version: a.fixed });
+  const component = componentName(p.component);
+  return p.version
+    ? t("SECURITY_POSTURE.FIX_PLAN.LIBRARY_FIXED_IN", { fixed: a.fixed, component, version: p.version })
+    : t("SECURITY_POSTURE.FIX_PLAN.LIBRARY_FIXED_LATER", { fixed: a.fixed, component });
+}
 async function copyDetails() {
   if (details.value && (await copySupportDetails(details.value.finding))) notification.success(t("SECURITY_POSTURE.FIX_PLAN.COPIED"));
 }
@@ -591,14 +633,27 @@ const severityLabel = (severity: string) => (SEVERITY_KEYS[severity] ? t(SEVERIT
 
 /** the asset's own id and name are in the header already */
 const HIDDEN_EVIDENCE = new Set(["item.id", "item.name"]);
+/** a vulnerable package's plan already says what to update, who does it and to which release */
+const PLAN_EVIDENCE = new Set(["component", "componentVersion", "owner", "fixedIn"]);
+const FOUND_IN_KEYS: Record<string, string> = {
+  loaded: "SECURITY_POSTURE.FIX_PLAN.FOUND_LOADED",
+  deps: "SECURITY_POSTURE.FIX_PLAN.FOUND_SHIPPED",
+  file: "SECURITY_POSTURE.FIX_PLAN.FOUND_SHIPPED",
+  shipped: "SECURITY_POSTURE.FIX_PLAN.FOUND_OLD_COPY",
+};
+function evidenceText(key: string, value: unknown) {
+  if (key === "foundIn" && typeof value === "string" && FOUND_IN_KEYS[value]) return t(FOUND_IN_KEYS[value]);
+  if (key === "module" && typeof value === "string") return componentName(value);
+  return evidenceValue(value);
+}
 /** what the check saw, with what the control expects next to it; what fails comes first */
 const evidence = computed(() => {
   const expectations = expectationsFromCel(details.value?.control?.check.cel);
   return Object.entries(details.value?.finding.evidence ?? {})
-    .filter(([k]) => !k.startsWith("advisory.") && !HIDDEN_EVIDENCE.has(k))
+    .filter(([k]) => !k.startsWith("advisory.") && !HIDDEN_EVIDENCE.has(k) && !(plan.value && (k.startsWith("fix.") || PLAN_EVIDENCE.has(k))))
     .map(([key, value]) => {
       const e = expectations.get(key);
-      return { key, label: evidenceLabel(key), value: evidenceValue(value), expected: e ? expectedText(e) : undefined, ok: e ? meets(value, e) : undefined };
+      return { key, label: evidenceLabel(key), value: evidenceText(key, value), expected: e ? expectedText(e) : undefined, ok: e ? meets(value, e) : undefined };
     })
     .sort((a, b) => Number(a.ok !== false) - Number(b.ok !== false));
 });

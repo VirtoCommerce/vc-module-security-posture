@@ -367,6 +367,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         {
             Id = id,
             Summary = OsvSummary(root, id),
+            Details = root.TryGetProperty("details", out var details) ? details.GetString() : null,
             Aliases = root.TryGetProperty("aliases", out var al) ? al.EnumerateArray().Select(a => a.GetString()).ToList() : [],
             Url = OsvUrl(root),
             Severity = OsvSeverity(root, Severity.High),
@@ -418,7 +419,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
             {
                 advisories.Add(new Advisory
                 {
-                    Id = record.Id, Summary = record.Summary, Severity = packageSeverity, PackageName = name, Introduced = introduced, Fixed = fixedIn,
+                    Id = record.Id, Summary = record.Summary, Details = record.Details, Severity = packageSeverity, PackageName = name, Introduced = introduced, Fixed = fixedIn,
                     Aliases = record.Aliases, Url = record.Url, PublishedDate = published,
                 });
             }

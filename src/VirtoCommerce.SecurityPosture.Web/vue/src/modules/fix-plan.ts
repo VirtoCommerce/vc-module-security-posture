@@ -21,6 +21,9 @@ export interface FixPlan {
   advisory?: string;
   /** an advisory of the same package without a fixed release yet: the update fixes the others only */
   openAdvisory?: string;
+  /** what the Virto advisory says could happen, and its details; only when one advisory governs the fix */
+  summary?: string;
+  details?: string;
 }
 
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -38,14 +41,23 @@ export function fixPlanOf(f: Pick<Finding, "controlId" | "evidence">): FixPlan |
     version: text(e["fix.version"]),
     advisory: text(e["fix.advisory"]),
     openAdvisory: text(e["fix.openAdvisory"]),
+    summary: text(e["fix.summary"]),
+    details: text(e["fix.details"]),
   };
 }
 
 export const componentName = (component: string) =>
   component === "platform" ? t("SECURITY_POSTURE.FIX_PLAN.PLATFORM") : component === "runtime" ? t("SECURITY_POSTURE.FIX_PLAN.RUNTIME") : component;
 
-export const ownerName = (owner: FixOwner) =>
-  owner === "virto" ? t("SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO") : owner === "hosting" ? t("SECURITY_POSTURE.FIX_PLAN.OWNER_HOSTING") : t("SECURITY_POSTURE.FIX_PLAN.OWNER_PARTNER");
+/** who does what: Virto releases the fix (or is preparing it), and the customer's developer or SI installs it */
+export const ownerName = (owner: FixOwner, status?: FixStatus) =>
+  owner === "virto"
+    ? t(status === "available" ? "SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO" : "SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO_WAITING")
+    : owner === "hosting"
+      ? t("SECURITY_POSTURE.FIX_PLAN.OWNER_HOSTING")
+      : t("SECURITY_POSTURE.FIX_PLAN.OWNER_PARTNER");
+
+export const isVirtoAdvisory = (id?: string) => !!id && id.toUpperCase().startsWith("VCSA-");
 
 export const advisoryUrl = (id: string) => `${ADVISORY_REPOSITORY}/blob/main/advisories/osv/${encodeURIComponent(id)}.json`;
 

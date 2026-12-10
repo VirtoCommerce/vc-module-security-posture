@@ -381,6 +381,15 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
 
     private const int MaxTitleLength = 512;
 
+    /// <summary>
+    /// A vulnerable package that one Virto advisory covers takes the advisory's summary, which says what could happen;
+    /// any other finding takes the control's problem text.
+    /// </summary>
+    private static string TitleOf(Control control, CheckResult result) =>
+        result.Evidence.TryGetValue("fix.summary", out var summary) && summary is string text && !string.IsNullOrWhiteSpace(text)
+            ? $"{text.Trim().TrimEnd('.')} ({result.AssetName})"
+            : control.FindingTitle(result.AssetName);
+
     private static string Truncate(string title) => title is { Length: > MaxTitleLength } ? title[..MaxTitleLength] : title;
 
     /// <summary>An advisory failure has the advisory's severity; any other failure has the control's.</summary>
@@ -394,7 +403,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         var now = update.Now;
         var finding = new Finding
         {
-            Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = control.Id, Title = Truncate(control.FindingTitle(result.AssetName)),
+            Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = control.Id, Title = Truncate(TitleOf(control, result)),
             Category = control.Category, Severity = severity, AssetType = result.AssetType, AssetKey = result.AssetKey,
             AssetName = result.AssetName, State = FindingState.Open, FirstSeenDate = now, LastSeenDate = now,
             DueDate = now.AddDays(SlaDays(update.Profile, severity)), LastAssessmentId = update.Assessment.Id,
@@ -425,7 +434,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
             entity.Exploited = result.Evidence.TryGetValue("advisory.exploited", out var exploitedNow) && exploitedNow is true;
         }
         entity.Detail = result.Detail;
-        entity.Title = Truncate(control.FindingTitle(result.AssetName));
+        entity.Title = Truncate(TitleOf(control, result));
         entity.Severity = (int)severity;
         if (state is FindingState.Resolved)
         {
@@ -877,6 +886,9 @@ public static class AdvisoryMatcher
             ["fix.version"] = plan.Version,
             ["fix.advisory"] = plan.Advisory,
             ["fix.openAdvisory"] = plan.OpenAdvisory,
+            // what the Virto advisory says could happen and why, when one advisory governs the fix
+            ["fix.summary"] = plan.Summary,
+            ["fix.details"] = plan.Details,
         },
     };
 
@@ -899,7 +911,13 @@ public static class AdvisoryMatcher
     private const string VirtoAdvisoryPrefix = "VCSA-";
 
     /// <summary>OpenAdvisory: an advisory of the same package that has no fixed release yet, so the update fixes the others only.</summary>
-    public sealed record FixPlan(string Component, string ComponentVersion, string Owner, string Status, string Version, string Advisory, string Sentence, string OpenAdvisory = null);
+    public sealed record FixPlan(string Component, string ComponentVersion, string Owner, string Status, string Version, string Advisory, string Sentence, string OpenAdvisory = null)
+    {
+        /// <summary>The Virto advisory's summary and details, when exactly one advisory governs the fix.</summary>
+        public string Summary { get; init; }
+
+        public string Details { get; init; }
+    }
 
     /// <summary>The platform's version, each module's version, and which component every package came with.</summary>
     private sealed class Installation
@@ -996,7 +1014,7 @@ public static class AdvisoryMatcher
         }
         return owner == OwnerVirto
             ? new FixPlan(component, componentVersion, owner, FixWaiting, null, null,
-                $"No Virto Commerce release with the fix is registered for {Name(component)} {componentVersion} yet: contact Virto Commerce.")
+                $"No Virto Commerce release with the fix is registered for {Name(component)} {componentVersion} yet: contact Virto Commerce to learn when it's coming and how to reduce the risk meanwhile.")
             : new FixPlan(component, componentVersion, owner, FixAuthor, null, null,
                 $"Ask the author of {component} (usually your SI) for a release with the fixed package.");
     }
@@ -1009,11 +1027,13 @@ public static class AdvisoryMatcher
     {
         var unfixed = advisories.FirstOrDefault(h => h.Fixed is null);
         var newest = advisories.Where(h => h.Fixed is not null).OrderByDescending(h => h.Fixed, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault();
+        // one advisory: its summary says what could happen; several: the title stays generic
+        var single = advisories.Select(a => Advisory.DisplayId(a.Id)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? advisories[0] : null;
         if (newest is null)
         {
-            return Plan(component, componentVersion, owner, null, Advisory.DisplayId(unfixed.Id));
+            return Plan(component, componentVersion, owner, null, Advisory.DisplayId(unfixed.Id)) with { Summary = single?.Summary, Details = single?.Details };
         }
-        var plan = Plan(component, componentVersion, owner, newest.Fixed, Advisory.DisplayId(newest.Id));
+        var plan = Plan(component, componentVersion, owner, newest.Fixed, Advisory.DisplayId(newest.Id)) with { Summary = single?.Summary, Details = single?.Details };
         if (unfixed is null)
         {
             return plan;
@@ -1023,7 +1043,7 @@ public static class AdvisoryMatcher
         {
             OpenAdvisory = open,
             Sentence = plan.Sentence + (owner == OwnerVirto
-                ? $" {open} has no fixed release yet: contact Virto Commerce."
+                ? $" {open} has no fix yet: contact Virto Commerce to learn when it's coming and how to reduce the risk meanwhile."
                 : $" {open} has no fixed release yet: ask the author of {component}."),
         };
     }
@@ -1032,7 +1052,7 @@ public static class AdvisoryMatcher
         fixedVersion is null
             ? new FixPlan(component, componentVersion, owner, owner == OwnerVirto ? FixWaiting : FixAuthor, null, advisory,
                 owner == OwnerVirto
-                    ? $"{advisory} has no fixed release for {Name(component)} {componentVersion} yet: contact Virto Commerce."
+                    ? $"{advisory} has no fix for {Name(component)} {componentVersion} yet: contact Virto Commerce to learn when it's coming and how to reduce the risk meanwhile."
                     : $"{advisory} has no fixed release yet: ask the author of {component}.")
             : new FixPlan(component, componentVersion, owner, FixAvailable, fixedVersion, advisory,
                 $"Update {Name(component)} to {fixedVersion} or later ({advisory}).");

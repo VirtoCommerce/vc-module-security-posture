@@ -614,7 +614,7 @@ public class RuleSourceService(
             }
             else
             {
-                existing.Summary = advisory.Summary; existing.Severity = (int)advisory.Severity; existing.Fixed = advisory.Fixed;
+                existing.Summary = advisory.Summary; existing.Details = advisory.Details; existing.Severity = (int)advisory.Severity; existing.Fixed = advisory.Fixed;
                 existing.Introduced = advisory.Introduced; existing.AliasesJson = Json.Write(advisory.Aliases); existing.Url = advisory.Url;
             }
         }

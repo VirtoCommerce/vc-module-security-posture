@@ -307,6 +307,8 @@ public class RuleEngineTests
         var a = Assert.Single(advisories);
         Assert.Equal("VirtoCommerce.CatalogModule.Core", a.PackageName);
         Assert.Equal("3.1010.0", a.Fixed);
+        // the finding of a library this advisory covers shows its details under Why it matters
+        Assert.StartsWith("Fictional advisory", a.Details);
     }
 
     [Fact]
