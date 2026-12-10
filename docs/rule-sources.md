@@ -60,12 +60,14 @@ Reads `index.json` from `<path>/index.json` of the repository at `ref` (the defa
 { "packs": ["packs/vc-best-practices.yaml"], "advisories": ["advisories/osv/VCSA-2027-0001.json"] }
 ```
 
-Paths in `index.json` are relative to `path`. Files are read through the GitHub contents API (`api.github.com`). Each check makes one request for `index.json` and one per listed file.
+Paths in `index.json` are relative to `path`. Without a token the files are read from `raw.githubusercontent.com`, which has no API rate limit; with a token, through the GitHub contents API (`api.github.com`). Each check makes one request for `index.json` and one per listed file.
 
 | Repository | Token |
 |---|---|
-| Public | Not needed. Without a token GitHub allows 60 requests per hour per IP address |
+| Public | Not needed |
 | Private | A fine-grained personal access token with **Contents: Read-only** on that repository, or a classic token with `repo` |
+
+**Virto Commerce security advisories** is a system source of this kind on every installation: location `VirtoCommerce/vc-security-advisories`, ref `main`. It can be turned off (for example where GitHub isn't reachable and a mirror or the signed feed is used) but not deleted. See [Vulnerability scanning › Fixing](vulnerability-scanning.md#fixing).
 
 The module's own `rules/` folder has this layout: location `VirtoCommerce/vc-module-security-posture`, path `rules`, once that folder is on the branch you name in `ref`.
 

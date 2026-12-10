@@ -991,9 +991,36 @@
       "OPEN_CRITICAL": "Открыть критические",
       "OPEN_HIGH": "Открыть высокие",
       "NEED_OWNERS": "Назначьте ответственных за критические замечания: {count}",
-      "VULNS_TITLE": "Обновите уязвимые пакеты: {count}",
       "VULNS_ALL": "Открыть пакеты",
-      "VULNS_MORE": "ещё: {count}"
+      "VULNS_MORE": "ещё: {count}",
+      "VULN_UPDATE": "{component}: обновите до {version}",
+      "VULN_UPDATE_DOTNET": "Обновите .NET на сервере до {version}",
+      "VULN_IN": "{component} — уязвимые пакеты: {count}",
+      "VULN_FIXES": "Исправит уязвимых пакетов: {count}.",
+      "VULN_WAITING": "Исправленного релиза пока нет: обратитесь в Virto Commerce.",
+      "VULN_AUTHOR": "Попросите автора модуля выпустить исправление.",
+      "VULN_HOSTING": "Обновляет тот, кто размещает платформу.",
+      "VULN_FIXES_REST": "Без исправленного релиза, обратитесь в Virto Commerce: {count}."
+    },
+    "FIX_PLAN": {
+      "WHAT": "Что обновить",
+      "WHO": "Кто обновляет",
+      "FIXED_IN": "Исправлено в",
+      "NOT_YET": "исправленного релиза пока нет",
+      "PLATFORM": "Платформа",
+      "RUNTIME": ".NET на сервере",
+      "OWNER_VIRTO": "Virto Commerce выпускает, вы устанавливаете обновление",
+      "OWNER_PARTNER": "автор модуля (обычно ваш интегратор)",
+      "OWNER_HOSTING": "тот, кто размещает платформу",
+      "TEXT_AVAILABLE": "{component}: обновите до {version} или новее. Это релиз вашей линии, в котором пакет уже исправлен.",
+      "TEXT_WAITING": "{component}: Virto Commerce ещё не зарегистрировала релиз с исправлением для вашей линии. Обратитесь в Virto Commerce: скопируйте данные и вставьте их в обращение.",
+      "TEXT_AUTHOR": "{component} выпускает не Virto Commerce: попросите автора выпустить версию с исправленным пакетом.",
+      "TEXT_HOSTING": "Обновите .NET на сервере до {version} или новее.",
+      "TEXT_HOSTING_LATER": "Обновите .NET на сервере, когда выйдет исправленная версия.",
+      "CONTACT": "Обратиться в Virto Commerce",
+      "COPY": "Скопировать данные",
+      "COPIED": "Данные скопированы",
+      "COPIED_CONTACT": "Данные скопированы: вставьте их в обращение"
     }
   }
 }

@@ -202,6 +202,11 @@ public class Advisory : Entity
     public string PackageName { get; set; }
     public string Introduced { get; set; }
     public string Fixed { get; set; }
+    /// <summary>
+    /// Computed, not stored: where an open range (no fixed release) of a Virto advisory ends. A VCSA has one range per
+    /// release line, so a line without a fix ends where the same advisory's next line starts.
+    /// </summary>
+    public string LineEnd { get; set; }
     public IList<string> Aliases { get; set; } = [];
     public bool Exploited { get; set; }
     public DateTime? PublishedDate { get; set; }

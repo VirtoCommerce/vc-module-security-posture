@@ -38,6 +38,48 @@
           </h3>
           <p class="sp-text">{{ details.control.remediation.guidance }}</p>
 
+          <!-- a vulnerable package: the component to update, who updates it, the release that fixes it -->
+          <div
+            v-if="plan && f.isOpen"
+            class="sp-finding__plan"
+            :class="`is-${plan.status}`"
+          >
+            <dl>
+              <dt>{{ t("SECURITY_POSTURE.FIX_PLAN.WHAT") }}</dt>
+              <dd>{{ componentName(plan.component) }} {{ plan.componentVersion }}</dd>
+              <dt>{{ t("SECURITY_POSTURE.FIX_PLAN.WHO") }}</dt>
+              <dd>{{ ownerName(plan.owner) }}</dd>
+              <dt>{{ t("SECURITY_POSTURE.FIX_PLAN.FIXED_IN") }}</dt>
+              <dd>
+                <template v-if="plan.version">{{ plan.version }}</template>
+                <template v-else>{{ t("SECURITY_POSTURE.FIX_PLAN.NOT_YET") }}</template>
+                <a
+                  v-if="plan.advisory"
+                  class="sp-link"
+                  :href="advisoryUrl(plan.advisory)"
+                  target="_blank"
+                  rel="noopener"
+                  >{{ plan.advisory }}</a
+                >
+              </dd>
+            </dl>
+            <p class="sp-text">{{ planText }}</p>
+            <div class="sp-actions">
+              <VcButton
+                v-if="plan.status === 'waiting'"
+                icon="lucide-life-buoy"
+                @click="contact"
+                >{{ t("SECURITY_POSTURE.FIX_PLAN.CONTACT") }}</VcButton
+              >
+              <VcButton
+                variant="outline"
+                icon="lucide-copy"
+                @click="copyDetails"
+                >{{ t("SECURITY_POSTURE.FIX_PLAN.COPY") }}</VcButton
+              >
+            </div>
+          </div>
+
           <!-- who fixes it and by when; Change opens the same form as Assign -->
           <div
             v-if="f.isOpen"
@@ -419,9 +461,34 @@ import {
   stateVariant,
 } from "../format";
 import { expectationsFromCel, expectedText, frameworkLabel, meets } from "../evidence-check";
+import { advisoryUrl, componentName, contactVirto, copySupportDetails, fixPlanOf, ownerName } from "../fix-plan";
 import { t } from "../i18n";
 import { loadPreviewFeatures, previewFeatures } from "../preview";
 import { useRefreshOnReturn } from "../refresh-on-return";
+
+// ---- a vulnerable package: who updates which component, to which release ----
+const plan = computed(() => (details.value ? fixPlanOf(details.value.finding) : undefined));
+const planText = computed(() => {
+  const p = plan.value;
+  if (!p) return "";
+  const name = componentName(p.component);
+  switch (p.status) {
+    case "available":
+      return t("SECURITY_POSTURE.FIX_PLAN.TEXT_AVAILABLE", { component: name, version: p.version ?? "" });
+    case "hosting":
+      return p.version ? t("SECURITY_POSTURE.FIX_PLAN.TEXT_HOSTING", { version: p.version }) : t("SECURITY_POSTURE.FIX_PLAN.TEXT_HOSTING_LATER");
+    case "author":
+      return t("SECURITY_POSTURE.FIX_PLAN.TEXT_AUTHOR", { component: name });
+    default:
+      return t("SECURITY_POSTURE.FIX_PLAN.TEXT_WAITING", { component: name });
+  }
+});
+async function copyDetails() {
+  if (details.value && (await copySupportDetails(details.value.finding))) notification.success(t("SECURITY_POSTURE.FIX_PLAN.COPIED"));
+}
+async function contact() {
+  if (details.value && (await contactVirto(details.value.finding))) notification.success(t("SECURITY_POSTURE.FIX_PLAN.COPIED_CONTACT"));
+}
 
 defineBlade({ url: "/security-finding", name: "SecurityPostureFinding", permissions: ["security-posture:read"] });
 

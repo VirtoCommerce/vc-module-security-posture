@@ -34,6 +34,9 @@ public class RuleSourceService(
     public const string CustomSourceId = "custom";
     public const string OsvSourceId = "osv";
     public const string KevSourceId = "cisa-kev";
+    /// <summary>Virto Commerce's own advisories (VCSA) and public rule packs, published on GitHub.</summary>
+    public const string VirtoAdvisoriesSourceId = "virto-advisories";
+    public const string VirtoAdvisoriesRepository = "VirtoCommerce/vc-security-advisories";
     public const string CustomPackId = "custom-rules";
     private const string ProtectorPurpose = "VirtoCommerce.SecurityPosture.RuleSourceToken";
     private const string SystemActor = "Security Posture";
@@ -44,6 +47,7 @@ public class RuleSourceService(
     private const int CustomPriority = 200;
     private const int OsvPriority = 300;
     private const int KevPriority = 310;
+    private const int VirtoAdvisoriesPriority = 250;
     // the length of the LastStatus column
     private const int MaxStatusLength = 2000;
     private const int MaxPackVersionsListed = 200;
@@ -152,6 +156,19 @@ public class RuleSourceService(
             });
             await db.SaveChangesAsync();
         }
+        // Virto's advisories say which platform and module release fixes a vulnerability on each release line. A system
+        // source, added on every installation (new and upgraded); it can be turned off, for example where GitHub isn't
+        // reachable and a mirror is used instead, but not deleted, so it doesn't come back after a deletion.
+        if (!await db.RuleSources.AnyAsync(x => x.Id == VirtoAdvisoriesSourceId))
+        {
+            db.RuleSources.Add(new RuleSourceEntity
+            {
+                Id = VirtoAdvisoriesSourceId, Name = "Virto Commerce security advisories", Kind = nameof(RuleSourceKind.GitHubRepository),
+                Location = VirtoAdvisoriesRepository, Ref = "main", Enabled = true, IsSystem = true, Priority = VirtoAdvisoriesPriority,
+                CreatedBy = SystemActor, CreatedDate = clock.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
         // Vulnerability data for VC-SC-001: without an advisory source the check passes on nothing. Added once, on the first
         // start of a new installation (no assessment yet), so a source an administrator deleted doesn't come back;
         // air-gapped installs disable them and use a local mirror instead.
@@ -220,10 +237,12 @@ public class RuleSourceService(
         {
             messages.Add(await StageAsync(source, pack.Content, pack.Name, SystemActor, cancellationToken));
         }
+        // Every source returns its whole list on each check, so what it no longer lists is withdrawn: a folder, a feed
+        // or a repository that drops an advisory (or a mistaken one) stops reporting it at the next assessment.
         var isAdvisorySource = source.Kind is RuleSourceKind.Osv or RuleSourceKind.GitHubAdvisories;
+        await UpsertAdvisoriesAsync(source.Id, content.Advisories, replace: true);
         if (content.Advisories.Count > 0 || isAdvisorySource)
         {
-            await UpsertAdvisoriesAsync(source.Id, content.Advisories, replace: isAdvisorySource);
             messages.Add($"{content.Advisories.Count} advisories.");
         }
         if (content.ExploitedCves.Count > 0)
@@ -261,6 +280,12 @@ public class RuleSourceService(
             Title = pack.Title, Publisher = pack.Publisher, Sha256 = pack.Sha256, ControlCount = pack.Controls.Count, Content = content,
             CreatedBy = createdBy, CreatedDate = clock.UtcNow,
         };
+        // the same pack another source already brought (Virto's repository publishes the pack the module ships): nothing to do
+        // (line endings differ between a git checkout and GitHub's raw files)
+        if (active is not null && (active.Sha256 == pack.Sha256 || active.Content?.ReplaceLineEndings("\n") == content?.ReplaceLineEndings("\n")))
+        {
+            return $"{pack.Id} {pack.Version} is already active.";
+        }
         if (active is not null && RulePackParser.CompareVersions(pack.Version, active.Version) <= 0)
         {
             return await RejectNotNewerAsync(entity, pack, active, cancellationToken);

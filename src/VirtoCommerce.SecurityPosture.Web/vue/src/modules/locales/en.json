@@ -991,9 +991,36 @@
       "OPEN_CRITICAL": "Open critical",
       "OPEN_HIGH": "Open high",
       "NEED_OWNERS": "Assign owners to critical findings: {count}",
-      "VULNS_TITLE": "Update vulnerable packages: {count}",
       "VULNS_ALL": "Open packages",
-      "VULNS_MORE": "more: {count}"
+      "VULNS_MORE": "more: {count}",
+      "VULN_UPDATE": "Update {component} to {version}",
+      "VULN_UPDATE_DOTNET": "Update .NET on the server to {version}",
+      "VULN_IN": "Vulnerable packages in {component}: {count}",
+      "VULN_FIXES": "Fixes vulnerable packages: {count}.",
+      "VULN_WAITING": "No fixed release yet: contact Virto Commerce.",
+      "VULN_AUTHOR": "Ask the module's author for a release.",
+      "VULN_HOSTING": "Whoever hosts the platform updates it.",
+      "VULN_FIXES_REST": "Without a fixed release, contact Virto Commerce: {count}."
+    },
+    "FIX_PLAN": {
+      "WHAT": "Update",
+      "WHO": "Who updates",
+      "FIXED_IN": "Fixed in",
+      "NOT_YET": "no fixed release yet",
+      "PLATFORM": "the platform",
+      "RUNTIME": ".NET on the server",
+      "OWNER_VIRTO": "Virto Commerce releases it; you install the update",
+      "OWNER_PARTNER": "the module's author (usually your SI)",
+      "OWNER_HOSTING": "whoever hosts the platform",
+      "TEXT_AVAILABLE": "Update {component} to {version} or later. It is the release of your line that ships the fixed package.",
+      "TEXT_WAITING": "Virto Commerce hasn't registered a release of {component} with the fix for your line yet. Contact Virto Commerce: copy the details and paste them into the request.",
+      "TEXT_AUTHOR": "{component} isn't published by Virto Commerce: ask its author for a release with the fixed package.",
+      "TEXT_HOSTING": "Update .NET on the server to {version} or later.",
+      "TEXT_HOSTING_LATER": "Update .NET on the server when a fixed version is out.",
+      "CONTACT": "Contact Virto Commerce",
+      "COPY": "Copy details",
+      "COPIED": "Details copied",
+      "COPIED_CONTACT": "Details copied: paste them into the request"
     }
   }
 }

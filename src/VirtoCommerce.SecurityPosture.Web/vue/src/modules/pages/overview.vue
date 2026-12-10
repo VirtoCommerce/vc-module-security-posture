@@ -432,6 +432,7 @@ import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, relative, severityVariant 
 import { modeName } from "../guard-format";
 import { guardMode, loadHome, type HomeData } from "../home/data";
 import { printFindingsReport } from "../findings-report";
+import { componentName, fixPlanOf, VULN_CONTROL } from "../fix-plan";
 import { previewFeatures, setPreviewFeatures } from "../preview";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
@@ -762,7 +763,7 @@ const needs = computed<Need[]>(() => {
       icon: "lucide-badge-check",
       title: t("SECURITY_POSTURE.HOME.NEED_DECIDE", { count: forMe.length }),
       text: t("SECURITY_POSTURE.HOME.NEED_DECIDE_TEXT"),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN_APPROVALS"), run: () => openWorkspace("SecurityPostureApprovals") },
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureApprovals") },
     });
   }
   const critical = d.summary.openBySeverity?.Critical ?? 0;
@@ -774,7 +775,7 @@ const needs = computed<Need[]>(() => {
       icon: "lucide-octagon-alert",
       title: t("SECURITY_POSTURE.HOME.NEED_CRITICAL", { count: critical }),
       text: t("SECURITY_POSTURE.HOME.NEED_CRITICAL_TEXT"),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN_CRITICAL"), run: () => openFindings({ severity: "Critical" }) },
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ severity: "Critical" }) },
     });
   }
   if (high) {
@@ -784,22 +785,37 @@ const needs = computed<Need[]>(() => {
       icon: "lucide-triangle-alert",
       title: t("SECURITY_POSTURE.HOME.NEED_HIGH", { count: high }),
       text: t("SECURITY_POSTURE.HOME.NEED_HIGH_TEXT"),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN_HIGH"), run: () => openFindings({ severity: "High" }) },
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ severity: "High" }) },
     });
   }
-  // vulnerable packages: one row, the worst two named; exploited or critical ones make it red
-  const vulns = vulnerable.value;
-  if (vulns.length) {
-    const named = vulns.slice(0, 2).map((v) => (v.fixedIn ? `${v.name} → ${v.fixedIn}` : v.name)).join("; ");
-    const more = vulns.length > 2 ? ` · ${t("SECURITY_POSTURE.HOME.VULNS_MORE", { count: vulns.length - 2 })}` : "";
-    const worst = vulns[0];
+  // vulnerable packages: one row per component to update (the platform, a module, the .NET runtime), most urgent first
+  for (const g of vulnGroups.value.slice(0, 3)) {
+    const name = componentName(g.component);
+    const names = g.items.slice(0, 2).map((v) => v.name).join(", ") + (g.items.length > 2 ? ` · ${t("SECURITY_POSTURE.HOME.VULNS_MORE", { count: g.items.length - 2 })}` : "");
+    const title =
+      g.status === "available"
+        ? t("SECURITY_POSTURE.HOME.VULN_UPDATE", { component: name, version: g.version ?? "" })
+        : g.status === "hosting"
+          ? g.version
+            ? t("SECURITY_POSTURE.HOME.VULN_UPDATE_DOTNET", { version: g.version })
+            : t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length })
+          : t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length });
+    const fixedCount = g.items.length - g.unfixed;
+    const why =
+      g.status === "available"
+        ? t("SECURITY_POSTURE.HOME.VULN_FIXES", { count: fixedCount }) + (g.unfixed ? ` ${t("SECURITY_POSTURE.HOME.VULN_FIXES_REST", { count: g.unfixed })}` : "")
+        : g.status === "waiting"
+          ? t("SECURITY_POSTURE.HOME.VULN_WAITING")
+          : g.status === "author"
+            ? t("SECURITY_POSTURE.HOME.VULN_AUTHOR")
+            : t("SECURITY_POSTURE.HOME.VULN_HOSTING");
     list.push({
-      id: "vulns",
-      tone: worst.exploited || worst.severity === "Critical" ? "danger" : worst.severity === "High" ? "warn" : "info",
+      id: `vulns-${g.key}`,
+      tone: g.exploited || g.severity === "Critical" ? "danger" : g.severity === "High" ? "warn" : "info",
       icon: "lucide-package-x",
-      title: t("SECURITY_POSTURE.HOME.VULNS_TITLE", { count: vulns.length }),
-      text: named + more,
-      action: { label: t("SECURITY_POSTURE.HOME.VULNS_ALL"), run: () => openFindings({ controlId: VULN_CONTROL }) },
+      title,
+      text: `${why} ${names}`,
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => (g.items.length === 1 ? openFinding(g.items[0].id) : openFindings({ controlId: VULN_CONTROL })) },
     });
   }
   // owners are a preview feature
@@ -820,7 +836,7 @@ const needs = computed<Need[]>(() => {
       icon: "lucide-clock-alert",
       title: t(previewFeatures.value ? "SECURITY_POSTURE.HOME.NEED_OVERDUE" : "SECURITY_POSTURE.HOME.NEED_OVERDUE_ALL", { count: overdue.length }),
       action: previewFeatures.value
-        ? { label: t("SECURITY_POSTURE.HOME.MY_FINDINGS"), run: () => openWorkspace("SecurityPostureMyFindings") }
+        ? { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureMyFindings") }
         : { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ pastDue: true }) },
     });
   }
@@ -848,7 +864,7 @@ const needs = computed<Need[]>(() => {
       tone: "info",
       icon: "lucide-refresh-cw",
       title: t("SECURITY_POSTURE.HOME.NEED_UPDATES", { count: d.summary.ruleUpdatesWaiting }),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN_UPDATES"), run: () => openWorkspace("SecurityPostureRules") },
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureRules") },
     });
   }
   const soon = grants.value.filter((g) => new Date(g.validUntil).getTime() - Date.now() < 2 * 86_400_000);
@@ -880,7 +896,6 @@ const needs = computed<Need[]>(() => {
 
 // ---- Vulnerable packages ----------------------------------------------------------------------------------------------
 
-const VULN_CONTROL = "VC-SC-001";
 const SEVERITY_RANK: Record<string, number> = { Critical: 4, High: 3, Medium: 2, Low: 1 };
 
 /** open findings of the package check, exploited and most severe first, each with the version to update to */
@@ -901,8 +916,35 @@ const vulnerable = computed(() => {
         exploited: f.exploited,
         name: pkg ? `${pkg} ${version ?? ""}`.trim() : f.assetName,
         fixedIn,
+        plan: fixPlanOf(f),
       };
     });
+});
+
+/** vulnerable packages grouped by what fixes them: the same component and the same release */
+const versionDesc = (a?: string, b?: string) => {
+  const pa = (a ?? "0").split(".").map(Number), pb = (b ?? "0").split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pb[i] ?? 0) - (pa[i] ?? 0);
+  return 0;
+};
+
+/** vulnerable packages by what fixes them: one group per component, with the newest fixed release among them */
+const vulnGroups = computed(() => {
+  type Group = { key: string; component: string; status: string; version?: string; severity: string; exploited: boolean; items: typeof vulnerable.value; unfixed: number };
+  const groups = new Map<string, Group>();
+  for (const v of vulnerable.value) {
+    const component = v.plan?.component ?? "platform";
+    const g = groups.get(component) ?? { key: component, component, status: v.plan?.status ?? "waiting", severity: v.severity, exploited: false, items: [], unfixed: 0 };
+    g.items.push(v);
+    g.exploited ||= v.exploited;
+    if ((SEVERITY_RANK[v.severity] ?? 0) > (SEVERITY_RANK[g.severity] ?? 0)) g.severity = v.severity;
+    if (v.plan?.status === "available" || v.plan?.status === "hosting") {
+      if (v.plan.version && versionDesc(v.plan.version, g.version) < 0) g.version = v.plan.version;
+      g.status = v.plan.status;
+    } else g.unfixed++;
+    groups.set(component, g);
+  }
+  return [...groups.values()].sort((a, b) => Number(b.exploited) - Number(a.exploited) || (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0));
 });
 
 // ---- 3. Start here ------------------------------------------------------------------------------------------------

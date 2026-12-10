@@ -219,7 +219,12 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
     /// <summary>A file's raw content; null for a missing file when <paramref name="allowMissing"/> is set, otherwise a missing file throws.</summary>
     private static async Task<string> GitHubRawAsync(HttpClient client, RuleSource source, string token, string path, CancellationToken cancellationToken, bool allowMissing = false)
     {
-        var url = $"https://api.github.com/repos/{source.Location}/contents/{path}" + (string.IsNullOrEmpty(source.Ref) ? "" : $"?ref={Uri.EscapeDataString(source.Ref)}");
+        // Without a token the repository is public: raw.githubusercontent.com has no API rate limit (the anonymous
+        // API allows 60 requests an hour per IP address, shared by everything behind the same NAT). With a token
+        // (a private repository) the API is used.
+        var url = string.IsNullOrEmpty(token)
+            ? $"https://raw.githubusercontent.com/{source.Location}/{Uri.EscapeDataString(string.IsNullOrEmpty(source.Ref) ? "HEAD" : source.Ref)}/{path}"
+            : $"https://api.github.com/repos/{source.Location}/contents/{path}" + (string.IsNullOrEmpty(source.Ref) ? "" : $"?ref={Uri.EscapeDataString(source.Ref)}");
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
         using var response = await client.SendAsync(request, cancellationToken);
