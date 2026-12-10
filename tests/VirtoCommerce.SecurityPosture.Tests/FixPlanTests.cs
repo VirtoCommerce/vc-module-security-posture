@@ -124,6 +124,18 @@ public class FixPlanTests
     }
 
     [Fact]
+    public void AnAvailableUpdate_IsOffered_EvenWhenAnotherAdvisoryHasNoFixYet()
+    {
+        Advisory Edge(string id, string fixedIn) => new() { Id = $"{id}|VirtoCommerce.Platform.Core|3.1077.0|{fixedIn}", PackageName = "VirtoCommerce.Platform.Core", Introduced = "3.1077.0", Fixed = fixedIn, Severity = Severity.High };
+
+        var evidence = Failed(Facts("3.1107.0"), [Edge("VCSA-2026-0012", "3.1109.0"), Edge("VCSA-2026-0014", "3.1111.0"), Edge("VCSA-2026-0016", null)], "VirtoCommerce.Platform.Core");
+
+        Assert.Equal(AdvisoryMatcher.FixAvailable, evidence["fix.status"]);
+        Assert.Equal("3.1111.0", evidence["fix.version"]);
+        Assert.Equal("VCSA-2026-0016", evidence["fix.openAdvisory"]);
+    }
+
+    [Fact]
     public void AnOldCopyAModuleShips_IsNotSentToTheCopysOwnFix()
     {
         // Cart ships Customer.Core 3.1028.0; the Customer advisory's fix (3.1029.3) is a Customer release, not a Cart one

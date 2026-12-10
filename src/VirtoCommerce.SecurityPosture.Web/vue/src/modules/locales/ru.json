@@ -1020,7 +1020,10 @@
       "CONTACT": "Обратиться в Virto Commerce",
       "COPY": "Скопировать данные",
       "COPIED": "Данные скопированы",
-      "COPIED_CONTACT": "Данные скопированы: вставьте их в обращение"
+      "COPIED_CONTACT": "Данные скопированы: вставьте их в обращение",
+      "TEXT_OPEN": "Для {advisory} исправленного релиза пока нет: обратитесь в Virto Commerce.",
+      "TITLE_UPDATE": "Обновление: {component} → {version}",
+      "TITLE_NO_FIX": "{component}: исправленного релиза пока нет"
     }
   }
 }

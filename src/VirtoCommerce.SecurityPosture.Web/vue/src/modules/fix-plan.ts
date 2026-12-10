@@ -19,6 +19,8 @@ export interface FixPlan {
   status: FixStatus;
   version?: string;
   advisory?: string;
+  /** an advisory of the same package without a fixed release yet: the update fixes the others only */
+  openAdvisory?: string;
 }
 
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -35,6 +37,7 @@ export function fixPlanOf(f: Pick<Finding, "controlId" | "evidence">): FixPlan |
     status,
     version: text(e["fix.version"]),
     advisory: text(e["fix.advisory"]),
+    openAdvisory: text(e["fix.openAdvisory"]),
   };
 }
 

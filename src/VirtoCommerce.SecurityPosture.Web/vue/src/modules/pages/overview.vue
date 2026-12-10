@@ -800,7 +800,7 @@ const needs = computed<Need[]>(() => {
             ? t("SECURITY_POSTURE.HOME.VULN_UPDATE_DOTNET", { version: g.version })
             : t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length })
           : t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length });
-    const fixedCount = g.items.length - g.unfixed;
+    const fixedCount = g.fixed;
     const why =
       g.status === "available"
         ? t("SECURITY_POSTURE.HOME.VULN_FIXES", { count: fixedCount }) + (g.unfixed ? ` ${t("SECURITY_POSTURE.HOME.VULN_FIXES_REST", { count: g.unfixed })}` : "")
@@ -930,17 +930,19 @@ const versionDesc = (a?: string, b?: string) => {
 
 /** vulnerable packages by what fixes them: one group per component, with the newest fixed release among them */
 const vulnGroups = computed(() => {
-  type Group = { key: string; component: string; status: string; version?: string; severity: string; exploited: boolean; items: typeof vulnerable.value; unfixed: number };
+  type Group = { key: string; component: string; status: string; version?: string; severity: string; exploited: boolean; items: typeof vulnerable.value; unfixed: number; fixed: number };
   const groups = new Map<string, Group>();
   for (const v of vulnerable.value) {
     const component = v.plan?.component ?? "platform";
-    const g = groups.get(component) ?? { key: component, component, status: v.plan?.status ?? "waiting", severity: v.severity, exploited: false, items: [], unfixed: 0 };
+    const g = groups.get(component) ?? { key: component, component, status: v.plan?.status ?? "waiting", severity: v.severity, exploited: false, items: [], unfixed: 0, fixed: 0 };
     g.items.push(v);
     g.exploited ||= v.exploited;
     if ((SEVERITY_RANK[v.severity] ?? 0) > (SEVERITY_RANK[g.severity] ?? 0)) g.severity = v.severity;
     if (v.plan?.status === "available" || v.plan?.status === "hosting") {
       if (v.plan.version && versionDesc(v.plan.version, g.version) < 0) g.version = v.plan.version;
       g.status = v.plan.status;
+      g.fixed++;
+      if (v.plan.openAdvisory) g.unfixed++; // the update leaves one of its advisories open
     } else g.unfixed++;
     groups.set(component, g);
   }

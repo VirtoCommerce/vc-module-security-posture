@@ -876,6 +876,7 @@ public static class AdvisoryMatcher
             ["fix.status"] = plan.Status,
             ["fix.version"] = plan.Version,
             ["fix.advisory"] = plan.Advisory,
+            ["fix.openAdvisory"] = plan.OpenAdvisory,
         },
     };
 
@@ -897,7 +898,8 @@ public static class AdvisoryMatcher
 
     private const string VirtoAdvisoryPrefix = "VCSA-";
 
-    public sealed record FixPlan(string Component, string ComponentVersion, string Owner, string Status, string Version, string Advisory, string Sentence);
+    /// <summary>OpenAdvisory: an advisory of the same package that has no fixed release yet, so the update fixes the others only.</summary>
+    public sealed record FixPlan(string Component, string ComponentVersion, string Owner, string Status, string Version, string Advisory, string Sentence, string OpenAdvisory = null);
 
     /// <summary>The platform's version, each module's version, and which component every package came with.</summary>
     private sealed class Installation
@@ -969,11 +971,7 @@ public static class AdvisoryMatcher
         var own = hits.Where(IsVirtoAdvisory).ToList();
         if (own.Count > 0)
         {
-            var unfixed = own.FirstOrDefault(h => h.Fixed is null);
-            var newest = own.Where(h => h.Fixed is not null).OrderByDescending(h => h.Fixed, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault();
-            return unfixed is not null || newest is null
-                ? Plan(component, componentVersion, owner, null, Advisory.DisplayId((unfixed ?? newest).Id))
-                : Plan(component, componentVersion, owner, newest.Fixed, Advisory.DisplayId(newest.Id));
+            return Choose(component, componentVersion, owner, own);
         }
 
         // a library: a Virto advisory that names the library's advisory and holds this component's installed version
@@ -983,12 +981,11 @@ public static class AdvisoryMatcher
             .Select(a => (Advisory: a, Package: installation.Package(a.PackageName)))
             .Where(x => x.Package is not null && string.Equals(x.Package.Owner ?? ComponentPlatform, component, StringComparison.OrdinalIgnoreCase))
             .Where(x => IsIntroducedIn(x.Advisory, x.Package.Version) && IsUnfixedIn(x.Advisory, x.Package.Version))
-            .OrderBy(x => x.Advisory.Fixed is null ? 0 : 1)
-            .ThenByDescending(x => x.Advisory.Fixed, Comparer<string>.Create(RulePackParser.CompareVersions))
-            .FirstOrDefault();
-        if (linked.Advisory is not null)
+            .Select(x => x.Advisory)
+            .ToList();
+        if (linked.Count > 0)
         {
-            return Plan(component, componentVersion, owner, linked.Advisory.Fixed, Advisory.DisplayId(linked.Advisory.Id));
+            return Choose(component, componentVersion, owner, linked);
         }
 
         if (owner == OwnerHosting)
@@ -1002,6 +999,33 @@ public static class AdvisoryMatcher
                 $"No Virto Commerce release with the fix is registered for {Name(component)} {componentVersion} yet: contact Virto Commerce.")
             : new FixPlan(component, componentVersion, owner, FixAuthor, null, null,
                 $"Ask the author of {component} (usually your SI) for a release with the fixed package.");
+    }
+
+    /// <summary>
+    /// The newest fixed release among the advisories fixes all of them that have a fix; one without a fix on this line
+    /// stays open (OpenAdvisory). Only when none has a fix is the plan waiting.
+    /// </summary>
+    private static FixPlan Choose(string component, string componentVersion, string owner, List<Advisory> advisories)
+    {
+        var unfixed = advisories.FirstOrDefault(h => h.Fixed is null);
+        var newest = advisories.Where(h => h.Fixed is not null).OrderByDescending(h => h.Fixed, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault();
+        if (newest is null)
+        {
+            return Plan(component, componentVersion, owner, null, Advisory.DisplayId(unfixed.Id));
+        }
+        var plan = Plan(component, componentVersion, owner, newest.Fixed, Advisory.DisplayId(newest.Id));
+        if (unfixed is null)
+        {
+            return plan;
+        }
+        var open = Advisory.DisplayId(unfixed.Id);
+        return plan with
+        {
+            OpenAdvisory = open,
+            Sentence = plan.Sentence + (owner == OwnerVirto
+                ? $" {open} has no fixed release yet: contact Virto Commerce."
+                : $" {open} has no fixed release yet: ask the author of {component}."),
+        };
     }
 
     private static FixPlan Plan(string component, string componentVersion, string owner, string fixedVersion, string advisory) =>

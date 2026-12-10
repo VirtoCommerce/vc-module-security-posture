@@ -1020,7 +1020,10 @@
       "CONTACT": "Contact Virto Commerce",
       "COPY": "Copy details",
       "COPIED": "Details copied",
-      "COPIED_CONTACT": "Details copied: paste them into the request"
+      "COPIED_CONTACT": "Details copied: paste them into the request",
+      "TEXT_OPEN": "{advisory} still has no fixed release: contact Virto Commerce about it.",
+      "TITLE_UPDATE": "Update {component} → {version}",
+      "TITLE_NO_FIX": "{component}: no fixed release yet"
     }
   }
 }

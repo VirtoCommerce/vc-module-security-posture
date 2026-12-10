@@ -36,42 +36,56 @@
           <h3 class="sp-section-title">
             {{ t("SECURITY_POSTURE.FINDING.HOW_TO_FIX") }}<span class="sp-finding__fix-kind"> · {{ fixLabel }}</span>
           </h3>
-          <p class="sp-text">{{ details.control.remediation.guidance }}</p>
+          <!-- the pack's general guidance; a vulnerable package has its own plan below instead -->
+          <p
+            v-if="!(plan && f.isOpen)"
+            class="sp-text"
+          >
+            {{ details.control.remediation.guidance }}
+          </p>
 
-          <!-- a vulnerable package: the component to update, who updates it, the release that fixes it -->
+          <!-- a vulnerable package: what to update to which release, who does it, and the advisory that says so -->
           <div
             v-if="plan && f.isOpen"
-            class="sp-finding__plan"
+            class="sp-plan"
             :class="`is-${plan.status}`"
           >
-            <dl>
-              <dt>{{ t("SECURITY_POSTURE.FIX_PLAN.WHAT") }}</dt>
-              <dd>{{ componentName(plan.component) }} {{ plan.componentVersion }}</dd>
-              <dt>{{ t("SECURITY_POSTURE.FIX_PLAN.WHO") }}</dt>
-              <dd>{{ ownerName(plan.owner) }}</dd>
-              <dt>{{ t("SECURITY_POSTURE.FIX_PLAN.FIXED_IN") }}</dt>
-              <dd>
-                <template v-if="plan.version">{{ plan.version }}</template>
-                <template v-else>{{ t("SECURITY_POSTURE.FIX_PLAN.NOT_YET") }}</template>
-                <a
-                  v-if="plan.advisory"
-                  class="sp-link"
-                  :href="advisoryUrl(plan.advisory)"
-                  target="_blank"
-                  rel="noopener"
-                  >{{ plan.advisory }}</a
-                >
-              </dd>
-            </dl>
-            <p class="sp-text">{{ planText }}</p>
-            <div class="sp-actions">
+            <p class="sp-plan__title">
+              {{ planTitle }}
+            </p>
+            <p class="sp-plan__meta">
+              <span>{{ ownerName(plan.owner) }}</span>
+              <a
+                v-if="plan.advisory"
+                class="sp-link"
+                :href="advisoryUrl(plan.advisory)"
+                target="_blank"
+                rel="noopener"
+                >{{ plan.advisory }}</a
+              >
+            </p>
+            <p
+              v-if="planText"
+              class="sp-plan__text"
+            >
+              {{ planText }}
+            </p>
+            <p
+              v-if="plan.openAdvisory"
+              class="sp-plan__text"
+            >
+              {{ t("SECURITY_POSTURE.FIX_PLAN.TEXT_OPEN", { advisory: plan.openAdvisory }) }}
+            </p>
+            <div class="sp-plan__actions">
               <VcButton
-                v-if="plan.status === 'waiting'"
+                v-if="plan.status === 'waiting' || plan.openAdvisory"
+                size="sm"
                 icon="lucide-life-buoy"
                 @click="contact"
                 >{{ t("SECURITY_POSTURE.FIX_PLAN.CONTACT") }}</VcButton
               >
               <VcButton
+                size="sm"
                 variant="outline"
                 icon="lucide-copy"
                 @click="copyDetails"
@@ -468,13 +482,21 @@ import { useRefreshOnReturn } from "../refresh-on-return";
 
 // ---- a vulnerable package: who updates which component, to which release ----
 const plan = computed(() => (details.value ? fixPlanOf(details.value.finding) : undefined));
+const planTitle = computed(() => {
+  const p = plan.value;
+  if (!p) return "";
+  const from = `${componentName(p.component)} ${p.componentVersion ?? ""}`.trim();
+  return p.version
+    ? t("SECURITY_POSTURE.FIX_PLAN.TITLE_UPDATE", { component: from, version: p.version })
+    : t("SECURITY_POSTURE.FIX_PLAN.TITLE_NO_FIX", { component: from });
+});
 const planText = computed(() => {
   const p = plan.value;
   if (!p) return "";
   const name = componentName(p.component);
   switch (p.status) {
     case "available":
-      return t("SECURITY_POSTURE.FIX_PLAN.TEXT_AVAILABLE", { component: name, version: p.version ?? "" });
+      return "";
     case "hosting":
       return p.version ? t("SECURITY_POSTURE.FIX_PLAN.TEXT_HOSTING", { version: p.version }) : t("SECURITY_POSTURE.FIX_PLAN.TEXT_HOSTING_LATER");
     case "author":
@@ -746,7 +768,72 @@ useBladeWidgets([
 </script>
 
 <style lang="scss">
+
 @use "../styles/shared";
+
+/* the fix plan of a vulnerable package: one line to act on, then who and which advisory */
+.sp-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--surface-border, #e5e7eb);
+  border-inline-start: 3px solid var(--success-500, #22c55e);
+  border-radius: 8px;
+  background: var(--additional-50, #fff);
+
+  &.is-waiting,
+  &.is-author {
+    border-inline-start-color: var(--warning-500, #f59e0b);
+  }
+
+  &.is-hosting {
+    border-inline-start-color: var(--info-500, #3b82f6);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  &__title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--neutrals-900, #111827);
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 13px;
+    color: var(--neutrals-600, #4b5563);
+  }
+
+  &__text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--neutrals-700, #374151);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+  }
+}
+
+[data-theme="dark"] .sp-plan {
+  &__title {
+    color: var(--neutrals-50, #f9fafb);
+  }
+
+  &__text {
+    color: var(--neutrals-300, #d1d5db);
+  }
+}
 
 .sp-finding {
   &__meta {
