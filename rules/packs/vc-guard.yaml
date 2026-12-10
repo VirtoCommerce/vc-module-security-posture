@@ -8,7 +8,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-guard
-  version: 2026.12.1
+  version: 2026.12.2
   publisher: Virto Commerce
   title: Virto Commerce Security Guard
   requires:
@@ -16,8 +16,8 @@ metadata:
 guards:
 
   - id: VC-GUARD-001
-    title: A customer account becomes a backoffice account
-    description: "A storefront account that turns into a backoffice account is the classic first step of a takeover: the attacker registers, then gets promoted."
+    title: "A customer account becomes a Backoffice account"
+    description: "Turning a storefront account into a Backoffice account is a common first step of an attack: the attacker registers in the store, then gets Backoffice access."
     on: user.changing
     severity: critical
     when: >-
@@ -26,7 +26,7 @@ guards:
 
   - id: VC-GUARD-002
     title: The Administrator flag is set
-    description: "An administrator has every permission, including changing the security of the installation. Nobody should get it on their own say-so."
+    description: "An administrator has every permission, including changing the security of the installation. Nobody should get it without a second person agreeing."
     on: user.changing
     severity: critical
     when: >-
@@ -44,7 +44,7 @@ guards:
 
   - id: VC-GUARD-004
     title: A privileged permission is added to a role
-    description: "Adding a security, module or settings permission to a role quietly makes every holder of the role privileged."
+    description: "Adding a security, module or settings permission to a role quietly gives more rights to everyone who has the role."
     on: role.changing
     severity: high
     when: >-
@@ -72,8 +72,8 @@ guards:
     actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
 
   - id: VC-GUARD-007
-    title: An active API key for a privileged user
-    description: "An API key acts as its user without a password or a second factor; for a privileged user it is a standing administrator credential."
+    title: "An active API key is saved for a privileged user"
+    description: "An API key acts as its user without a password or a second factor. For a privileged user, it works like an administrator password that never expires."
     on: apikey.saving
     severity: high
     when: >-
@@ -81,7 +81,7 @@ guards:
     actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
 
   - id: VC-GUARD-008
-    title: An application gets client_credentials
+    title: "An OAuth application gets the client_credentials grant"
     description: "An application with the client_credentials grant signs in without a user and acts as an administrator."
     on: oauthapp.saving
     severity: critical
@@ -90,7 +90,7 @@ guards:
     actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
 
   - id: VC-GUARD-009
-    title: An application gets a new redirect URI
+    title: "An OAuth application gets a new redirect URI"
     description: "A new redirect URI can send sign-in codes and tokens to a site the attacker controls."
     on: oauthapp.saving
     severity: medium
@@ -100,7 +100,7 @@ guards:
 
   - id: VC-GUARD-010
     title: A module is installed, updated or removed
-    description: "A module runs with the full rights of the platform; installing one is installing code."
+    description: "A module runs with the full rights of the platform; installing a module means running new code on the server."
     on: module.changing
     severity: high
     when: >-
@@ -117,8 +117,8 @@ guards:
     actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
 
   - id: VC-GUARD-012
-    title: Sign in on behalf of another user
-    description: "Impersonation gives the full rights of another account; every use should be visible."
+    title: "Someone signs in as another user"
+    description: "Signing in as another user gives all of that user's rights; every use should be visible."
     on: user.impersonating
     severity: medium
     when: >-
@@ -126,8 +126,8 @@ guards:
     actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
 
   - id: VC-GUARD-013
-    title: A backoffice user is deleted
-    description: "Deleting backoffice users can lock the business out or remove the traces of who did what."
+    title: "A Backoffice user is deleted"
+    description: "Deleting Backoffice users can lock the business out or remove the traces of who did what."
     on: user.changing
     severity: medium
     when: >-
@@ -136,7 +136,7 @@ guards:
 
   - id: VC-GUARD-014
     title: Security Guard's own settings change
-    description: "Break-glass accounts, trusted integrations and the guard's limits decide who the guard lets through; changing them is a privilege escalation of its own."
+    description: "Break-glass accounts, trusted integrations and Security Guard's limits decide who gets through; changing them is itself a way to gain more rights."
     on: setting.saving
     severity: critical
     when: >-
@@ -145,7 +145,7 @@ guards:
 
   - id: VC-GUARD-015
     title: The first break-glass account is named
-    description: "Until a break-glass account exists, lockdown can't start; naming the first one is recorded so it can be checked."
+    description: "Until a break-glass account exists, Lockdown can't start. Naming the first one is recorded so someone can check it later."
     on: setting.saving
     severity: high
     when: >-

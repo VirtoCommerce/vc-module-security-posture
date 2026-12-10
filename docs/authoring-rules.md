@@ -69,6 +69,7 @@ A pack that fails is not stored; the source status shows the error. Validate wit
 | `remediation.requiresModule` | Module id | Informational |
 | `remediation.action` | Object | Only for `automatic` |
 | `references` | URLs | Further reading |
+| `problem` | Text | The title of a finding: what is wrong, where `title` says what is right ("Swagger UI is open in Production" for "Swagger UI is off in Production"). `{asset}` stands for the asset's name, for example `API key "{asset}" is old or unused`. Up to 256 characters. Optional: without it a finding takes `title` |
 | `impact` | `none`, `admins`, `everyone` | Whom the fix affects: nobody notices, backoffice users, or every user (customers too). Shown next to the fix on the home. Optional |
 | `worseWith` | List of `{ control, text }` | Open findings of these controls together with this one are worse than each alone. `text` (up to 512 characters) says why; the home lists such pairs first. A control can't name itself |
 

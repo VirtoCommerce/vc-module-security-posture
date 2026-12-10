@@ -131,6 +131,54 @@ public class ApproverGrantTests
         Assert.False(string.IsNullOrWhiteSpace(swagger.WorseWith[0].Text));
     }
 
+    // ---------- A finding names the problem, the control the goal ----------
+
+    [Fact]
+    public void BuiltinPack_NamesTheProblemOfEveryControl()
+    {
+        var controls = RulePackParser.Parse(RuleSourceService.ReadEmbedded("vc-best-practices.yaml")).Controls;
+
+        Assert.All(controls, c => Assert.False(string.IsNullOrWhiteSpace(c.Problem), c.Id));
+        Assert.All(controls, c => Assert.NotEqual(c.Title, c.Problem));
+        Assert.Equal("Security Guard only records risky changes (Observe mode)", controls.Single(c => c.Id == "VC-IAM-011").FindingTitle("Installation"));
+        Assert.Equal("Microsoft.Bcl.Cryptography 10.0.0 has a known vulnerability",
+            controls.Single(c => c.Id == "VC-SC-001").FindingTitle("Microsoft.Bcl.Cryptography 10.0.0"));
+    }
+
+    [Fact]
+    public void FindingTitle_IsTheControlTitle_WhenThePackNamesNoProblem()
+    {
+        Assert.Equal("Rule holds", new Control { Title = "Rule holds" }.FindingTitle("x"));
+        Assert.Equal("API key ? is old", new Control { Title = "t", Problem = "API key {asset} is old" }.FindingTitle(null));
+    }
+
+    [Fact]
+    public void Pack_WithAProblem_Parses()
+    {
+        var control = RulePackParser.Parse(Pack("    problem: \"x\"")).Controls.Single();
+        Assert.Equal("x", control.Problem);
+    }
+
+    [Fact]
+    public void Pack_WithATooLongProblem_IsRejected()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => RulePackParser.Parse(Pack("    problem: " + new string('x', 257))));
+        Assert.Contains("problem is longer", ex.Message);
+    }
+
+    private static string Pack(string extra) => $$"""
+        apiVersion: securityposture.virtocommerce.com/v1
+        kind: RulePack
+        metadata: { id: t, version: 1.0.0 }
+        controls:
+          - id: VC-T-1
+            title: T
+            category: Configuration
+            severity: low
+        {{extra}}
+            check: { facts: [configuration], cel: "true" }
+        """;
+
     [Theory]
     [InlineData("    impact: sometimes", "impact 'sometimes'")]
     [InlineData("    worseWith:\n      - { control: VC-T-1, text: \"self\" }", "names another control")]

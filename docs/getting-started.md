@@ -55,7 +55,7 @@ Security Guard checks risky security operations before they run: making someone 
 
 From then on, an operation that matches a guard rule answers 403 with a request number until another person approves it; the requester repeats it once within 30 minutes. See [Security Guard](security-guard.md).
 
-Until this is done, the built-in pack reports it as findings: **VC-IAM-010** (a security officer and a separate approver are named) and **VC-IAM-011** (Security Guard is on). Both close at the next assessment after the step is done.
+Until this is done, the built-in pack reports it as findings: **VC-IAM-010** (a security officer and a separate approver are named) and **VC-IAM-011** (Security Guard is at Guarded or stricter). Both close at the next assessment after the step is done.
 
 ## 4. Check the vulnerability sources
 

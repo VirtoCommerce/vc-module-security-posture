@@ -19,6 +19,11 @@ public class Control
     public ControlCheck Check { get; set; } = new();
     public ControlRemediation Remediation { get; set; } = new();
     public IList<string> References { get; set; } = [];
+    /// <summary>
+    /// The title of a finding: what is wrong, where the control's title says what is right ("Security Guard is off" for
+    /// "Security Guard is on"). {asset} stands for the asset's name. Empty: the finding takes the control's title.
+    /// </summary>
+    public string Problem { get; set; }
     /// <summary>Whom the fix affects: none (nobody notices), admins (backoffice users) or everyone (every user, customers too). Empty when the pack doesn't say.</summary>
     public string Impact { get; set; }
     /// <summary>Open findings of these controls together with this one are worse than each alone (a "toxic combination").</summary>
@@ -28,6 +33,10 @@ public class Control
     public string PackId { get; set; }
     public string PackVersion { get; set; }
     public string SourceId { get; set; }
+
+    /// <summary>The finding's title for an asset: the problem with the asset's name, or the control's title when the pack gives no problem.</summary>
+    public string FindingTitle(string assetName) =>
+        string.IsNullOrWhiteSpace(Problem) ? Title : Problem.Replace("{asset}", string.IsNullOrEmpty(assetName) ? "?" : assetName, System.StringComparison.Ordinal);
 
     public Severity GetSeverity() => Severity?.ToLowerInvariant() switch
     {

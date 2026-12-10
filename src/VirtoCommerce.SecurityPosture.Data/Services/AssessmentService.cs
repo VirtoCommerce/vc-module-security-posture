@@ -379,6 +379,10 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         }
     }
 
+    private const int MaxTitleLength = 512;
+
+    private static string Truncate(string title) => title is { Length: > MaxTitleLength } ? title[..MaxTitleLength] : title;
+
     /// <summary>An advisory failure has the advisory's severity; any other failure has the control's.</summary>
     private static Severity GetFailureSeverity(CheckResult result, Control control, Profile profile) =>
         result.Evidence.TryGetValue("advisory.severity", out var advSeverity) && Enum.TryParse<Severity>(advSeverity?.ToString(), true, out var parsed)
@@ -390,7 +394,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         var now = update.Now;
         var finding = new Finding
         {
-            Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = control.Id, Title = control.Title,
+            Id = Guid.NewGuid().ToString("N"), Fingerprint = fingerprint, ControlId = control.Id, Title = Truncate(control.FindingTitle(result.AssetName)),
             Category = control.Category, Severity = severity, AssetType = result.AssetType, AssetKey = result.AssetKey,
             AssetName = result.AssetName, State = FindingState.Open, FirstSeenDate = now, LastSeenDate = now,
             DueDate = now.AddDays(SlaDays(update.Profile, severity)), LastAssessmentId = update.Assessment.Id,
@@ -421,7 +425,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
             entity.Exploited = result.Evidence.TryGetValue("advisory.exploited", out var exploitedNow) && exploitedNow is true;
         }
         entity.Detail = result.Detail;
-        entity.Title = control.Title;
+        entity.Title = Truncate(control.FindingTitle(result.AssetName));
         entity.Severity = (int)severity;
         if (state is FindingState.Resolved)
         {

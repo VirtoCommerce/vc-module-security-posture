@@ -335,6 +335,7 @@ public class RuleSourceService(
         }
         Compare("title", before.Title, after.Title);
         Compare("description", before.Description, after.Description);
+        Compare("problem", before.Problem, after.Problem);
         Compare("severity", before.Severity, after.Severity);
         Compare("category", before.Category, after.Category);
         Compare("check", before.Check, after.Check);

@@ -19,16 +19,65 @@
           {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ data.summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
         </VcBanner>
 
-        <!-- 1. Setup: four stages that tick themselves off from the installation's state -->
+        <!-- 1. What needs you: today's items first, then the setup still to do -->
         <section
-          v-if="!setupDone || showSetup"
-          class="sp-panel sp-hn-setup"
-          data-tour="setup"
+          class="sp-panel"
+          data-tour="needs"
         >
           <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.HOME.SETUP_TITLE") }}</h3>
-            <span class="sp-note">{{ setupDone ? t("SECURITY_POSTURE.HOME.SETUP_DONE") : t("SECURITY_POSTURE.HOME.SETUP_PROGRESS", { stage: currentStage + 1, total: stages.length }) }}</span>
+            <h3>{{ t("SECURITY_POSTURE.HOME.NEEDS_TITLE") }}</h3>
+            <span class="sp-note">{{ meLine }}</span>
           </header>
+          <ul class="sp-hn-needs">
+            <li
+              v-for="(n, i) in needs"
+              :key="n.id"
+              class="sp-hn-row sp-hn-row--card"
+              :class="`is-${n.tone}`"
+            >
+              <VcIcon
+                class="sp-hn-row__icon"
+                :icon="n.icon"
+                size="m"
+              />
+              <span class="sp-hn-row__text">
+                <b>{{ n.title }}</b>
+                <span v-if="n.text">{{ n.text }}</span>
+              </span>
+              <VcButton
+                v-if="n.action"
+                class="sp-hn-row__action"
+                :variant="i === 0 && n.tone !== 'ok' ? 'primary' : 'outline'"
+                @click="n.action.run"
+                >{{ n.action.label }}</VcButton
+              >
+            </li>
+          </ul>
+          <!-- setup in three stages that tick themselves off from the installation's state -->
+          <div
+            v-if="!setupDone || showSetup"
+            class="sp-hn-setup"
+            data-tour="setup"
+          >
+          <!-- open on the first visit, then as the user left it -->
+          <button
+            type="button"
+            class="sp-hn-setup__header"
+            :aria-expanded="setupExpanded"
+            @click="toggleSetup"
+          >
+            <h4>{{ t("SECURITY_POSTURE.HOME.SETUP_TITLE") }}</h4>
+            <span class="sp-note">
+              {{ setupDone ? t("SECURITY_POSTURE.HOME.SETUP_DONE") : t("SECURITY_POSTURE.HOME.SETUP_PROGRESS", { stage: currentStage + 1, total: stages.length }) }}
+              · {{ t("SECURITY_POSTURE.HOME.SETUP_TASKS", { done: tasksDone, total: tasksTotal }) }}
+            </span>
+            <VcIcon
+              class="sp-hn-setup__chevron"
+              :icon="setupExpanded ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+              size="s"
+            />
+          </button>
+          <template v-if="setupExpanded">
           <div
             class="sp-hn-progress"
             role="progressbar"
@@ -38,7 +87,6 @@
           >
             <span :style="{ width: `${tasksTotal ? (tasksDone / tasksTotal) * 100 : 0}%` }" />
           </div>
-          <span class="sp-note sp-hn-progress__text">{{ t("SECURITY_POSTURE.HOME.SETUP_TASKS", { done: tasksDone, total: tasksTotal }) }}</span>
           <ol
             class="sp-hn-stages"
             :aria-label="t('SECURITY_POSTURE.HOME.SETUP_TITLE')"
@@ -88,7 +136,7 @@
                   <span v-if="task.detail">{{ task.detail }}</span>
                 </span>
                 <VcButton
-                  v-if="task.action && !task.done"
+                  v-if="task.action && (!task.done || task.repeatable)"
                   class="sp-hn-row__action"
                   variant="outline"
                   @click="task.action.run"
@@ -120,6 +168,7 @@
               <p class="sp-note">{{ t("SECURITY_POSTURE.HOME.ROLES_HELP_NOTE") }}</p>
             </div>
           </div>
+          </template>
           <button
             v-if="setupDone"
             type="button"
@@ -128,7 +177,7 @@
           >
             {{ t("SECURITY_POSTURE.HOME.SETUP_HIDE") }}
           </button>
-        </section>
+          </div>
         <button
           v-else
           type="button"
@@ -141,41 +190,81 @@
           />
           {{ t("SECURITY_POSTURE.HOME.SETUP_DONE") }}
         </button>
+        </section>
 
-        <!-- 2. What needs this person now -->
+        <!-- 2. State: the score and the counts, compact -->
         <section
-          class="sp-panel"
-          data-tour="needs"
+          class="sp-panel sp-hn-state"
+          data-tour="categories"
         >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.HOME.NEEDS_TITLE") }}</h3>
-            <span class="sp-note">{{ meLine }}</span>
-          </header>
-          <ul class="sp-hn-needs">
-            <li
-              v-for="(n, i) in needs"
-              :key="n.id"
-              class="sp-hn-row sp-hn-row--card"
-              :class="`is-${n.tone}`"
-            >
-              <VcIcon
-                class="sp-hn-row__icon"
-                :icon="n.icon"
-                size="m"
-              />
-              <span class="sp-hn-row__text">
-                <b>{{ n.title }}</b>
-                <span v-if="n.text">{{ n.text }}</span>
-              </span>
-              <VcButton
-                v-if="n.action"
-                class="sp-hn-row__action"
-                :variant="i === 0 && n.tone !== 'ok' ? 'primary' : 'outline'"
-                @click="n.action.run"
-                >{{ n.action.label }}</VcButton
+          <div class="sp-hn-state__ring">
+            <ScoreRing
+              :score="data.summary.score"
+              :target="data.summary.target"
+              :size="88"
+            />
+          </div>
+          <div class="sp-hn-state__main">
+            <p class="sp-hn-state__score">
+              <b>{{ data.summary.score }}/100</b> · {{ t("SECURITY_POSTURE.HOME.STATE_TARGET", { target: data.summary.target }) }}
+              <span :class="deltaClass">{{ deltaText }}</span>
+            </p>
+            <!-- each count opens what it counts -->
+            <div class="sp-hn-chips">
+              <button
+                v-for="c in stateChips"
+                :key="c.id"
+                type="button"
+                class="sp-hn-chip"
+                :class="[`is-${c.tone}`, { 'is-zero': c.zero }]"
+                @click="c.open"
               >
+                <b>{{ c.value }}</b> {{ c.label }}
+              </button>
+            </div>
+            <VcButton
+              class="sp-hn-state__copy"
+              variant="outline"
+              icon="lucide-file-down"
+              @click="downloadReport"
+              >{{ t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF") }}</VcButton
+            >
+          </div>
+          <!-- categories with something open, most open first; the rest pass -->
+          <ul
+            v-if="openCategories.length"
+            class="sp-hn-cats"
+            :aria-label="t('SECURITY_POSTURE.HOME.CATEGORIES')"
+          >
+            <li
+              v-for="c in openCategories"
+              :key="c.category"
+            >
+              <button
+                type="button"
+                class="sp-hn-cat"
+                @click="openFindings({ category: c.category })"
+              >
+                <VcIcon
+                  :icon="CATEGORY_ICONS[c.category] ?? 'lucide-shield'"
+                  size="s"
+                />
+                <span class="sp-hn-cat__name">{{ CATEGORY_LABELS[c.category] ?? c.category }}</span>
+                <span class="sp-hn-cat__bar"><span :style="{ width: `${c.score}%` }" /></span>
+                <span
+                  class="sp-hn-cat__open"
+                  :class="{ 'is-critical': c.critical }"
+                  >{{ t("SECURITY_POSTURE.HOME.CAT_OPEN", { count: c.open }) }}</span
+                >
+              </button>
             </li>
           </ul>
+          <p
+            v-if="passingCategories"
+            class="sp-note sp-hn-cats-note"
+          >
+            {{ t("SECURITY_POSTURE.HOME.CATS_PASSING", { count: passingCategories }) }}
+          </p>
         </section>
 
         <!-- 3. Start here: risks that are worse together first, then the fixes that add the most -->
@@ -233,37 +322,7 @@
           </ol>
         </section>
 
-        <!-- 4. Came back: never silently; say when it was fixed and that it is back -->
-        <section
-          v-if="data.regressed.length"
-          class="sp-panel"
-        >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.HOME.BACK_TITLE") }}</h3>
-          </header>
-          <ul class="sp-hn-back">
-            <li
-              v-for="f in data.regressed.slice(0, 3)"
-              :key="f.id"
-            >
-              <button
-                type="button"
-                class="sp-hn-back__item"
-                @click="openFinding(f.id)"
-              >
-                <b>{{ f.title }}</b>
-                <span>{{ t("SECURITY_POSTURE.HOME.BACK_LINE", { count: f.regressionCount, when: relative(f.lastSeenDate) }) }}</span>
-                <span
-                  v-if="f.detail"
-                  class="sp-note"
-                  >{{ f.detail }}</span
-                >
-              </button>
-            </li>
-          </ul>
-        </section>
-
-        <!-- 5. Who can approve: the roles, and approvers for a while (PIM-style), checked by the module itself -->
+        <!-- 4. Who can approve: the roles, and approvers for a while (PIM-style), checked by the module itself -->
         <section class="sp-panel">
           <header class="sp-panel__header">
             <h3>{{ t("SECURITY_POSTURE.HOME.APPROVERS_TITLE") }}</h3>
@@ -356,95 +415,20 @@
             </form>
           </template>
         </section>
-
-        <!-- 6. State: the score and the counts, compact, last -->
-        <section
-          class="sp-panel sp-hn-state"
-          data-tour="categories"
-        >
-          <div class="sp-hn-state__ring">
-            <ScoreRing
-              :score="data.summary.score"
-              :target="data.summary.target"
-              :size="88"
-            />
-          </div>
-          <div class="sp-hn-state__main">
-            <p class="sp-hn-state__score">
-              <b>{{ data.summary.score }}/100</b> · {{ t("SECURITY_POSTURE.HOME.STATE_TARGET", { target: data.summary.target }) }}
-              <span :class="deltaClass">{{ deltaText }}</span>
-            </p>
-            <!-- each count opens what it counts -->
-            <div class="sp-hn-chips">
-              <button
-                v-for="c in stateChips"
-                :key="c.id"
-                type="button"
-                class="sp-hn-chip"
-                :class="[`is-${c.tone}`, { 'is-zero': c.zero }]"
-                @click="c.open"
-              >
-                <b>{{ c.value }}</b> {{ c.label }}
-              </button>
-            </div>
-            <VcButton
-              class="sp-hn-state__copy"
-              variant="outline"
-              icon="lucide-clipboard-copy"
-              @click="copySummary"
-              >{{ t("SECURITY_POSTURE.HOME.EXEC_SUMMARY") }}</VcButton
-            >
-          </div>
-          <!-- categories with something open, most open first; the rest pass -->
-          <ul
-            v-if="openCategories.length"
-            class="sp-hn-cats"
-            :aria-label="t('SECURITY_POSTURE.HOME.CATEGORIES')"
-          >
-            <li
-              v-for="c in openCategories"
-              :key="c.category"
-            >
-              <button
-                type="button"
-                class="sp-hn-cat"
-                @click="openFindings({ category: c.category })"
-              >
-                <VcIcon
-                  :icon="CATEGORY_ICONS[c.category] ?? 'lucide-shield'"
-                  size="s"
-                />
-                <span class="sp-hn-cat__name">{{ CATEGORY_LABELS[c.category] ?? c.category }}</span>
-                <span class="sp-hn-cat__bar"><span :style="{ width: `${c.score}%` }" /></span>
-                <span
-                  class="sp-hn-cat__open"
-                  :class="{ 'is-critical': c.critical }"
-                  >{{ t("SECURITY_POSTURE.HOME.CAT_OPEN", { count: c.open }) }}</span
-                >
-              </button>
-            </li>
-          </ul>
-          <p
-            v-if="passingCategories"
-            class="sp-note sp-hn-cats-note"
-          >
-            {{ t("SECURITY_POSTURE.HOME.CATS_PASSING", { count: passingCategories }) }}
-          </p>
-        </section>
       </div>
     </VcContainer>
   </VcBlade>
 </template>
 
 <script setup lang="ts">
-// Security posture home (/security-posture): setup in four stages that tick themselves off, what needs
+// Security posture home (/security-posture): setup in three stages that tick themselves off, what needs
 // this person now, where to start, what came back, who can approve, and the score last.
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput, VcStatus } from "@vc-shell/framework/ui";
 import { computed, getCurrentInstance, onMounted, ref } from "vue";
 import { api, type ApproverGrant, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
-import { CATEGORY_ICONS, CATEGORY_LABELS, copyText, formatDate, relative, severityVariant } from "../format";
+import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, relative, severityVariant } from "../format";
 import { modeName } from "../guard-format";
 import { guardMode, loadHome, type HomeData } from "../home/data";
 import { printFindingsReport } from "../findings-report";
@@ -564,6 +548,8 @@ interface Task {
   detail?: string;
   done: boolean;
   optional?: boolean;
+  /** keeps its button when done, e.g. the tour */
+  repeatable?: boolean;
   action?: { label: string; run: () => void };
 }
 interface Stage {
@@ -577,6 +563,30 @@ interface Stage {
 
 const showRoleHelp = ref(false);
 const showSetup = ref(false);
+
+// The setup is open on the first visit in this browser and remembers the user's choice after that.
+const SETUP_OPEN_KEY = "sp-setup-open";
+function readSetupOpen() {
+  try {
+    const stored = localStorage.getItem(SETUP_OPEN_KEY);
+    if (stored === null) {
+      localStorage.setItem(SETUP_OPEN_KEY, "0");
+      return true;
+    }
+    return stored === "1";
+  } catch {
+    return true;
+  }
+}
+const setupOpen = ref(readSetupOpen());
+function toggleSetup() {
+  setupOpen.value = !setupOpen.value;
+  try {
+    localStorage.setItem(SETUP_OPEN_KEY, setupOpen.value ? "1" : "0");
+  } catch {
+    // a private window keeps nothing
+  }
+}
 const pickedStage = ref<number>();
 
 const stages = computed<Stage[]>(() => {
@@ -584,7 +594,6 @@ const stages = computed<Stage[]>(() => {
   if (!d) return [];
   const advisory = d.sources.filter((s) => s.enabled && (s.kind === "Osv" || s.kind === "Kev" || s.kind === "GitHubAdvisories"));
   const advisoryOk = advisory.length > 0 && advisory.every((s) => s.lastCheckSucceeded !== false);
-  const criticalNoOwner = d.open.filter((f) => f.severity === "Critical" && !f.ownerId).length;
   const roles = d.roles;
   const breakGlass = d.guard?.breakGlassUsers.length ?? 0;
   const trusted = d.guard?.trustedClients.length ?? 0;
@@ -596,6 +605,14 @@ const stages = computed<Stage[]>(() => {
       short: t("SECURITY_POSTURE.HOME.STAGE_WATCH_SHORT"),
       what: t("SECURITY_POSTURE.HOME.STAGE_WATCH_WHAT"),
       tasks: [
+        {
+          id: "tour",
+          title: t("SECURITY_POSTURE.HOME.TASK_TOUR"),
+          done: tourSeen(),
+          optional: true,
+          repeatable: true,
+          action: { label: t("SECURITY_POSTURE.HOME.TAKE_TOUR"), run: takeTour },
+        },
         {
           id: "scan",
           title: t("SECURITY_POSTURE.HOME.TASK_SCAN"),
@@ -611,34 +628,12 @@ const stages = computed<Stage[]>(() => {
           action: { label: t("SECURITY_POSTURE.HOME.OPEN_SOURCES"), run: openSources },
         },
         {
-          id: "tour",
-          title: t("SECURITY_POSTURE.HOME.TASK_TOUR"),
-          done: tourSeen(),
-          optional: true,
-          action: { label: t("SECURITY_POSTURE.HOME.TAKE_TOUR"), run: takeTour },
-        },
-      ],
-    },
-    {
-      id: "fix",
-      title: t("SECURITY_POSTURE.HOME.STAGE_FIX"),
-      short: t("SECURITY_POSTURE.HOME.STAGE_FIX_SHORT"),
-      what: t("SECURITY_POSTURE.HOME.STAGE_FIX_WHAT"),
-      tasks: [
-        {
           id: "share",
           title: t("SECURITY_POSTURE.HOME.TASK_SHARE"),
           detail: t("SECURITY_POSTURE.HOME.TASK_SHARE_DETAIL"),
           done: reportShared.value,
           optional: true,
           action: { label: t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF"), run: downloadReport },
-        },
-        {
-          id: "updates",
-          title: t("SECURITY_POSTURE.HOME.TASK_UPDATES"),
-          detail: d.summary.ruleUpdatesWaiting ? t("SECURITY_POSTURE.HOME.TASK_UPDATES_LEFT", { count: d.summary.ruleUpdatesWaiting }) : undefined,
-          done: d.summary.ruleUpdatesWaiting === 0,
-          action: { label: t("SECURITY_POSTURE.HOME.OPEN_UPDATES"), run: () => openWorkspace("SecurityPostureRules") },
         },
       ],
     },
@@ -661,17 +656,6 @@ const stages = computed<Stage[]>(() => {
           done: roles.approvers >= 1 && roles.separateApprover && roles.rolesWithManageAndApprove === 0,
           action: { label: t("SECURITY_POSTURE.HOME.HOW"), run: () => (showRoleHelp.value = true) },
         },
-        ...(previewFeatures.value
-          ? [
-              {
-                id: "owners",
-                title: t("SECURITY_POSTURE.HOME.TASK_OWNERS"),
-                detail: criticalNoOwner ? t("SECURITY_POSTURE.HOME.TASK_OWNERS_LEFT", { count: criticalNoOwner }) : undefined,
-                done: criticalNoOwner === 0,
-                action: { label: t("SECURITY_POSTURE.HOME.ASSIGN"), run: () => openFindings({ severity: "Critical" }) },
-              },
-            ]
-          : []),
       ],
     },
     {
@@ -713,6 +697,8 @@ const currentStage = computed(() => {
 });
 const shownStage = computed(() => pickedStage.value ?? currentStage.value);
 const setupDone = computed(() => stages.value.length > 0 && stages.value.every((s) => s.done));
+/** a finished setup opened again with "show" is always expanded */
+const setupExpanded = computed(() => setupOpen.value || setupDone.value);
 /** required tasks only: an optional one (the tour, trusted clients) never holds the bar back */
 const requiredTasks = computed(() => stages.value.flatMap((s) => s.tasks).filter((x) => !x.optional));
 const tasksTotal = computed(() => requiredTasks.value.length);
@@ -747,11 +733,11 @@ const needs = computed<Need[]>(() => {
   // a temporary approver sees what waits too; the server decides which of it the grant covers
   const forMe = hasAccess("security-posture:approve") || d.setup.myGrant ? all.filter((x) => !mine(x.requestedBy)) : [];
   const myRequests = all.filter((x) => mine(x.requestedBy));
-  const overdue = d.mine.filter((f) => f.isPastDue);
+  const overdue = previewFeatures.value ? d.mine.filter((f) => f.isPastDue) : d.open.filter((f) => f.isPastDue);
   const list: Need[] = [];
 
   const noApprover = d.roles.approvers === 0 || !d.roles.separateApprover;
-  if (noApprover && grants.value.length === 0) {
+  if (noApprover && grants.value.length === 0 && setupDone.value) {
     list.push({
       id: "solo",
       tone: "danger",
@@ -761,8 +747,9 @@ const needs = computed<Need[]>(() => {
       action: {
         label: t("SECURITY_POSTURE.HOME.NEED_SOLO_ACTION"),
         run: () => {
-          pickedStage.value = 2;
+          pickedStage.value = 1;
           showSetup.value = true;
+          setupOpen.value = true;
           showRoleHelp.value = true;
         },
       },
@@ -778,13 +765,63 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN_APPROVALS"), run: () => openWorkspace("SecurityPostureApprovals") },
     });
   }
+  const critical = d.summary.openBySeverity?.Critical ?? 0;
+  const high = d.summary.openBySeverity?.High ?? 0;
+  if (critical) {
+    list.push({
+      id: "critical",
+      tone: "danger",
+      icon: "lucide-octagon-alert",
+      title: t("SECURITY_POSTURE.HOME.NEED_CRITICAL", { count: critical }),
+      text: t("SECURITY_POSTURE.HOME.NEED_CRITICAL_TEXT"),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN_CRITICAL"), run: () => openFindings({ severity: "Critical" }) },
+    });
+  }
+  if (high) {
+    list.push({
+      id: "high",
+      tone: "warn",
+      icon: "lucide-triangle-alert",
+      title: t("SECURITY_POSTURE.HOME.NEED_HIGH", { count: high }),
+      text: t("SECURITY_POSTURE.HOME.NEED_HIGH_TEXT"),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN_HIGH"), run: () => openFindings({ severity: "High" }) },
+    });
+  }
+  // vulnerable packages: one row, the worst two named; exploited or critical ones make it red
+  const vulns = vulnerable.value;
+  if (vulns.length) {
+    const named = vulns.slice(0, 2).map((v) => (v.fixedIn ? `${v.name} → ${v.fixedIn}` : v.name)).join("; ");
+    const more = vulns.length > 2 ? ` · ${t("SECURITY_POSTURE.HOME.VULNS_MORE", { count: vulns.length - 2 })}` : "";
+    const worst = vulns[0];
+    list.push({
+      id: "vulns",
+      tone: worst.exploited || worst.severity === "Critical" ? "danger" : worst.severity === "High" ? "warn" : "info",
+      icon: "lucide-package-x",
+      title: t("SECURITY_POSTURE.HOME.VULNS_TITLE", { count: vulns.length }),
+      text: named + more,
+      action: { label: t("SECURITY_POSTURE.HOME.VULNS_ALL"), run: () => openFindings({ controlId: VULN_CONTROL }) },
+    });
+  }
+  // owners are a preview feature
+  const criticalNoOwner = previewFeatures.value ? d.open.filter((f) => f.severity === "Critical" && !f.ownerId).length : 0;
+  if (criticalNoOwner && hasAccess("security-posture:remediate")) {
+    list.push({
+      id: "owners",
+      tone: "info",
+      icon: "lucide-user-plus",
+      title: t("SECURITY_POSTURE.HOME.NEED_OWNERS", { count: criticalNoOwner }),
+      action: { label: t("SECURITY_POSTURE.HOME.ASSIGN"), run: () => openFindings({ severity: "Critical" }) },
+    });
+  }
   if (overdue.length) {
     list.push({
       id: "overdue",
       tone: "warn",
       icon: "lucide-clock-alert",
-      title: t("SECURITY_POSTURE.HOME.NEED_OVERDUE", { count: overdue.length }),
-      action: { label: t("SECURITY_POSTURE.HOME.MY_FINDINGS"), run: () => openWorkspace("SecurityPostureMyFindings") },
+      title: t(previewFeatures.value ? "SECURITY_POSTURE.HOME.NEED_OVERDUE" : "SECURITY_POSTURE.HOME.NEED_OVERDUE_ALL", { count: overdue.length }),
+      action: previewFeatures.value
+        ? { label: t("SECURITY_POSTURE.HOME.MY_FINDINGS"), run: () => openWorkspace("SecurityPostureMyFindings") }
+        : { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ pastDue: true }) },
     });
   }
   if (d.regressed.length) {
@@ -823,10 +860,49 @@ const needs = computed<Need[]>(() => {
       title: t("SECURITY_POSTURE.HOME.NEED_GRANT_ENDS", { user: soon[0].userName, date: formatDate(soon[0].validUntil) }),
     });
   }
+  // setup still to do: its next step is the next thing to do, so the list is never "all quiet" before it is done
+  const nextTask = setupDone.value ? undefined : stages.value[currentStage.value]?.tasks.find((x) => !x.done && !x.optional);
+  if (nextTask) {
+    list.push({
+      id: "setup-next",
+      tone: "info",
+      icon: "lucide-list-checks",
+      title: nextTask.title,
+      text: t("SECURITY_POSTURE.HOME.NEED_SETUP_NEXT", { stage: stages.value[currentStage.value].title, n: currentStage.value + 1, total: stages.value.length }),
+      action: nextTask.action,
+    });
+  }
   if (!list.length) {
     list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.HOME.NEED_QUIET"), text: t("SECURITY_POSTURE.HOME.NEED_QUIET_TEXT") });
   }
-  return list.slice(0, 5);
+  return list.slice(0, 6);
+});
+
+// ---- Vulnerable packages ----------------------------------------------------------------------------------------------
+
+const VULN_CONTROL = "VC-SC-001";
+const SEVERITY_RANK: Record<string, number> = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+
+/** open findings of the package check, exploited and most severe first, each with the version to update to */
+const vulnerable = computed(() => {
+  const d = data.value;
+  if (!d) return [];
+  return d.open
+    .filter((f) => f.controlId === VULN_CONTROL)
+    .sort((a, b) => Number(b.exploited) - Number(a.exploited) || (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0))
+    .map((f) => {
+      const e = f.evidence ?? {};
+      const pkg = typeof e.package === "string" ? e.package : undefined;
+      const version = typeof e.installedVersion === "string" ? e.installedVersion : undefined;
+      const fixedIn = typeof e.fixedIn === "string" ? e.fixedIn : undefined;
+      return {
+        id: f.id,
+        severity: f.severity,
+        exploited: f.exploited,
+        name: pkg ? `${pkg} ${version ?? ""}`.trim() : f.assetName,
+        fixedIn,
+      };
+    });
 });
 
 // ---- 3. Start here ------------------------------------------------------------------------------------------------
@@ -969,20 +1045,6 @@ const stateChips = computed(() => {
 const openCategories = computed(() => [...(data.value?.summary.categories ?? [])].filter((c) => c.open > 0).sort((a, b) => b.critical - a.critical || b.open - a.open));
 const passingCategories = computed(() => (data.value?.summary.categories ?? []).filter((c) => c.open === 0).length);
 
-async function copySummary() {
-  const d = data.value;
-  if (!d) return;
-  const lines = [
-    t("SECURITY_POSTURE.HOME.EXEC_LINE_SCORE", { score: d.summary.score, target: d.summary.target, delta: deltaText.value }),
-    t("SECURITY_POSTURE.HOME.EXEC_LINE_OPEN", { critical: d.summary.openBySeverity.Critical ?? 0, high: d.summary.openBySeverity.High ?? 0, late: d.summary.pastDue }),
-    t("SECURITY_POSTURE.HOME.EXEC_LINE_GUARD", { mode: modeName(mode.value) }),
-    t("SECURITY_POSTURE.HOME.EXEC_LINE_TOP"),
-    ...startHere.value.map((s, i) => `${i + 1}. ${s.title}`),
-  ];
-  const ok = await copyText(lines.join("\n"));
-  if (ok) notification.success(t("SECURITY_POSTURE.HOME.EXEC_COPIED"));
-}
-
 const toolbar = computed<IBladeToolbar[]>(() => [
   {
     id: "scan",
@@ -991,12 +1053,6 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     loading: running.value,
     disabled: running.value || !hasAccess("security-posture:assess"),
     clickHandler: runAssessment,
-  },
-  {
-    id: "pdf",
-    title: t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF"),
-    icon: "lucide-file-down",
-    clickHandler: downloadReport,
   },
   {
     id: "history",
@@ -1212,6 +1268,53 @@ useRefreshOnReturn(load);
   code {
     overflow-wrap: anywhere;
   }
+}
+
+.sp-hn-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hn-border);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    width: 100%;
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    h4 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .sp-note {
+      margin-inline-start: auto;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--hn-focus);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+
+  &__chevron {
+    color: var(--hn-text-3);
+  }
+}
+
+[dir] .sp-hn-setup__header,
+.sp-hn-setup__header {
+  padding: 0;
 }
 
 [dir] .sp-hn-setup-done,

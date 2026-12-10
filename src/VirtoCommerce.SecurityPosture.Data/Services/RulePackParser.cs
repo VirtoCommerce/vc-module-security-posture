@@ -25,6 +25,7 @@ public static class RulePackParser
     private static readonly string[] _allowedActions = ["setSetting", "setObjectSetting", "deactivateApiKey", "lockUser"];
     private static readonly string[] _allowedImpacts = ["none", "admins", "everyone"];
     private const int MaxCombinationText = 512;
+    private const int MaxProblemLength = 256;
     private static readonly string[] _allowedAssets = ["installation", "store", "apiKey", "oauthApp", "package"];
     private static readonly char[] _versionSeparators = ['.', '-'];
 
@@ -142,6 +143,10 @@ public static class RulePackParser
             {
                 throw new InvalidOperationException($"Control {control.Id}: impact '{control.Impact}' must be none, admins or everyone.");
             }
+        }
+        if (control.Problem is { Length: > MaxProblemLength })
+        {
+            throw new InvalidOperationException($"Control {control.Id}: problem is longer than {MaxProblemLength} characters.");
         }
         control.WorseWith ??= [];
         foreach (var combination in control.WorseWith)

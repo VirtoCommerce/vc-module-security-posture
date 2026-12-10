@@ -48,7 +48,7 @@ The Security posture home offers the tour once, on the first visit in a browser,
 
 | # | Screen | Shows |
 |---|---|---|
-| 1 | Security posture | Setup in four stages (Watch, Fix, Second person, Guard), each with what is done and the next task |
+| 1 | Security posture | What needs you: fix critical and high findings, decide on requests, then setup in three stages (Watch, Second person, Guard) |
 | 2 | Security posture | What needs you: critical and past-due findings, approvals waiting for you |
 | 3 | Security posture | Start here: the fixes that matter most, risks worse together first |
 | 4 | Security posture | The score and the categories |
