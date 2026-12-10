@@ -806,9 +806,17 @@ useBladeWidgets([
   &__meta {
     display: flex;
     flex-wrap: wrap;
+    align-items: baseline;
     gap: 4px 12px;
     font-size: 13px;
+    line-height: 1.5;
     color: var(--neutrals-600, #4b5563);
+
+    // the shared link padding would push the advisory below the owner text; [dir] outranks the shared [dir] .sp-link
+    [dir] & .sp-link {
+      padding: 0;
+      min-height: 0;
+    }
   }
 
   &__text {
