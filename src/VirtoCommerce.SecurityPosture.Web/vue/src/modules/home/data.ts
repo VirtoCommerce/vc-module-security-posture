@@ -1,5 +1,5 @@
 // Data for the Security posture home (/security-posture), all from the module's API.
-import { api, guardLevelIndex, type ApproverGrant, type Control, type Finding, type GuardStatus, type PostureSummary, type RuleSource, type SecurityRoleCounts, type SetupStatus } from "../api";
+import { api, guardModeOf, type ApproverGrant, type GuardMode, type Control, type Finding, type GuardStatus, type PostureSummary, type RuleSource, type SecurityRoleCounts, type SetupStatus } from "../api";
 
 export interface Me {
   id?: string;
@@ -114,7 +114,5 @@ export async function loadHome(): Promise<HomeData> {
   };
 }
 
-export const guardMode = (g?: GuardStatus) => {
-  const level = guardLevelIndex(g?.level);
-  return g?.customMode && level !== 3 ? 4 : level;
-};
+/** the mode in force; Observe when the Guard API is not there */
+export const guardMode = (g?: GuardStatus): GuardMode => guardModeOf(g?.mode);

@@ -15,7 +15,6 @@ using VirtoCommerce.SecurityPosture.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Guard;
-using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 using VirtoCommerce.SecurityPosture.Data.Models;
 using VirtoCommerce.SecurityPosture.Data.Repositories;
 using Xunit;
@@ -24,8 +23,8 @@ using GuardSettings = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Setting
 namespace VirtoCommerce.SecurityPosture.Tests;
 
 /// <summary>
-/// Security Guard against a database: the built-in rules, levels and their fallbacks, break-glass accounts and trusted
-/// clients, lockdown, the four-eyes permit flow and the level changes.
+/// Security Guard against a database: the built-in rules, the three modes, operators and their access, trusted clients,
+/// the four-eyes flow for access, operators and leaving Protect, and the emergency stop.
 /// </summary>
 public class GuardServiceTests
 {
@@ -78,20 +77,20 @@ public class GuardServiceTests
         { "VC-GUARD-012", "impersonation" },
         { "VC-GUARD-013", "backoffice-user-deleted" },
         { "VC-GUARD-014", "guard-setting" },
-        { "VC-GUARD-015", "first-break-glass" },
     };
 
     [Theory]
     [MemberData(nameof(BuiltinExamples))]
-    public async Task BuiltinRule_MatchesItsExample(string ruleId, string example)
+    public async Task BuiltinRule_MatchesItsExample_AndObserveOnlyRecordsIt(string ruleId, string example)
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, 0);
+        harness.Mode(GuardMode.Observe);
 
         var decision = await harness.Service.EvaluateAsync(Example(example), Ct);
 
         Assert.Equal(ruleId, decision.RuleId);
         Assert.Equal(GuardAction.Notify, decision.Action);
+        Assert.NotNull(decision.EventId);
     }
 
     [Theory]
@@ -104,7 +103,6 @@ public class GuardServiceTests
     public async Task HarmlessChange_MatchesNoRule_AndIsNotRecorded(string example)
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, 2);
 
         var decision = await harness.Service.EvaluateAsync(Example(example), Ct);
 
@@ -115,389 +113,383 @@ public class GuardServiceTests
     }
 
     [Fact]
-    public void BuiltinPack_IsTheCopyPublishedInRules_AndHasFifteenRules()
+    public void BuiltinPack_IsTheCopyPublishedInRules_AndSaysWhatEachRuleDoesInProtect()
     {
         var embedded = RuleSourceServiceReader.Embedded(GuardRuleParser.BuiltinPackFile);
         var published = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "rules", "packs", GuardRuleParser.BuiltinPackFile));
         Assert.Equal(published.ReplaceLineEndings(), embedded.ReplaceLineEndings());
 
         var rules = GuardRuleParser.ParseBuiltin();
-        Assert.Equal(15, rules.Count);
+        Assert.Equal(14, rules.Count);
         Assert.All(rules, r => Assert.Equal(GuardRuleParser.BuiltinPackId, r.PackId));
+        var recordOnly = rules.Where(r => r.Protect == GuardProtect.Notify).Select(r => r.Id).Order().ToList();
+        Assert.Equal(["VC-GUARD-005", "VC-GUARD-009", "VC-GUARD-011", "VC-GUARD-012", "VC-GUARD-013"], recordOnly);
         // the control parser accepts a pack with guards only
         Assert.Empty(Data.Services.RulePackParser.Parse(embedded).Controls);
     }
 
     [Fact]
-    public void ActionFor_FallsBackToTheNearestLowerLevel_ThenNotify()
+    public void Parser_ReadsProtect_DefaultsToAccess_AndRejectsUnknownValues()
     {
-        var rule = new GuardRule { Actions = new Dictionary<string, GuardAction> { ["1"] = GuardAction.RequireApproval, ["3"] = GuardAction.Block } };
+        const string header = "apiVersion: securityposture.virtocommerce.com/v1\nkind: RulePack\nmetadata: { id: org, version: 1.0.0, publisher: Org }\nguards:\n";
+        Assert.Throws<InvalidOperationException>(() => GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.signin, when: 'true' }"));
+        Assert.Throws<InvalidOperationException>(() => GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true', protect: maybe }"));
+        Assert.Throws<InvalidOperationException>(() => GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true', protect: '1' }"));
+        Assert.Equal(GuardProtect.Access, GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true' }").Single().Protect);
+        Assert.Equal(GuardProtect.Notify, GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true', protect: notify }").Single().Protect);
+    }
 
-        Assert.Equal(GuardAction.Notify, GuardRuleParser.ActionFor(rule, GuardLevel.Observe));
-        Assert.Equal(GuardAction.RequireApproval, GuardRuleParser.ActionFor(rule, GuardLevel.Guarded));
-        Assert.Equal(GuardAction.RequireApproval, GuardRuleParser.ActionFor(rule, GuardLevel.Strict));
-        Assert.Equal(GuardAction.Block, GuardRuleParser.ActionFor(rule, GuardLevel.Lockdown));
+    // ---------- modes ----------
+
+    [Fact]
+    public async Task Off_ChecksNothing_AndRecordsNothing()
+    {
+        using var harness = new GuardHarness();
+        harness.Mode(GuardMode.Off);
+
+        var decision = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+
+        Assert.Equal(GuardAction.Allow, decision.Action);
+        Assert.Null(decision.EventId);
+        Assert.Empty(await harness.Db.GuardEvents.ToListAsync(Ct));
     }
 
     [Fact]
-    public void Parser_RejectsUnknownOperationsAndLevels()
-    {
-        const string header = "apiVersion: securityposture.virtocommerce.com/v1\nkind: RulePack\nmetadata: { id: org, version: 1.0.0, publisher: Org }\nguards:\n";
-        Assert.Throws<InvalidOperationException>(() => GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.signin, when: 'true', actions: { \"0\": Notify } }"));
-        Assert.Throws<InvalidOperationException>(() => GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true', actions: { \"4\": Notify } }"));
-        Assert.Throws<InvalidOperationException>(() => GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true', actions: { \"1\": Maybe } }"));
-        var rules = GuardRuleParser.Parse(header + "  - { id: ORG-1, on: user.changing, when: 'true', actions: { \"2\": Block } }");
-        Assert.Equal(GuardAction.Block, rules.Single().Actions["2"]);
-    }
-
-    // ---------- levels ----------
-
-    [Theory]
-    [InlineData(0, "admin-flag", GuardAction.Notify)]
-    [InlineData(1, "admin-flag", GuardAction.RequireApproval)]
-    [InlineData(2, "admin-flag", GuardAction.RequireApproval)]
-    [InlineData(1, "password-of-other", GuardAction.Notify)]
-    [InlineData(2, "password-of-other", GuardAction.RequireApproval)]
-    public async Task Level_DecidesTheAction(int level, string example, GuardAction expected)
+    public async Task NewInstallation_StartsInObserve_AndOnlyRecords()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, level);
+        harness.Settings.Clear(GuardSettings.Mode);
 
-        var decision = await harness.Service.EvaluateAsync(Example(example), Ct);
+        var status = await harness.Service.GetStatusAsync();
+        var decision = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
 
-        Assert.Equal(expected, decision.Action);
-        var stored = await harness.Db.GuardEvents.SingleAsync(Ct);
-        Assert.Equal(expected.ToString(), stored.Action);
-        Assert.Equal(level, stored.Level);
-        Assert.Single(harness.Events.OfType<GuardDecisionEvent>());
+        Assert.Equal(GuardMode.Observe, status.Mode);
+        Assert.Equal(GuardAction.Notify, decision.Action);
+    }
+
+    [Fact]
+    public async Task Protect_RuleThatOnlyRecords_IsRecorded_EvenForSomeoneWhoIsNotAnOperator()
+    {
+        using var harness = new GuardHarness();
+
+        var decision = await harness.Service.EvaluateAsync(Actor(Example("password-of-other"), "mallory"), Ct);
+
+        Assert.Equal(GuardAction.Notify, decision.Action);
+        Assert.Equal("VC-GUARD-005", decision.RuleId);
+        Assert.Equal(GuardMode.Protect, decision.Mode);
+    }
+
+    [Fact]
+    public async Task Protect_SomeoneWhoIsNotAnOperator_IsBlocked_AndGetsNoRequest()
+    {
+        using var harness = new GuardHarness();
+
+        var decision = await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "mallory"), Ct);
+
+        Assert.Equal(GuardAction.Block, decision.Action);
+        Assert.Contains("only its operators", decision.Message);
+        Assert.Null(decision.RequestId);
+        Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
+        Assert.Contains(harness.Events, e => e is GuardDecisionEvent);
+    }
+
+    [Fact]
+    public async Task Protect_OperatorWithoutAccess_GetsAnAccessRequest_ThatARepeatReuses()
+    {
+        using var harness = new GuardHarness();
+
+        var first = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+        var again = await harness.Service.EvaluateAsync(Example("privileged-role"), Ct);
+        var otherGroup = await harness.Service.EvaluateAsync(Example("module-install"), Ct);
+
+        Assert.Equal(GuardAction.RequireApproval, first.Action);
+        Assert.Equal(first.RequestId, again.RequestId);
+        Assert.NotEqual(first.RequestId, otherGroup.RequestId);
+        var request = await harness.Service.GetRequestAsync(first.RequestId);
+        Assert.Equal(GuardRequestKinds.Access, request.Kind);
+        Assert.Equal(GuardRequestState.Pending, request.State);
+        var access = GuardService.ToAccess(request);
+        Assert.Equal(["alice"], access.Users);
+        Assert.Equal([GuardAccessGroups.Users], access.Groups);
+        Assert.Equal(GuardService.DefaultAccessHours, access.Hours);
     }
 
     [Fact]
     public async Task AfterTheFact_IsOnlyRecorded_NeverCreatesARequest()
     {
         using var harness = new GuardHarness();
-        var context = Example("admin-flag");
+        var context = Actor(Example("admin-flag"), "mallory");
         context.AfterTheFact = true;
 
         var decision = await harness.Service.EvaluateAsync(context, Ct);
 
         Assert.Equal(GuardAction.Notify, decision.Action);
         Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
-        Assert.True((await harness.Db.GuardEvents.SingleAsync(Ct)).AfterTheFact);
     }
 
-    // ---------- who is let through ----------
-
     [Fact]
-    public async Task BreakGlass_IsAllowed_AndRecordedWithTheReason()
+    public async Task TrustedClient_IsAllowed_AndRecordedWithTheReason()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.BreakGlassUsers, "ops-admin, other");
-        var context = Example("admin-flag");
-        context.Actor = "OPS-ADMIN";
+        harness.Settings.Set(GuardSettings.TrustedClients, "erp-sync");
+        var context = Actor(Example("admin-flag"), "integration");
+        context.Client = "erp-sync";
 
         var decision = await harness.Service.EvaluateAsync(context, Ct);
 
         Assert.Equal(GuardAction.Allow, decision.Action);
-        var stored = await harness.Db.GuardEvents.SingleAsync(Ct);
-        Assert.Equal(GuardService.ReasonBreakGlass, stored.Reason);
-        Assert.Equal("VC-GUARD-002", stored.RuleId);
-        Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
-    }
-
-    [Fact]
-    public async Task TrustedClient_IsAllowedBelowLockdown_ButNotInLockdown()
-    {
-        using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.TrustedClients, "erp-sync");
-        var context = Example("admin-flag");
-        context.Client = "erp-sync";
-
-        var allowed = await harness.Service.EvaluateAsync(context, Ct);
-        Assert.Equal(GuardAction.Allow, allowed.Action);
         Assert.Equal(GuardService.ReasonTrustedClient, (await harness.Db.GuardEvents.SingleAsync(Ct)).Reason);
-
-        harness.Settings.Set(GuardSettings.Level, 3);
-        var blocked = await harness.Service.EvaluateAsync(context, Ct);
-        Assert.Equal(GuardAction.Block, blocked.Action);
-    }
-
-    // ---------- lockdown ----------
-
-    [Fact]
-    public async Task Lockdown_BlocksEveryOperation_AndSignInOfAllButBreakGlass()
-    {
-        using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.BreakGlassUsers, "ops-admin");
-        harness.Settings.Set(GuardSettings.Level, 3);
-        harness.Settings.Set(GuardSettings.LockdownUntil, harness.Clock.Peek.AddHours(5));
-
-        var matching = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        var notMatching = await harness.Service.EvaluateAsync(Example("harmless-user-edit"), Ct);
-        var signIn = await harness.Service.EvaluateAsync(SignIn("alice"), Ct);
-        var breakGlassSignIn = await harness.Service.EvaluateAsync(SignIn("ops-admin"), Ct);
-
-        Assert.Equal(GuardAction.Block, matching.Action);
-        Assert.Equal(GuardAction.Block, notMatching.Action);
-        Assert.Equal(GuardAction.Block, signIn.Action);
-        Assert.StartsWith("Blocked: the installation is in lockdown until 2026-12-01 17:00 UTC", signIn.Message);
-        Assert.Equal(GuardAction.Allow, breakGlassSignIn.Action);
-        Assert.Equal(4, await harness.Db.GuardEvents.CountAsync(Ct));
     }
 
     [Fact]
-    public async Task SignIn_BelowLockdown_IsAllowedAndNotRecorded()
+    public async Task SignIn_IsAllowed_AndNotRecorded()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, 2);
 
-        var decision = await harness.Service.EvaluateAsync(SignIn("alice"), Ct);
+        var decision = await harness.Service.EvaluateAsync(new GuardContext { Operation = GuardOperations.SignIn, Actor = "mallory" }, Ct);
 
         Assert.Equal(GuardAction.Allow, decision.Action);
         Assert.Empty(await harness.Db.GuardEvents.ToListAsync(Ct));
     }
 
+    // ---------- access ----------
+
     [Fact]
-    public async Task Lockdown_WithoutBreakGlassAccount_IsRefused()
+    public async Task Access_GivenByAnotherPerson_WorksAtOnce_OnlyForItsOperatorsAndGroups()
     {
         using var harness = new GuardHarness();
 
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Lockdown }, "alice"));
+        var given = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 4), "olga", canGive: true);
 
-        Assert.Contains("break-glass", refused.Message);
-        Assert.Equal(GuardLevel.Guarded, (await harness.Service.GetStatusAsync()).Level);
+        Assert.Equal(GuardRequestState.Approved, given.State);
+        Assert.Equal("olga", given.DecidedBy);
+        var allowed = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+        Assert.Equal(GuardAction.Allow, allowed.Action);
+        Assert.Equal(given.Id, allowed.PermitId);
+        Assert.Equal($"{GuardService.ReasonAccess} {given.Number}", (await harness.Db.GuardEvents.SingleAsync(e => e.Id == allowed.EventId, Ct)).Reason);
+        // the access covers users, not modules; and alice's access isn't olga's
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
+
+        var status = await harness.Service.GetStatusAsync();
+        var active = Assert.Single(status.ActiveAccess);
+        Assert.Equal(["alice"], active.Users);
+        Assert.Equal("olga", active.GivenBy);
     }
 
     [Fact]
-    public async Task Lockdown_StartsAtOnce_AndEndsOnItsOwn()
+    public async Task Access_ToAll_CoversEveryGroup()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.BreakGlassUsers, "ops-admin");
+        await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users, GuardAccessGroups.All], 1), "olga", canGive: true);
 
-        var status = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Lockdown, Hours = 2 }, "alice");
-        Assert.Equal(GuardLevel.Lockdown, status.Level);
-        Assert.NotNull(status.LockdownUntil);
+        foreach (var example in new[] { "admin-flag", "module-install", "client-credentials", "guard-setting" })
+        {
+            Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example(example), Ct)).Action);
+        }
+    }
 
-        harness.Clock.Advance(TimeSpan.FromHours(3));
-        // the time is up: the guard treats it as Strict even before the job runs
-        Assert.Equal(GuardLevel.Strict, (await harness.Service.GetStatusAsync()).Level);
+    [Fact]
+    public async Task Access_ForYourself_WaitsForAnotherPerson_WhoIsNotInIt()
+    {
+        using var harness = new GuardHarness();
 
+        var asked = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], [GuardAccessGroups.Modules], 2), "alice", canGive: true);
+
+        Assert.Equal(GuardRequestState.Pending, asked.State);
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(asked.Id, "alice", null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(asked.Id, "olga", null));
+
+        var approved = await harness.Service.ApproveAsync(asked.Id, "bob", "go");
+
+        Assert.Equal(GuardRequestState.Approved, approved.State);
+        Assert.True(approved.ExpiresDate > harness.Clock.Peek.AddHours(1.9));
+        Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
+    }
+
+    [Fact]
+    public async Task Access_ThatEnded_OrWasRevoked_StopsWorking()
+    {
+        using var harness = new GuardHarness();
+        var ending = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 1), "olga", canGive: true);
+        var revoked = await harness.Service.GiveAccessAsync(Access(["olga"], [GuardAccessGroups.Users], 8), "bob", canGive: true);
+
+        await harness.Service.RevokeAccessAsync(revoked.Id, "bob", "done");
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
+        Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+
+        harness.Clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
         await harness.Service.ExpireAsync();
-        Assert.Equal(2, harness.Settings.Get(GuardSettings.Level));
-        Assert.Null(harness.Settings.Get(GuardSettings.LockdownUntil));
+        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(ending.Id)).State);
+        Assert.Equal(GuardRequestState.Revoked, (await harness.Service.GetRequestAsync(revoked.Id)).State);
+        Assert.Empty((await harness.Service.GetStatusAsync()).ActiveAccess);
     }
 
     [Fact]
-    public async Task BreakGlass_LeavesLockdownAlone()
+    public async Task EmergencyAccess_IsForYourselfAlone_AnHour_WithoutASecondPerson()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.BreakGlassUsers, "ops-admin");
-        await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Lockdown }, "alice");
 
-        var status = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Guarded }, "ops-admin");
+        var emergency = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.All], 24, emergency: true), "alice", canGive: false);
 
-        Assert.Equal(GuardLevel.Guarded, status.Level);
-        Assert.Null(status.PendingLevelRequest);
+        Assert.Equal(GuardRequestState.Approved, emergency.State);
+        Assert.True(emergency.ExpiresDate <= harness.Clock.Peek.AddHours(1));
+        var decision = await harness.Service.EvaluateAsync(Example("module-install"), Ct);
+        Assert.Equal(GuardAction.Allow, decision.Action);
+        Assert.StartsWith(GuardService.ReasonEmergencyAccess, (await harness.Db.GuardEvents.SingleAsync(e => e.Id == decision.EventId, Ct)).Reason);
+        Assert.Contains(await harness.Db.GuardEvents.ToListAsync(Ct), e => e.Operation == GuardOperations.AccessChanging && e.Severity == "high");
+        // not for other people, not for someone who isn't an operator
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["olga"], [GuardAccessGroups.All], 1, emergency: true), "alice", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], [GuardAccessGroups.All], 1, emergency: true), "mallory", canGive: false));
+    }
+
+    [Fact]
+    public async Task Access_IsRefused_WhenItIsNotWellFormed_OrComesFromSomeoneWhoMayNotGiveIt()
+    {
+        using var harness = new GuardHarness();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], [GuardAccessGroups.Users], 1), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], ["everything"], 1), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 25), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 0), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [], 1), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(new GuardAccessRequest { Users = ["alice"], Groups = [GuardAccessGroups.Users], Hours = 1 }, "olga", canGive: true));
+        // an operator who isn't a security officer asks for themself, never for someone else
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 1), "olga", canGive: false));
         Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
     }
 
-    // ---------- custom rules ----------
+    [Fact]
+    public async Task EmergencyStop_RevokesEveryAccess_AndRejectsEveryAccessRequest()
+    {
+        using var harness = new GuardHarness();
+        var given = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.All], 8), "olga", canGive: true);
+        var asked = await harness.Service.GiveAccessAsync(Access(["olga"], [GuardAccessGroups.Users], 1), "olga", canGive: true);
+
+        var result = await harness.Service.EmergencyStopAsync("bob", "incident");
+
+        Assert.Equal(1, result.AccessRevoked);
+        Assert.Equal(1, result.RequestsRejected);
+        Assert.Equal(GuardRequestState.Revoked, (await harness.Service.GetRequestAsync(given.Id)).State);
+        Assert.Equal(GuardRequestState.Rejected, (await harness.Service.GetRequestAsync(asked.Id)).State);
+        Assert.NotEqual(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+    }
+
+    // ---------- mode ----------
 
     [Fact]
-    public async Task Custom_StricterRule_AppliesAtOnce_AndDecidesTheAction()
+    public async Task RaisingTheMode_AppliesAtOnce_AndDropsAPendingRequestToLeaveProtect()
+    {
+        using var harness = new GuardHarness();
+        harness.Mode(GuardMode.Off);
+
+        await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Observe }, "alice");
+        Assert.Equal(GuardMode.Observe, (await harness.Service.GetStatusAsync()).Mode);
+        await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Protect }, "alice");
+        Assert.Equal(GuardMode.Protect, (await harness.Service.GetStatusAsync()).Mode);
+
+        var status = await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Observe }, "alice");
+        Assert.NotNull(status.PendingModeRequest);
+        Assert.Contains(await harness.Db.GuardEvents.ToListAsync(Ct), e => e.Operation == GuardOperations.ModeChanging);
+    }
+
+    [Fact]
+    public async Task LeavingProtect_NeedsAnotherPersonsApproval()
     {
         using var harness = new GuardHarness();
 
-        // at Guarded "someone sets another user's password" is only recorded; custom makes it wait for approval
-        var status = await harness.Service.SetCustomAsync(new GuardCustomRequest
-        {
-            Enabled = true,
-            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-005", Action = GuardAction.RequireApproval }],
-        }, "alice");
+        var status = await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Off, Comment = "migration" }, "alice");
 
-        Assert.True(status.CustomMode);
-        Assert.Null(status.PendingCustomRequest);
-        Assert.Equal(GuardLevel.Guarded, status.Level);
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("password-of-other"), Ct)).Action);
-        // the other rules keep their Guarded action
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+        Assert.Equal(GuardMode.Protect, status.Mode);
+        var request = status.PendingModeRequest;
+        Assert.Equal(GuardMode.Off, request.Mode);
+        // asking again is the same request; someone else asking is refused until it is decided
+        Assert.Equal(request.Id, (await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Off }, "alice")).PendingModeRequest.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Observe }, "olga"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(request.Id, "alice", null));
+
+        await harness.Service.ApproveAsync(request.Id, "bob", null);
+
+        Assert.Equal(GuardMode.Off, (await harness.Service.GetStatusAsync()).Mode);
+        Assert.Contains(await harness.Db.GuardEvents.ToListAsync(Ct), e => e.Operation == GuardOperations.ModeChanging && e.Severity == "high");
     }
 
     [Fact]
-    public async Task Custom_WeakerRule_WaitsForAnotherPerson_ThenApplies()
+    public async Task ObserveToOff_AppliesAtOnce()
+    {
+        using var harness = new GuardHarness();
+        harness.Mode(GuardMode.Observe);
+
+        var status = await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Off }, "alice");
+
+        Assert.Equal(GuardMode.Off, status.Mode);
+        Assert.Null(status.PendingModeRequest);
+        Assert.Equal("Off", harness.Settings.Get(GuardSettings.Mode));
+    }
+
+    // ---------- operators ----------
+
+    [Fact]
+    public async Task FirstOperators_AreAddedAtOnce_LaterOnesWaitForAnotherPerson()
+    {
+        using var harness = new GuardHarness();
+        harness.Settings.Set(GuardSettings.Operators, "");
+
+        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["alice", "olga"] }, "alice");
+        Assert.Equal(["alice", "olga"], status.Operators);
+
+        status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["mallory"] }, "mallory");
+        Assert.Equal(["alice", "olga"], status.Operators);
+        var request = status.PendingOperatorRequest;
+        Assert.NotNull(request);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "olga"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(request.Id, "mallory", null));
+
+        await harness.Service.ApproveAsync(request.Id, "olga", null);
+
+        Assert.Equal(["alice", "olga", "mallory"], (await harness.Service.GetStatusAsync()).Operators);
+    }
+
+    [Fact]
+    public async Task OperatorsAddedByOneRequest_CannotApproveIt()
     {
         using var harness = new GuardHarness();
 
-        var waiting = await harness.Service.SetCustomAsync(new GuardCustomRequest
-        {
-            Enabled = true,
-            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-002", Action = GuardAction.Notify }],
-            Comment = "bulk import",
-        }, "alice");
+        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "alice");
 
-        Assert.False(waiting.CustomMode);
-        Assert.NotNull(waiting.PendingCustomRequest);
-        Assert.Equal("RequireApproval", waiting.PendingCustomRequest.Old["VC-GUARD-002"]?.ToString());
-        Assert.Equal("Notify", waiting.PendingCustomRequest.New["VC-GUARD-002"]?.ToString());
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(waiting.PendingCustomRequest.Id, "alice", null));
-        await harness.Service.ApproveAsync(waiting.PendingCustomRequest.Id, "bob", null);
-
-        var status = await harness.Service.GetStatusAsync();
-        Assert.True(status.CustomMode);
-        Assert.Equal(GuardAction.Notify, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(status.PendingOperatorRequest.Id, "eve", null));
     }
 
     [Fact]
-    public async Task Custom_FromStrict_WaitsForAnotherPerson_EvenWithStricterRules()
-    {
-        // custom works as Guarded for the rest: leaving Strict drops the rate limits
-        using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, 2);
-
-        var waiting = await harness.Service.SetCustomAsync(new GuardCustomRequest
-        {
-            Enabled = true,
-            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-002", Action = GuardAction.Block }],
-        }, "alice");
-
-        Assert.NotNull(waiting.PendingCustomRequest);
-        Assert.Equal(GuardLevel.Strict, waiting.Level);
-    }
-
-    [Fact]
-    public async Task Custom_ToALevelThatWeakensARule_WaitsForAnotherPerson()
+    public async Task RemovingAnOperator_AppliesAtOnce_AndTakesThemOutOfTheirAccess()
     {
         using var harness = new GuardHarness();
-        await harness.Service.SetCustomAsync(new GuardCustomRequest
-        {
-            Enabled = true,
-            Actions = [new GuardRuleAction { RuleId = "VC-GUARD-002", Action = GuardAction.Block }],
-        }, "alice");
+        var shared = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], [GuardAccessGroups.Users], 4), "bob", canGive: true);
+        var own = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Modules], 4), "bob", canGive: true);
 
-        // Strict asks for approval where custom blocks: weaker for that rule
-        var waiting = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Strict }, "alice");
-        Assert.True(waiting.CustomMode);
-        Assert.NotNull(waiting.PendingLevelRequest);
+        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Remove = ["alice"] }, "bob");
 
-        // Lockdown is stricter than anything: at once, and custom mode ends
-        harness.Settings.Set(GuardSettings.BreakGlassUsers, "ops-admin");
-        var lockdown = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Lockdown }, "alice");
-        Assert.Equal(GuardLevel.Lockdown, lockdown.Level);
-        Assert.False(lockdown.CustomMode);
+        Assert.Equal(["olga", "bob"], status.Operators);
+        Assert.Equal(["olga"], GuardService.ToAccess(await harness.Service.GetRequestAsync(shared.Id)).Users);
+        Assert.Equal(GuardRequestState.Revoked, (await harness.Service.GetRequestAsync(own.Id)).State);
+        Assert.Equal(GuardAction.Block, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+        Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
     }
 
-    [Fact]
-    public async Task Custom_ActionsGoOnlyThroughTheGuardApi()
-    {
-        Assert.True(GuardPrivileges.IsGuardStateSetting("SecurityPosture.Guard.CustomMode"));
-        Assert.True(GuardPrivileges.IsGuardStateSetting("SecurityPosture.Guard.CustomActions"));
-        Assert.Equal("VC-GUARD-002=Block;VC-GUARD-005=Notify",
-            GuardSettingsStore.FormatActions(GuardSettingsStore.ParseActions("vc-guard-005 = notify; VC-GUARD-002=Block;bad;X=Nope")
-                .ToDictionary(x => x.Key.ToUpperInvariant(), x => x.Value)));
-        await Task.CompletedTask;
-    }
-
-    // ---------- four eyes ----------
+    // ---------- maintenance and searches ----------
 
     [Fact]
-    public async Task LoweringTheLevel_NeedsAnotherPersonsApproval()
-    {
-        using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, 2);
-
-        var waiting = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Observe, Comment = "migration" }, "alice");
-        Assert.Equal(GuardLevel.Strict, waiting.Level);
-        Assert.NotNull(waiting.PendingLevelRequest);
-        Assert.Equal(GuardLevel.Observe, waiting.PendingLevelRequest.Level);
-
-        var own = await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(waiting.PendingLevelRequest.Id, "Alice", null));
-        Assert.Contains("another person must decide", own.Message);
-
-        var approved = await harness.Service.ApproveAsync(waiting.PendingLevelRequest.Id, "bob", "ok");
-        Assert.Equal(GuardRequestState.Approved, approved.State);
-        Assert.Equal(GuardLevel.Observe, (await harness.Service.GetStatusAsync()).Level);
-    }
-
-    [Fact]
-    public async Task RaisingTheLevel_TakesEffectAtOnce_AndDropsAPendingLowerRequest()
-    {
-        using var harness = new GuardHarness();
-        var lower = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Observe }, "alice");
-
-        var raised = await harness.Service.SetLevelAsync(new GuardLevelRequest { Level = GuardLevel.Strict }, "carol");
-
-        Assert.Equal(GuardLevel.Strict, raised.Level);
-        Assert.Null(raised.PendingLevelRequest);
-        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(lower.PendingLevelRequest.Id)).State);
-    }
-
-    [Fact]
-    public async Task Permit_LetsTheSameOperationThroughOnce()
-    {
-        using var harness = new GuardHarness();
-        var context = Example("admin-flag");
-
-        var first = await harness.Service.EvaluateAsync(context, Ct);
-        Assert.Equal(GuardAction.RequireApproval, first.Action);
-        Assert.Equal("GR-0001", first.RequestNumber);
-        Assert.Contains("GR-0001", first.Message);
-
-        // asking again before the approval reuses the pending request
-        var again = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        Assert.Equal(first.RequestId, again.RequestId);
-
-        var own = await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(first.RequestId, "ALICE", null));
-        Assert.Contains("another person must decide", own.Message);
-
-        var approved = await harness.Service.ApproveAsync(first.RequestId, "bob", null);
-        Assert.Equal(GuardRequestState.Approved, approved.State);
-        Assert.Equal(approved.DecidedDate!.Value.AddMinutes(GuardSettings.DefaultPermitMinutes), approved.ExpiresDate);
-
-        // another person repeating the operation doesn't get alice's permit
-        var otherActor = Example("admin-flag");
-        otherActor.Actor = "mallory";
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(otherActor, Ct)).Action);
-
-        var permitted = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        Assert.Equal(GuardAction.Allow, permitted.Action);
-        Assert.Equal(first.RequestId, permitted.PermitId);
-        Assert.Equal(GuardRequestState.Used, (await harness.Service.GetRequestAsync(first.RequestId)).State);
-
-        var secondTime = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        Assert.Equal(GuardAction.RequireApproval, secondTime.Action);
-        Assert.NotEqual(first.RequestId, secondTime.RequestId);
-        Assert.Equal("GR-0003", secondTime.RequestNumber);
-    }
-
-    [Fact]
-    public async Task Permit_DoesNotCoverAChangedOperation()
-    {
-        using var harness = new GuardHarness();
-        var first = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        await harness.Service.ApproveAsync(first.RequestId, "bob", null);
-
-        var different = Example("admin-flag");
-        different.New["email"] = "attacker@example.com";
-
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(different, Ct)).Action);
-    }
-
-    [Fact]
-    public async Task Expire_EndsOldPendingRequestsAndUnusedPermits()
+    public async Task Expire_EndsOldPendingRequests()
     {
         using var harness = new GuardHarness();
         var pending = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        var permit = await harness.Service.EvaluateAsync(Example("module-install"), Ct);
-        await harness.Service.ApproveAsync(permit.RequestId, "bob", null);
 
         harness.Clock.Advance(TimeSpan.FromDays(GuardService.PendingDays + 1));
         await harness.Service.ExpireAsync();
 
         Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(pending.RequestId)).State);
-        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(permit.RequestId)).State);
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(pending.RequestId, "bob", null));
     }
 
@@ -505,13 +497,14 @@ public class GuardServiceTests
     public async Task Searches_ReturnNewestFirst_AndStatusCountsTheLastWeek()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Level, 0);
+        harness.Mode(GuardMode.Observe);
         await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
         await harness.Service.EvaluateAsync(Example("module-install"), Ct);
 
         var events = await harness.Service.SearchEventsAsync(new GuardEventSearchCriteria { Take = 1 });
         Assert.Equal(2, events.TotalCount);
         Assert.Equal(GuardOperations.ModuleChanging, events.Results.Single().Operation);
+        Assert.Equal(GuardMode.Observe, events.Results.Single().Mode);
 
         var byKeyword = await harness.Service.SearchEventsAsync(new GuardEventSearchCriteria { Keyword = "elena" });
         Assert.Equal(1, byKeyword.TotalCount);
@@ -519,7 +512,8 @@ public class GuardServiceTests
         var status = await harness.Service.GetStatusAsync();
         Assert.Equal(2, status.LastWeek[nameof(GuardAction.Notify)]);
         Assert.Equal(0, status.LastWeek[nameof(GuardAction.Block)]);
-        Assert.Equal(15, status.Rules.Count);
+        Assert.Equal(14, status.Rules.Count);
+        Assert.Equal(["alice", "olga", "bob"], status.Operators);
     }
 
     // ---------- rules from active packs ----------
@@ -542,8 +536,8 @@ public class GuardServiceTests
                     kind: RulePack
                     metadata: { id: org-guards, version: 1.0.0, publisher: Org }
                     guards:
-                      - { id: ORG-GUARD-001, title: Any role change, on: role.changing, when: 'true', actions: { "0": Notify } }
-                      - { id: VC-GUARD-010, title: Hijacked, on: module.changing, when: 'false', actions: { "0": Allow } }
+                      - { id: ORG-GUARD-001, title: Any role change, on: role.changing, when: 'true', protect: notify }
+                      - { id: VC-GUARD-010, title: Hijacked, on: module.changing, when: 'false', protect: notify }
                     """,
             });
             await db.SaveChangesAsync(Ct);
@@ -552,25 +546,24 @@ public class GuardServiceTests
         var rules = await new GuardRuleProvider(provider.GetRequiredService<IServiceScopeFactory>(), new TestPlatformMemoryCache(), NullLogger<GuardRuleProvider>.Instance)
             .GetRulesAsync();
 
-        Assert.Equal(16, rules.Count); // 15 built-in + the organization's own
-        Assert.Contains(rules, r => r.Id == "ORG-GUARD-001" && r.PackId == "org-guards");
+        Assert.Equal(15, rules.Count); // 14 built-in + the organization's own
+        Assert.Contains(rules, r => r.Id == "ORG-GUARD-001" && r.PackId == "org-guards" && r.Protect == GuardProtect.Notify);
         Assert.Equal("vc-guard", rules.Single(r => r.Id == "VC-GUARD-010").PackId);
     }
 
     // ---------- examples ----------
 
-    private static GuardContext SignIn(string userName) => new()
+    private static GuardAccessRequest Access(IList<string> users, IList<string> groups, int hours, bool emergency = false) => new()
     {
-        Operation = GuardOperations.SignIn, Actor = userName, TargetKey = userName,
-        New = new Dictionary<string, object> { ["userName"] = userName },
+        Users = users, Groups = groups, Hours = hours, Reason = "release", Emergency = emergency,
     };
 
-    private static GuardContext GuardSettingChange(bool first) => Op(GuardOperations.SettingSaving, "settings",
-        new() { ["names"] = Array.Empty<string>(), ["securityNames"] = Array.Empty<string>(), ["guardNames"] = Array.Empty<string>(), ["firstBreakGlass"] = false },
+    private static GuardContext GuardSettingChange() => Op(GuardOperations.SettingSaving, "settings",
+        new() { ["names"] = Array.Empty<string>(), ["securityNames"] = Array.Empty<string>(), ["guardNames"] = Array.Empty<string>() },
         new()
         {
-            ["names"] = new[] { "SecurityPosture.Guard.BreakGlassUsers" }, ["securityNames"] = Array.Empty<string>(),
-            ["guardNames"] = new[] { "SecurityPosture.Guard.BreakGlassUsers" }, ["firstBreakGlass"] = first,
+            ["names"] = new[] { "SecurityPosture.Guard.TrustedClients" }, ["securityNames"] = Array.Empty<string>(),
+            ["guardNames"] = new[] { "SecurityPosture.Guard.TrustedClients" },
         });
 
     private static GuardContext Example(string name) => name switch
@@ -617,8 +610,7 @@ public class GuardServiceTests
             new() { ["names"] = Array.Empty<string>(), ["securityNames"] = Array.Empty<string>() },
             new() { ["names"] = new[] { "Catalog.Search.UseFullObjectIndexStoring" }, ["securityNames"] = Array.Empty<string>() }),
         "impersonation" => Op(GuardOperations.Impersonation, "elena.novak", PasswordState(), PasswordState()),
-        "guard-setting" => GuardSettingChange(first: false),
-        "first-break-glass" => GuardSettingChange(first: true),
+        "guard-setting" => GuardSettingChange(),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -681,19 +673,6 @@ public class GuardServiceTests
         };
     }
 
-    [Fact]
-    public async Task NewInstallation_StartsAtObserve_AndOnlyRecords()
-    {
-        using var harness = new GuardHarness();
-        harness.Settings.Clear(GuardSettings.Level);
-
-        var status = await harness.Service.GetStatusAsync();
-        var decision = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-
-        Assert.Equal(GuardLevel.Observe, status.Level);
-        Assert.Equal(GuardAction.Notify, decision.Action);
-    }
-
     // ---------- harness ----------
 
     private sealed class GuardHarness : IDisposable
@@ -703,9 +682,12 @@ public class GuardServiceTests
             Db = new SecurityPostureDbContext(new DbContextOptionsBuilder<SecurityPostureDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
             Service = new GuardService(Db, new GuardSettingsStore(Settings), new BuiltinGuardRules(), new GuardRuleEvaluator(NullLogger<GuardRuleEvaluator>.Instance),
                 new RecordingEvents(Events), Clock, NullLogger<GuardService>.Instance);
-            // the tests run at Guarded unless they set a level; a new installation starts at Observe (its own test)
-            Settings.Set(GuardSettings.Level, (int)GuardLevel.Guarded);
+            // the tests run in Protect with three operators unless they say otherwise; a new installation starts in Observe (its own test)
+            Mode(GuardMode.Protect);
+            Settings.Set(GuardSettings.Operators, "alice,olga,bob");
         }
+
+        public void Mode(GuardMode mode) => Settings.Set(GuardSettings.Mode, mode.ToString());
 
         public SecurityPostureDbContext Db { get; }
         public GuardSettingsFake Settings { get; } = new();

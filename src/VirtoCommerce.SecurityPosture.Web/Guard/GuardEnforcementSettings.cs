@@ -9,6 +9,7 @@ using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Core;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Guard;
 using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 
 namespace VirtoCommerce.SecurityPosture.Web.Guard;
@@ -16,15 +17,10 @@ namespace VirtoCommerce.SecurityPosture.Web.Guard;
 /// <summary>The guard settings the enforcement reads on every guarded request.</summary>
 public class GuardEnforcementSnapshot
 {
-    public GuardLevel Level { get; init; } = (GuardLevel)ModuleConstants.Settings.Guard.DefaultLevel;
+    public GuardMode Mode { get; init; } = GuardMode.Observe;
     public int SignInPerMinute { get; init; } = ModuleConstants.Settings.Guard.DefaultSignInPerMinute;
     public int SecurityApiPerMinute { get; init; } = ModuleConstants.Settings.Guard.DefaultSecurityApiPerMinute;
-    public IList<string> BreakGlassUsers { get; init; } = [];
-
-    public bool RateLimited => Level >= GuardLevel.Strict;
-
-    public bool IsBreakGlass(string userName) =>
-        !string.IsNullOrEmpty(userName) && BreakGlassUsers.Contains(userName, StringComparer.OrdinalIgnoreCase);
+    public bool RateLimited => Mode == GuardMode.Protect;
 }
 
 public interface IGuardEnforcementSettings
@@ -33,8 +29,8 @@ public interface IGuardEnforcementSettings
 }
 
 /// <summary>
-/// Reads the level, the rate limits and the break-glass accounts from the settings, cached for a few seconds: sign-in
-/// requests read it every time, and a changed level is picked up within that time.
+/// Reads the mode and the rate limits from the settings, cached for a few seconds: sign-in requests read it every time,
+/// and a changed mode is picked up within that time.
 /// </summary>
 public class GuardEnforcementSettings(IServiceScopeFactory scopeFactory, ISecurityPostureClock clock, ILogger<GuardEnforcementSettings> logger)
     : IGuardEnforcementSettings
@@ -73,13 +69,11 @@ public class GuardEnforcementSettings(IServiceScopeFactory scopeFactory, ISecuri
         {
             using var scope = scopeFactory.CreateScope();
             var settings = scope.ServiceProvider.GetRequiredService<ISettingsManager>();
-            var guard = ModuleConstants.Settings.Guard.Level;
             return new GuardEnforcementSnapshot
             {
-                Level = (GuardLevel)Math.Clamp(await settings.GetValueAsync<int>(guard), (int)GuardLevel.Observe, (int)GuardLevel.Lockdown),
+                Mode = GuardSettingsStore.ParseMode(await settings.GetValueAsync<string>(ModuleConstants.Settings.Guard.Mode)),
                 SignInPerMinute = await settings.GetValueAsync<int>(ModuleConstants.Settings.Guard.SignInPerMinute),
                 SecurityApiPerMinute = await settings.GetValueAsync<int>(ModuleConstants.Settings.Guard.SecurityApiPerMinute),
-                BreakGlassUsers = GuardPrivileges.SplitList(await settings.GetValueAsync<string>(ModuleConstants.Settings.Guard.BreakGlassUsers)),
             };
         }
         catch (Exception ex)

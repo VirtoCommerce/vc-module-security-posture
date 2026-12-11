@@ -12,7 +12,7 @@ using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 namespace VirtoCommerce.SecurityPosture.Web.Guard;
 
 /// <summary>Who calls a guarded endpoint.</summary>
-public record GuardCaller(string Actor, string Client, string IpAddress, bool IsBreakGlass);
+public record GuardCaller(string Actor, string Client, string IpAddress);
 
 /// <summary>The contexts to evaluate for one request, or a refusal that needs no evaluation.</summary>
 public class GuardBuildResult
@@ -30,7 +30,7 @@ public class GuardBuildResult
 /// </summary>
 public partial class GuardContextBuilder(IGuardStateLoader loader)
 {
-    public const string GuardSettingsRefusal = "The guard level changes only through Security › Guard";
+    public const string GuardSettingsRefusal = "The Security Guard mode and operators change only through Security › Guard";
     public const string ReplaceAllRefusal = "Saving all settings with replaceAll would reset the Guard settings; they change only through Security › Guard";
     private const string ReplaceAllArgument = "replaceAll";
 
@@ -69,7 +69,7 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
         [GuardEndpointKind.ModuleUpdate] = (_, a, _, k) => Task.FromResult(Single(ModuleChange(a, k))),
         [GuardEndpointKind.ModuleUninstall] = (_, a, _, k) => Task.FromResult(Single(ModuleChange(a, k))),
         [GuardEndpointKind.SettingsSave] = (b, a, c, _) => b.SettingsAsync(SettingPairs(a), c),
-        [GuardEndpointKind.SettingsV2Save] = (b, a, c, _) => ReplacesAll(a) && !c.IsBreakGlass
+        [GuardEndpointKind.SettingsV2Save] = (b, a, c, _) => ReplacesAll(a)
             ? Task.FromResult(new GuardBuildResult { Refusal = ReplaceAllRefusal })
             : b.SettingsAsync(SettingPairs(a), c),
     };
@@ -143,7 +143,6 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
     private const string NamesKey = "names";
     private const string SecurityNamesKey = "securityNames";
     private const string GuardNamesKey = "guardNames";
-    private const string FirstBreakGlassKey = "firstBreakGlass";
 
     /// <summary>Name/value pairs from an ObjectSettingEntry[] body (settings API) or a { name: value } body (settings v2).</summary>
     internal static IList<KeyValuePair<string, object>> SettingPairs(IDictionary<string, object> arguments)
@@ -158,13 +157,6 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
         return values?.ToList() ?? [];
     }
 
-    // naming the first break-glass account (nothing else of the guard changes) is allowed and recorded: before it there is
-    // nobody who could approve guard changes in an emergency
-    private static bool IsFirstBreakGlass(IList<string> guardNames, IDictionary<string, object> current) =>
-        guardNames.Count == 1
-        && string.Equals(guardNames[0], GuardPrivileges.GuardBreakGlassSetting, StringComparison.OrdinalIgnoreCase)
-        && GuardPrivileges.SplitList(current.TryGetValue(GuardPrivileges.GuardBreakGlassSetting, out var stored) ? stored?.ToString() : null).Count == 0;
-
     private async Task<GuardBuildResult> SettingsAsync(IList<KeyValuePair<string, object>> pairs, GuardCaller caller)
     {
         if (pairs.Count == 0)
@@ -178,7 +170,7 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        if (changed.Exists(GuardPrivileges.IsGuardStateSetting) && !caller.IsBreakGlass)
+        if (changed.Exists(GuardPrivileges.IsGuardStateSetting))
         {
             return new GuardBuildResult { Refusal = GuardSettingsRefusal };
         }
@@ -191,12 +183,11 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
         }
         var oldMap = new Dictionary<string, object>
         {
-            [NamesKey] = new List<object>(), [SecurityNamesKey] = new List<object>(), [GuardNamesKey] = new List<object>(), [FirstBreakGlassKey] = false,
+            [NamesKey] = new List<object>(), [SecurityNamesKey] = new List<object>(), [GuardNamesKey] = new List<object>(),
         };
         var newMap = new Dictionary<string, object>
         {
             [NamesKey] = List(changed), [SecurityNamesKey] = List(securityNames), [GuardNamesKey] = List(guardNames),
-            [FirstBreakGlassKey] = IsFirstBreakGlass(guardNames, current),
         };
         var target = string.Join(", ", guardNames.Concat(securityNames));
         return Single(NewContext(target, oldMap, newMap, $"Change security settings: {target}"));

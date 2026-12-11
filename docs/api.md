@@ -89,18 +89,20 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `GET` | `/guard/status` | `read` | Level, lockdown end, break-glass accounts, trusted clients, permit minutes, active guard rules, pending requests, the waiting level request, custom mode and its actions, the waiting custom request, counts of the last 7 days by action and by rule |
-| `PUT` | `/guard/level` | `manage` | Raise the level at once, or ask to lower it (`level`, `comment`, `hours` for lockdown). Lowering waits for another person's approval; a break-glass account may leave lockdown alone. Lockdown is refused without a break-glass account |
-| `PUT` | `/guard/custom` | `manage` | Custom mode on or off and the action per rule (`enabled`, `actions` of `ruleId` + `Notify`/`RequireApproval`/`Block`, `comment`). Applies at once unless a rule gets weaker; then it waits for another person's approval |
+| `GET` | `/guard/status` | `read` | Mode, operators, access running now, trusted clients, active guard rules, pending requests, the waiting request to leave Protect, the waiting request to add operators, counts of the last 7 days by action and by rule |
+| `PUT` | `/guard/mode` | `manage` | Change the mode (`mode`: `Off`, `Observe`, `Protect`; `comment`). Raising and Observe → Off apply at once; leaving Protect waits for another person's approval |
+| `PUT` | `/guard/operators` | `manage` | Add or remove operators (`add`, `remove`: backoffice user names; `comment`). Removing applies at once and takes them out of their access; adding waits for another person, except the first operators |
+| `POST` | `/guard/access` | `read`; `manage` or `approve` to give access to other people | Access for operators (`users`, `groups`: `all`, `users`, `keys`, `modules`, `settings`, `impersonation`; `hours` 1 to 24; `reason`; `emergency`). For other people: active at once. For yourself: waits for another person. Emergency: yourself alone, 1 hour, at once |
+| `POST` | `/guard/access/{id}/revoke` | `manage` | End an access (or withdraw an access request) early (`comment`) |
+| `POST` | `/guard/emergency` | `manage` | Revoke every access, reject every access request and sign out every backoffice user but the caller (new security stamp); returns `{ accessRevoked, requestsRejected, signedOut }` |
 | `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
 | `POST` | `/guard/requests/search` | `read` | Guard requests by states and requester; newest first, `take` up to 200 |
 | `GET` | `/guard/requests/{id}` | `read` | One guard request |
-| `POST` | `/guard/requests/{id}/approve` | `approve`, or a temporary approver (see below) | Approve (`comment`). Not by the requester. An operation request becomes a one-time permit for `PermitMinutes`; a level request applies the level |
-| `POST` | `/guard/requests/{id}/reject` | `approve`, or a temporary approver (see below) | Reject (`comment`). Not by the requester |
+| `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester, nor by the people the request gives access to or makes operators. Access starts for its hours; a mode request applies the mode; an operator request adds the operators |
+| `POST` | `/guard/requests/{id}/reject` | `approve` | Reject (`comment`). Not by the requester |
 | `GET` | `/guard/rules` | `read` | Active guard rules: the built-in `vc-guard` pack plus the `guards:` of active rule packs |
-| `POST` | `/guard/sessions/revoke` | `manage` | Sign out every backoffice user except the break-glass accounts (new security stamp); returns `{ "count": n }` |
 
-Request numbers (`GR-0001`) continue from the highest one given. States: `Pending` (expires after 7 days), `Approved`, `Rejected`, `Used`, `Expired`.
+Request numbers (`GR-0001`) continue from the highest one given. Kinds: `access`, `level` (leaving Protect), `operators`. States: `Pending` (expires after 7 days), `Approved` (access: until it ends), `Rejected`, `Used`, `Expired`, `Revoked`.
 
 ## Profile
 
@@ -121,10 +123,9 @@ Request numbers (`GR-0001`) continue from the highest one given. States: `Pendin
 A temporary approver may approve or reject, without the `approve` permission:
 
 * change requests (fixes);
-* risk acceptances that end at most 30 days from now;
-* Security Guard operation requests whose rule is `medium` or `low`, except setting another user's password and signing in on behalf of another user.
+* risk acceptances that end at most 30 days from now.
 
-Never a Guard level or custom-rules request, a rollback, a false positive or a rule pack, and never what the person who granted the rights asked for. The module reads the grant on each decision, so a grant works and ends at once, without a new sign-in. Grants are a preview feature: while `SecurityPosture.PreviewFeatures` is off, none counts.
+Never a Security Guard request (access, mode, operators), a rollback, a false positive or a rule pack, and never what the person who granted the rights asked for. The module reads the grant on each decision, so a grant works and ends at once, without a new sign-in. Grants are a preview feature: while `SecurityPosture.PreviewFeatures` is off, none counts.
 
 ## Owners
 

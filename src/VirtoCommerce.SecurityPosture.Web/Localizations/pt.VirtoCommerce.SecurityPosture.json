@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Nível de proteção",
-          "description": "0 Observação: operações protegidas são apenas registradas. 1 Vigilância: escalonamentos de privilégio exigem a aprovação de uma segunda pessoa. 2 Rigor: a maioria das operações arriscadas exige aprovação, e o login e a API de segurança têm limite de taxa. 3 Bloqueio: operações protegidas são bloqueadas e apenas contas de emergência (break-glass) podem fazer login. Altere-o na tela da Guarda; reduzi-lo exige a aprovação de outra pessoa."
+        "Mode": {
+          "title": "Modo do Guard",
+          "description": "Desligado: nada é verificado. Observar: alterações de segurança arriscadas são apenas registradas. Proteger: uma alteração arriscada só passa para um operador com acesso ativo. Altere na tela Guard; sair de Proteger exige a aprovação de outra pessoa."
         },
-        "BreakGlassUsers": {
-          "title": "Contas de emergência (break-glass)",
-          "description": "Nomes de usuário separados por vírgula que a Guarda sempre libera (todo uso é registrado) e que ainda podem fazer login durante o Bloqueio. O Bloqueio exige pelo menos um."
+        "Operators": {
+          "title": "Operadores",
+          "description": "Nomes de usuário separados por vírgulas que podem receber acesso a alterações arriscadas no modo Proteger. Altere na tela Guard; adicionar um operador exige a aprovação de outra pessoa."
         },
         "TrustedClients": {
           "title": "Integrações confiáveis",
-          "description": "IDs de cliente OAuth de integrações, separados por vírgula, como uma sincronização com o ERP, que a Guarda libera abaixo do Bloqueio. Todo uso é registrado."
-        },
-        "PermitMinutes": {
-          "title": "Validade da aprovação (minutos)",
-          "description": "Por quanto tempo o solicitante pode repetir uma operação aprovada, uma vez."
-        },
-        "LockdownHours": {
-          "title": "Duração do Bloqueio (horas)",
-          "description": "O Bloqueio termina sozinho após esse número de horas, e o nível volta para Rigor."
-        },
-        "LockdownUntil": {
-          "title": "Fim do Bloqueio",
-          "description": "Definido pela Guarda quando um Bloqueio começa; não o altere."
-        },
-        "CustomMode": {
-          "title": "Regras personalizadas ativas",
-          "description": "Definido na tela Guard: cada regra faz o que o operador escolheu; o resto como em Guarded. Não altere aqui."
-        },
-        "CustomActions": {
-          "title": "Ações das regras personalizadas",
-          "description": "Definido na tela Guard: a ação escolhida por regra. Não altere aqui."
+          "description": "IDs de cliente OAuth separados por vírgulas de integrações, como uma sincronização com o ERP, que o Guard deixa passar. Cada uso é registrado."
         },
         "SignInPerMinute": {
           "title": "Tentativas de login por minuto",
-          "description": "A partir de Rigor: tentativas de login com senha permitidas por endereço IP por minuto."
+          "description": "No modo Proteger: tentativas de login com senha permitidas por endereço IP por minuto."
         },
         "SecurityApiPerMinute": {
           "title": "Alterações de segurança por minuto",
-          "description": "A partir de Rigor: alterações em usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
+          "description": "No modo Proteger: alterações de usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
         }
       },
       "PreviewFeatures": {

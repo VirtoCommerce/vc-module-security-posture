@@ -59,7 +59,7 @@
                       <b v-if="e.ruleTitle || e.ruleId">{{ e.ruleTitle ?? ruleKey(e.ruleId) }}</b>
                       <span>{{ e.summary ?? [operationLabel(e.operation), e.targetName ?? e.targetKey].filter(Boolean).join(": ") }}</span>
                       <span class="sp-note"
-                        >{{ operationLabel(e.operation) }}<template v-if="e.ruleId"> · {{ ruleKey(e.ruleId) }}</template> · {{ levelName(guardLevelIndex(e.level)) }}</span
+                        >{{ operationLabel(e.operation) }}<template v-if="e.ruleId"> · {{ ruleKey(e.ruleId) }}</template> · {{ modeName(e.mode) }}</span
                       >
                     </span>
                   </td>
@@ -111,9 +111,9 @@
 import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade, VcContainer, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState, type SearchBarValue } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref, watch } from "vue";
-import { api, GUARD_ACTIONS, GUARD_OPERATIONS, guardLevelIndex, type GuardAction, type GuardEvent, type GuardEventSearch, type GuardRequest, type GuardStatus } from "../api";
+import { api, GUARD_ACTIONS, GUARD_OPERATIONS, type GuardAction, type GuardEvent, type GuardEventSearch, type GuardRequest, type GuardStatus } from "../api";
 import { formatDateTime, relative } from "../format";
-import { actionVariant, eventLabel, levelName, operationLabel, ruleKey } from "../guard-format";
+import { actionVariant, eventLabel, modeName, operationLabel, ruleKey } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -181,7 +181,7 @@ function criteria(skip: number): GuardEventSearch {
   };
 }
 
-/** the requests behind events (an operation sent for approval, or a permit used), by id */
+/** the requests behind events (access asked for from a refusal, a mode or operators change), by id */
 const requests = ref(new Map<string, GuardRequest>());
 async function loadRequests() {
   try {
@@ -198,9 +198,10 @@ const OUTCOME_TONES: Record<string, "success" | "danger" | "info" | "warning"> =
   Rejected: "danger",
   Pending: "warning",
   Expired: "info",
+  Revoked: "info",
 };
 function outcomeOf(e: GuardEvent) {
-  const id = e.requestId ?? e.permitId;
+  const id = e.requestId;
   const r = id ? requests.value.get(id) : undefined;
   if (!r) return undefined;
   let text: string;
@@ -217,6 +218,9 @@ function outcomeOf(e: GuardEvent) {
     case "Pending":
       // the action chip already says it waits for approval
       return undefined;
+    case "Revoked":
+      text = t("SECURITY_POSTURE.GUARD.OUTCOME_REVOKED");
+      break;
     default:
       text = t("SECURITY_POSTURE.GUARD.OUTCOME_EXPIRED");
   }

@@ -14,8 +14,6 @@ public static class GuardRuleParser
     public const string BuiltinPackFile = "vc-guard.yaml";
     public const string BuiltinPackId = "vc-guard";
 
-    private const int MaxLevel = (int)GuardLevel.Lockdown;
-
     private static readonly string[] _operations =
     [
         GuardOperations.UserChanging, GuardOperations.UserPassword, GuardOperations.RoleChanging, GuardOperations.ApiKeySaving,
@@ -50,7 +48,7 @@ public static class GuardRuleParser
         public string On { get; set; }
         public string When { get; set; }
         public string Severity { get; set; }
-        public Dictionary<string, string> Actions { get; set; } = [];
+        public string Protect { get; set; }
     }
 
     /// <summary>The guard rules of a pack; an empty list when the pack has no `guards:` section.</summary>
@@ -117,44 +115,24 @@ public static class GuardRuleParser
             On = item.On,
             When = item.When.Trim(),
             Severity = item.Severity,
-            Actions = ParseActions(item),
+            Protect = ParseProtect(item),
             PackId = metadata.Id,
             PackVersion = metadata.Version,
         };
     }
 
-    private static Dictionary<string, GuardAction> ParseActions(GuardRuleDocument item)
+    /// <summary>`protect: access` (default) or `protect: notify`.</summary>
+    private static GuardProtect ParseProtect(GuardRuleDocument item)
     {
-        if (item.Actions is not { Count: > 0 })
+        if (string.IsNullOrWhiteSpace(item.Protect))
         {
-            throw new InvalidOperationException($"Guard rule {item.Id} has no actions.");
+            return GuardProtect.Access;
         }
-        var actions = new Dictionary<string, GuardAction>();
-        foreach (var (key, value) in item.Actions)
+        if (Enum.TryParse<GuardProtect>(item.Protect.Trim(), ignoreCase: true, out var protect) && Enum.IsDefined(protect)
+            && !int.TryParse(item.Protect, out _))
         {
-            if (!int.TryParse(key, out var level) || level < 0 || level > MaxLevel)
-            {
-                throw new InvalidOperationException($"Guard rule {item.Id}: '{key}' is not a guard level; use 0 to 3.");
-            }
-            if (!Enum.TryParse<GuardAction>(value, ignoreCase: true, out var action) || !Enum.IsDefined(action))
-            {
-                throw new InvalidOperationException($"Guard rule {item.Id}: '{value}' is not an action; use Allow, Notify, RequireApproval or Block.");
-            }
-            actions[level.ToString(System.Globalization.CultureInfo.InvariantCulture)] = action;
+            return protect;
         }
-        return actions;
-    }
-
-    /// <summary>The rule's action at a level: the level's own, else the nearest lower level's, else Notify.</summary>
-    public static GuardAction ActionFor(GuardRule rule, GuardLevel level)
-    {
-        for (var l = (int)level; l >= 0; l--)
-        {
-            if (rule.Actions is not null && rule.Actions.TryGetValue(l.ToString(System.Globalization.CultureInfo.InvariantCulture), out var action))
-            {
-                return action;
-            }
-        }
-        return GuardAction.Notify;
+        throw new InvalidOperationException($"Guard rule {item.Id}: protect '{item.Protect}' is not known; use access or notify.");
     }
 }

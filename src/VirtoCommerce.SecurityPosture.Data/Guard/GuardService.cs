@@ -12,12 +12,13 @@ using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Models;
 using VirtoCommerce.SecurityPosture.Data.Repositories;
+using GuardSettings = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Settings.Guard;
 
 namespace VirtoCommerce.SecurityPosture.Data.Guard;
 
 /// <summary>
-/// Security Guard: decides on risky operations before they run, keeps the audit trail, and runs the four-eyes flow
-/// (request → approval by another person → one-time permit) for guarded operations and for lowering the level.
+/// Security Guard: decides on risky operations before they run, keeps the audit trail, and manages the mode, the
+/// operators and their temporary access. Everything that weakens the guard waits for a second person.
 /// </summary>
 public class GuardService(
     SecurityPostureDbContext db,
@@ -28,23 +29,23 @@ public class GuardService(
     ISecurityPostureClock clock,
     ILogger<GuardService> logger) : IGuardService
 {
-    public const string ReasonBreakGlass = "break-glass";
     public const string ReasonTrustedClient = "trusted client";
-    public const string ReasonPermit = "permit";
+    public const string ReasonAccess = "access";
+    public const string ReasonEmergencyAccess = "emergency access";
     public const string SystemActor = "Security Guard";
     public const string NumberPrefix = "GR-";
 
     /// <summary>A pending request expires after this many days.</summary>
     public const int PendingDays = 7;
+    /// <summary>Access asked for from a refusal lasts this long once approved.</summary>
+    public const int DefaultAccessHours = 1;
     private const int LastWeekDays = 7;
     private const int MaxSearchTake = 200;
-    private const string LevelTargetKey = "guard-level";
-    private const string LevelTargetName = "Guard level";
-    private const string LockdownSeverity = "high";
-    private const string CustomTargetKey = "guard-custom";
-    private const string CustomTargetName = "Custom rules";
-    private const string CustomModeKey = "customMode";
-    private const string CustomActionsKey = "customActions";
+    private const string HighSeverity = "high";
+    private const string ModeTargetKey = "guard-mode";
+    private const string ModeTargetName = "Guard mode";
+    private const string OperatorsTargetKey = "guard-operators";
+    private const string OperatorsTargetName = "Guard operators";
 
     // ---------- Evaluate ----------
 
@@ -57,74 +58,51 @@ public class GuardService(
     private async Task<GuardDecision> EvaluateCoreAsync(GuardContext context, CancellationToken cancellationToken)
     {
         var config = await settingsStore.ReadAsync();
-        var level = config.EffectiveLevel(clock.UtcNow);
-
-        if (config.IsBreakGlass(context.Actor))
+        var mode = config.Mode;
+        if (mode == GuardMode.Off || context.Operation == GuardOperations.SignIn)
         {
-            return await AllowBreakGlassAsync(context, level, cancellationToken);
-        }
-        if (level == GuardLevel.Lockdown)
-        {
-            return await StopForLockdownAsync(context, config, cancellationToken);
-        }
-        if (context.Operation == GuardOperations.SignIn)
-        {
-            return new GuardDecision { Action = GuardAction.Allow, Level = level };
+            return new GuardDecision { Action = GuardAction.Allow, Mode = mode };
         }
 
         var rule = await FindRuleAsync(context);
         if (rule is null)
         {
-            return new GuardDecision { Action = GuardAction.Allow, Level = level };
+            return new GuardDecision { Action = GuardAction.Allow, Mode = mode };
+        }
+        // Observe, a rule that only records, or a change that already happened: there is nothing to stop
+        if (mode == GuardMode.Observe || rule.Protect == GuardProtect.Notify || context.AfterTheFact)
+        {
+            return await RecordAsync(context, Decide(GuardAction.Notify, mode, rule, GuardMessages.Recorded(context, rule)), rule, null, cancellationToken);
         }
         if (config.IsTrustedClient(context.Client))
         {
-            var trusted = Decide(GuardAction.Allow, level, rule, GuardMessages.TrustedClient(context.Client));
-            return await RecordAsync(context, trusted, rule, ReasonTrustedClient, cancellationToken);
+            return await RecordAsync(context, Decide(GuardAction.Allow, mode, rule, GuardMessages.TrustedClient(context.Client)), rule, ReasonTrustedClient, cancellationToken);
+        }
+        if (!config.IsOperator(context.Actor))
+        {
+            return await RecordAsync(context, Decide(GuardAction.Block, mode, rule, GuardMessages.OnlyOperators(context)), rule, null, cancellationToken);
         }
 
-        return await ApplyRuleAsync(context, level, rule, config, cancellationToken);
-    }
-
-    /// <summary>What the rule says at the level (or in custom mode): record, ask for approval, block, or let through.</summary>
-    private async Task<GuardDecision> ApplyRuleAsync(GuardContext context, GuardLevel level, GuardRule rule, GuardConfig config, CancellationToken cancellationToken)
-    {
-        var action = config.ActionFor(rule, level);
-        if (context.AfterTheFact && action != GuardAction.Allow)
+        var group = GuardAccessGroups.Of(context.Operation);
+        var now = clock.UtcNow;
+        var access = (await ActiveAccessAsync(now, cancellationToken))
+            .FirstOrDefault(a => Contains(a.Users, context.Actor) && GuardAccessGroups.Covers(a.Groups, group));
+        if (access is not null)
         {
-            // it already happened: there is nothing to stop, only to record
-            action = GuardAction.Notify;
+            var allowed = Decide(GuardAction.Allow, mode, rule, GuardMessages.ByAccess(access.Number));
+            allowed.PermitId = access.Id;
+            allowed.RequestNumber = access.Number;
+            var reason = $"{(access.Emergency ? ReasonEmergencyAccess : ReasonAccess)} {access.Number}";
+            return await RecordAsync(context, allowed, rule, reason, cancellationToken);
         }
-        return action switch
-        {
-            GuardAction.Notify => await RecordAsync(context, Decide(GuardAction.Notify, level, rule, GuardMessages.Recorded(context, rule)), rule, null, cancellationToken),
-            GuardAction.RequireApproval => await RequireApprovalAsync(context, level, rule, cancellationToken),
-            GuardAction.Block => await RecordAsync(context, Decide(GuardAction.Block, level, rule, GuardMessages.Blocked(context, rule)), rule, null, cancellationToken),
-            _ => new GuardDecision { Action = GuardAction.Allow, Level = level, RuleId = rule.Id, RuleTitle = rule.Title },
-        };
-    }
 
-    private async Task<GuardDecision> AllowBreakGlassAsync(GuardContext context, GuardLevel level, CancellationToken cancellationToken)
-    {
-        var allow = new GuardDecision { Action = GuardAction.Allow, Level = level, Message = GuardMessages.BreakGlass(context.Actor) };
-        // sign-in is recorded only in lockdown, when only break-glass accounts can sign in
-        if (context.Operation == GuardOperations.SignIn && level != GuardLevel.Lockdown)
-        {
-            return allow;
-        }
-        var rule = context.Operation == GuardOperations.SignIn ? null : await FindRuleAsync(context);
-        allow.RuleId = rule?.Id;
-        allow.RuleTitle = rule?.Title;
-        return await RecordAsync(context, allow, rule, ReasonBreakGlass, cancellationToken);
-    }
-
-    private async Task<GuardDecision> StopForLockdownAsync(GuardContext context, GuardConfig config, CancellationToken cancellationToken)
-    {
-        var rule = context.Operation == GuardOperations.SignIn ? null : await FindRuleAsync(context);
-        var decision = context.AfterTheFact
-            ? Decide(GuardAction.Notify, GuardLevel.Lockdown, rule, GuardMessages.Recorded(context, rule))
-            : Decide(GuardAction.Block, GuardLevel.Lockdown, rule, GuardMessages.Lockdown(config.LockdownUntil));
-        return await RecordAsync(context, decision, rule, null, cancellationToken, rule?.Severity ?? LockdownSeverity);
+        var request = await FindPendingAccessAsync(context.Actor, group, now, cancellationToken)
+            ?? await CreateAccessAsync([context.Actor], [group], DefaultAccessHours, $"Asked for when Security Guard stopped: {GuardMessages.What(context)}",
+                emergency: false, context.Actor, approvedBy: null, now, cancellationToken);
+        var decision = Decide(GuardAction.RequireApproval, mode, rule, GuardMessages.NeedsAccess(context, group, request.Number));
+        decision.RequestId = request.Id;
+        decision.RequestNumber = request.Number;
+        return await RecordAsync(context, decision, rule, null, cancellationToken);
     }
 
     private async Task<GuardRule> FindRuleAsync(GuardContext context)
@@ -138,100 +116,24 @@ public class GuardService(
         return rules.FirstOrDefault(r => evaluator.Matches(r, variables));
     }
 
-    private static GuardDecision Decide(GuardAction action, GuardLevel level, GuardRule rule, string message) => new()
+    private static GuardDecision Decide(GuardAction action, GuardMode mode, GuardRule rule, string message) => new()
     {
-        Action = action, Level = level, RuleId = rule?.Id, RuleTitle = rule?.Title, Message = message,
+        Action = action, Mode = mode, RuleId = rule?.Id, RuleTitle = rule?.Title, Message = message,
     };
 
-    /// <summary>A matching permit lets the operation through once; otherwise the (new or pending) request to approve.</summary>
-    private async Task<GuardDecision> RequireApprovalAsync(GuardContext context, GuardLevel level, GuardRule rule, CancellationToken cancellationToken)
-    {
-        var now = clock.UtcNow;
-        var fingerprint = GuardFingerprint.Compute(context);
-        var candidates = await db.GuardRequests
-            .Where(x => x.Fingerprint == fingerprint && x.Kind == GuardRequestKinds.Operation
-                && (x.State == nameof(GuardRequestState.Approved) || x.State == nameof(GuardRequestState.Pending)))
-            .OrderBy(x => x.CreatedDate)
-            .ToListAsync(cancellationToken);
-        var mine = candidates.Where(x => string.Equals(x.RequestedBy, context.Actor, StringComparison.OrdinalIgnoreCase) && x.ExpiresDate > now).ToList();
-
-        var permit = mine.FirstOrDefault(x => x.State == nameof(GuardRequestState.Approved) && x.UsedDate is null);
-        if (permit is not null)
-        {
-            permit.State = nameof(GuardRequestState.Used);
-            permit.UsedDate = now;
-            permit.ModifiedBy = context.Actor;
-            permit.ModifiedDate = now;
-            await db.SaveChangesAsync(cancellationToken);
-            await PublishAsync(new GuardRequestStateChangedEvent(permit.ToModel()));
-            var allowed = Decide(GuardAction.Allow, level, rule, GuardMessages.Permit(permit.Number));
-            allowed.PermitId = permit.Id;
-            allowed.RequestNumber = permit.Number;
-            return await RecordAsync(context, allowed, rule, ReasonPermit, cancellationToken);
-        }
-
-        var request = mine.FirstOrDefault(x => x.State == nameof(GuardRequestState.Pending))
-            ?? await CreateOperationRequestAsync(context, rule, fingerprint, now, cancellationToken);
-        var decision = Decide(GuardAction.RequireApproval, level, rule, GuardMessages.NeedsApproval(context, request.Number));
-        decision.RequestId = request.Id;
-        decision.RequestNumber = request.Number;
-        return await RecordAsync(context, decision, rule, null, cancellationToken);
-    }
-
-    private async Task<GuardRequestEntity> CreateOperationRequestAsync(GuardContext context, GuardRule rule, string fingerprint, DateTime now, CancellationToken cancellationToken)
-    {
-        var request = new GuardRequest
-        {
-            Id = Guid.NewGuid().ToString("N"),
-            Number = await NextNumberAsync(cancellationToken),
-            Kind = GuardRequestKinds.Operation,
-            Operation = context.Operation,
-            RuleId = rule.Id,
-            RuleTitle = rule.Title,
-            Summary = GuardMessages.What(context),
-            TargetKey = context.TargetKey,
-            TargetName = context.TargetName,
-            Fingerprint = fingerprint,
-            RequestedBy = context.Actor,
-            Client = context.Client,
-            State = GuardRequestState.Pending,
-            ExpiresDate = now.AddDays(PendingDays),
-            Old = context.Old,
-            New = context.New,
-            CreatedBy = context.Actor,
-            CreatedDate = now,
-        };
-        var entity = new GuardRequestEntity().FromModel(request);
-        db.GuardRequests.Add(entity);
-        await db.SaveChangesAsync(cancellationToken);
-        await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
-        return entity;
-    }
-
-    /// <summary>One more than the highest number given so far (GR-0001, GR-0002, ...).</summary>
-    private async Task<string> NextNumberAsync(CancellationToken cancellationToken)
-    {
-        var numbers = await db.GuardRequests.AsNoTracking().Where(x => x.Number.StartsWith(NumberPrefix)).Select(x => x.Number).ToListAsync(cancellationToken);
-        var max = numbers
-            .Select(n => int.TryParse(n.AsSpan(NumberPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 0)
-            .DefaultIfEmpty(0)
-            .Max();
-        return $"{NumberPrefix}{max + 1:0000}";
-    }
-
     /// <summary>Stores the decision as a guard event and tells integrators about everything but a plain Allow.</summary>
-    private async Task<GuardDecision> RecordAsync(GuardContext context, GuardDecision decision, GuardRule rule, string reason, CancellationToken cancellationToken, string severity = null)
+    private async Task<GuardDecision> RecordAsync(GuardContext context, GuardDecision decision, GuardRule rule, string reason, CancellationToken cancellationToken)
     {
         var guardEvent = new GuardEvent
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = NewId(),
             CreatedDate = clock.UtcNow,
             Operation = context.Operation,
             Action = decision.Action,
-            Level = decision.Level,
+            Mode = decision.Mode,
             RuleId = decision.RuleId,
             RuleTitle = decision.RuleTitle,
-            Severity = severity ?? rule?.Severity,
+            Severity = rule?.Severity,
             Actor = context.Actor,
             Client = context.Client,
             IpAddress = context.IpAddress,
@@ -253,6 +155,25 @@ public class GuardService(
         return decision;
     }
 
+    /// <summary>An audit-trail entry of the guard's own changes: mode, operators, access.</summary>
+    private void AddAdminEvent(string operation, GuardMode mode, string actor, string targetKey, string targetName, string summary, string severity = null, string requestId = null)
+    {
+        db.GuardEvents.Add(new GuardEventEntity
+        {
+            Id = NewId(),
+            CreatedDate = clock.UtcNow,
+            Operation = operation,
+            Action = nameof(GuardAction.Notify),
+            Level = (int)mode,
+            Severity = severity,
+            Actor = actor,
+            TargetKey = GuardColumns.Truncate(targetKey, GuardColumns.Name),
+            TargetName = GuardColumns.Truncate(targetName, GuardColumns.Title),
+            Summary = GuardColumns.Truncate(summary, GuardColumns.Summary),
+            RequestId = requestId,
+        });
+    }
+
     // integrators' handlers never break the guarded operation or the approval
     private async Task PublishAsync<TEvent>(TEvent @event) where TEvent : DomainEvent
     {
@@ -266,13 +187,241 @@ public class GuardService(
         }
     }
 
+    private static string NewId() => Guid.NewGuid().ToString("N");
+
+    private static bool Contains(IEnumerable<string> names, string name) =>
+        !string.IsNullOrEmpty(name) && names.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    private static string CommentSuffix(string comment) => string.IsNullOrWhiteSpace(comment) ? string.Empty : $" Comment: {comment.Trim()}";
+
+    // ---------- Access ----------
+
+    /// <summary>The access a request of kind access describes.</summary>
+    public static GuardAccess ToAccess(GuardRequest request)
+    {
+        var values = request.New ?? new Dictionary<string, object>();
+        return new GuardAccess
+        {
+            Id = request.Id,
+            Number = request.Number,
+            Users = Strings(values, GuardRequestKeys.Users),
+            Groups = Strings(values, GuardRequestKeys.Groups),
+            Hours = values.TryGetValue(GuardRequestKeys.Hours, out var hours) ? Convert.ToInt32(hours, CultureInfo.InvariantCulture) : DefaultAccessHours,
+            Emergency = values.TryGetValue(GuardRequestKeys.Emergency, out var emergency) && emergency is true,
+            State = request.State,
+            RequestedBy = request.RequestedBy,
+            GivenBy = request.DecidedBy,
+            GivenDate = request.DecidedDate,
+            Until = request.State == GuardRequestState.Approved ? request.ExpiresDate : null,
+            Reason = request.Comment,
+        };
+    }
+
+    internal static IList<string> Strings(IDictionary<string, object> values, string key) =>
+        values.TryGetValue(key, out var value) && value is System.Collections.IEnumerable items and not string
+            ? items.Cast<object>().Select(x => Convert.ToString(x, CultureInfo.InvariantCulture)).Where(x => !string.IsNullOrEmpty(x)).ToList()
+            : [];
+
+    private async Task<List<GuardAccess>> ActiveAccessAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        var entities = await db.GuardRequests.AsNoTracking()
+            .Where(x => x.Kind == GuardRequestKinds.Access && x.State == nameof(GuardRequestState.Approved) && x.ExpiresDate > now)
+            .OrderBy(x => x.ExpiresDate)
+            .ToListAsync(cancellationToken);
+        return entities.Select(x => ToAccess(x.ToModel())).ToList();
+    }
+
+    /// <summary>The actor's own pending request for access to the group, to reuse instead of asking again.</summary>
+    private async Task<GuardRequestEntity> FindPendingAccessAsync(string actor, string group, DateTime now, CancellationToken cancellationToken)
+    {
+        var pending = await db.GuardRequests.AsNoTracking()
+            .Where(x => x.Kind == GuardRequestKinds.Access && x.State == nameof(GuardRequestState.Pending) && x.RequestedBy == actor && x.ExpiresDate > now)
+            .OrderBy(x => x.CreatedDate)
+            .ToListAsync(cancellationToken);
+        return pending.FirstOrDefault(x =>
+        {
+            var access = ToAccess(x.ToModel());
+            return access.Users.Count == 1 && Contains(access.Users, actor) && GuardAccessGroups.Covers(access.Groups, group);
+        });
+    }
+
+    private async Task<GuardRequestEntity> CreateAccessAsync(IList<string> users, IList<string> groups, int hours, string reason, bool emergency,
+        string actor, string approvedBy, DateTime now, CancellationToken cancellationToken)
+    {
+        var approved = approvedBy is not null;
+        var model = new GuardRequest
+        {
+            Id = NewId(),
+            Number = await NextNumberAsync(cancellationToken),
+            Kind = GuardRequestKinds.Access,
+            Operation = GuardOperations.AccessChanging,
+            Summary = GuardColumns.Truncate((emergency ? "Emergency " : string.Empty) + GuardMessages.Access(users, groups, hours), GuardColumns.Summary),
+            TargetKey = GuardColumns.Truncate(string.Join(",", users), GuardColumns.Name),
+            TargetName = GuardColumns.Truncate(GuardMessages.GroupNames(groups), GuardColumns.Title),
+            RequestedBy = actor,
+            State = approved ? GuardRequestState.Approved : GuardRequestState.Pending,
+            DecidedBy = approvedBy,
+            DecidedDate = approved ? now : null,
+            Comment = GuardColumns.Truncate(reason?.Trim(), GuardColumns.Comment),
+            ExpiresDate = approved ? now.AddHours(hours) : now.AddDays(PendingDays),
+            New = new Dictionary<string, object>
+            {
+                [GuardRequestKeys.Users] = users.ToList(),
+                [GuardRequestKeys.Groups] = groups.ToList(),
+                [GuardRequestKeys.Hours] = hours,
+                [GuardRequestKeys.Emergency] = emergency,
+            },
+            CreatedBy = actor,
+            CreatedDate = now,
+        };
+        var entity = new GuardRequestEntity().FromModel(model);
+        db.GuardRequests.Add(entity);
+        if (approved)
+        {
+            AddAdminEvent(GuardOperations.AccessChanging, GuardMode.Protect, actor, model.TargetKey, model.TargetName,
+                $"{model.Summary}, until {GuardMessages.Format(model.ExpiresDate.Value)} ({model.Number}). Reason: {model.Comment}",
+                emergency ? HighSeverity : null, model.Id);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
+        return entity;
+    }
+
+    public Task<GuardRequest> GiveAccessAsync(GuardAccessRequest request, string actor, bool canGive)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (string.IsNullOrEmpty(actor))
+        {
+            throw new InvalidOperationException("Sign in to ask for access.");
+        }
+        return GiveAccessCoreAsync(request, actor, canGive);
+    }
+
+    private async Task<GuardRequest> GiveAccessCoreAsync(GuardAccessRequest request, string actor, bool canGive)
+    {
+        var config = await settingsStore.ReadAsync();
+        var users = Normalize(request.Users);
+        var groups = Normalize(request.Groups).Select(g => g.ToLowerInvariant()).ToList();
+        if (users.Count == 0)
+        {
+            throw new InvalidOperationException("Name at least one operator.");
+        }
+        if (groups.Count == 0)
+        {
+            throw new InvalidOperationException("Choose what the access is for.");
+        }
+        if (groups.FirstOrDefault(g => !GuardAccessGroups.IsKnown(g)) is { } unknown)
+        {
+            throw new InvalidOperationException($"'{unknown}' is not a group; use {GuardAccessGroups.All}, {string.Join(", ", GuardAccessGroups.Groups)}.");
+        }
+        if (groups.Contains(GuardAccessGroups.All))
+        {
+            groups = [GuardAccessGroups.All];
+        }
+        if (users.FirstOrDefault(u => !config.IsOperator(u)) is { } notOperator)
+        {
+            throw new InvalidOperationException($"{notOperator} is not an operator of Security Guard; add them to the operators first.");
+        }
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            throw new InvalidOperationException("Say why the access is needed.");
+        }
+        var now = clock.UtcNow;
+
+        if (request.Emergency)
+        {
+            if (users.Count != 1 || !Contains(users, actor))
+            {
+                throw new InvalidOperationException("Emergency access is only for yourself.");
+            }
+            var emergency = await CreateAccessAsync(users, groups, GuardSettings.MaxEmergencyHours, request.Reason, emergency: true, actor, approvedBy: actor, now, CancellationToken.None);
+            return emergency.ToModel();
+        }
+
+        if (request.Hours < 1 || request.Hours > GuardSettings.MaxAccessHours)
+        {
+            throw new InvalidOperationException($"Access lasts from 1 to {GuardSettings.MaxAccessHours} hours.");
+        }
+        if (Contains(users, actor))
+        {
+            // access for yourself always waits for another person
+            var pending = await CreateAccessAsync(users, groups, request.Hours, request.Reason, emergency: false, actor, approvedBy: null, now, CancellationToken.None);
+            return pending.ToModel();
+        }
+        if (!canGive)
+        {
+            throw new InvalidOperationException("Only a security officer can give access to other people; ask for access for yourself.");
+        }
+        var given = await CreateAccessAsync(users, groups, request.Hours, request.Reason, emergency: false, actor, approvedBy: actor, now, CancellationToken.None);
+        return given.ToModel();
+    }
+
+    private static List<string> Normalize(IEnumerable<string> values) =>
+        (values ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    public async Task<GuardRequest> RevokeAccessAsync(string id, string actor, string comment)
+    {
+        var entity = await db.GuardRequests.FirstOrDefaultAsync(x => x.Id == id && x.Kind == GuardRequestKinds.Access)
+            ?? throw new InvalidOperationException("Access not found.");
+        if (entity.State is not (nameof(GuardRequestState.Approved) or nameof(GuardRequestState.Pending)))
+        {
+            throw new InvalidOperationException($"{entity.Number} is {entity.State}; only active access or a pending request can be revoked.");
+        }
+        var now = clock.UtcNow;
+        entity.State = nameof(GuardRequestState.Revoked);
+        entity.ModifiedBy = actor;
+        entity.ModifiedDate = now;
+        AddAdminEvent(GuardOperations.AccessChanging, GuardMode.Protect, actor, entity.TargetKey, entity.TargetName,
+            $"{actor} revoked {entity.Number}: {entity.Summary}.{CommentSuffix(comment)}", requestId: entity.Id);
+        await db.SaveChangesAsync();
+        var model = entity.ToModel();
+        await PublishAsync(new GuardRequestStateChangedEvent(model));
+        return model;
+    }
+
+    public async Task<GuardEmergencyResult> EmergencyStopAsync(string actor, string comment)
+    {
+        var now = clock.UtcNow;
+        var open = await db.GuardRequests
+            .Where(x => x.Kind == GuardRequestKinds.Access
+                && (x.State == nameof(GuardRequestState.Approved) || x.State == nameof(GuardRequestState.Pending)) && x.ExpiresDate > now)
+            .ToListAsync();
+        var result = new GuardEmergencyResult();
+        foreach (var entity in open)
+        {
+            if (entity.State == nameof(GuardRequestState.Approved))
+            {
+                entity.State = nameof(GuardRequestState.Revoked);
+                result.AccessRevoked++;
+            }
+            else
+            {
+                entity.State = nameof(GuardRequestState.Rejected);
+                entity.DecidedBy = actor;
+                entity.DecidedDate = now;
+                result.RequestsRejected++;
+            }
+            entity.ModifiedBy = actor;
+            entity.ModifiedDate = now;
+        }
+        var config = await settingsStore.ReadAsync();
+        AddAdminEvent(GuardOperations.AccessChanging, config.Mode, actor, "guard-emergency", "Emergency stop",
+            $"{actor} stopped everything: {result.AccessRevoked} access revoked, {result.RequestsRejected} access requests rejected.{CommentSuffix(comment)}",
+            HighSeverity);
+        await db.SaveChangesAsync();
+        foreach (var entity in open)
+        {
+            await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
+        }
+        return result;
+    }
+
     // ---------- Status and rules ----------
 
     public async Task<GuardStatus> GetStatusAsync()
     {
         var config = await settingsStore.ReadAsync();
         var now = clock.UtcNow;
-        var level = config.EffectiveLevel(now);
         var since = now.AddDays(-LastWeekDays);
         var counts = await db.GuardEvents.AsNoTracking().Where(x => x.CreatedDate >= since)
             .GroupBy(x => x.Action).Select(g => new { Action = g.Key, Count = g.Count() }).ToListAsync();
@@ -287,128 +436,100 @@ public class GuardService(
             .GroupBy(x => x.RuleId).Select(g => new GuardRuleCount { RuleId = g.Key, Count = g.Count() }).ToListAsync();
         return new GuardStatus
         {
-            Level = level,
-            LockdownUntil = level == GuardLevel.Lockdown ? config.LockdownUntil : null,
-            BreakGlassUsers = config.BreakGlassUsers,
+            Mode = config.Mode,
+            Operators = config.Operators,
             TrustedClients = config.TrustedClients,
-            PermitMinutes = config.PermitMinutes,
+            ActiveAccess = await ActiveAccessAsync(now, CancellationToken.None),
             Rules = await GetRulesAsync(),
             PendingRequests = pending.Count,
             LastWeek = lastWeek,
-            PendingLevelRequest = pending.Where(x => x.Kind == GuardRequestKinds.LowerLevel).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
-            CustomMode = config.CustomMode && level != GuardLevel.Lockdown,
-            CustomActions = config.CustomActions.Select(x => new GuardRuleAction { RuleId = x.Key, Action = x.Value }).ToList(),
-            PendingCustomRequest = pending.Where(x => x.Kind == GuardRequestKinds.CustomRules).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
+            PendingModeRequest = pending.Where(x => x.Kind == GuardRequestKinds.LowerMode).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
+            PendingOperatorRequest = pending.Where(x => x.Kind == GuardRequestKinds.Operators).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
             LastWeekByRule = byRule,
         };
     }
 
     public Task<IList<GuardRule>> GetRulesAsync() => ruleProvider.GetRulesAsync();
 
-    // ---------- Level ----------
+    // ---------- Mode ----------
 
-    public Task<GuardStatus> SetLevelAsync(GuardLevelRequest request, string actor)
+    public Task<GuardStatus> SetModeAsync(GuardModeRequest request, string actor)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!Enum.IsDefined(request.Level))
+        if (!Enum.IsDefined(request.Mode))
         {
-            throw new InvalidOperationException("The guard level must be 0 (Observe), 1 (Guarded), 2 (Strict) or 3 (Lockdown).");
+            throw new InvalidOperationException("The guard mode must be Off, Observe or Protect.");
         }
-        return SetLevelCoreAsync(request, actor);
+        return SetModeCoreAsync(request, actor);
     }
 
-    private async Task<GuardStatus> SetLevelCoreAsync(GuardLevelRequest request, string actor)
+    private async Task<GuardStatus> SetModeCoreAsync(GuardModeRequest request, string actor)
     {
         var config = await settingsStore.ReadAsync();
-        var current = config.EffectiveLevel(clock.UtcNow);
-        if (config.CustomMode && request.Level != GuardLevel.Lockdown)
+        var current = config.Mode;
+        if (request.Mode == current)
         {
-            await LeaveCustomAsync(request, config, current, actor);
             return await GetStatusAsync();
         }
-        if (request.Level > current)
+        if (current == GuardMode.Protect)
         {
-            await RaiseAsync(request, current, config, actor);
+            await RequestLowerAsync(request, actor);
+            return await GetStatusAsync();
         }
-        else if (request.Level < current)
+        if (request.Mode > current)
         {
-            if (current == GuardLevel.Lockdown && config.IsBreakGlass(actor))
-            {
-                await ApplyLevelAsync(current, request.Level, null, actor, $"{actor} (break-glass) ended the lockdown.");
-            }
-            else
-            {
-                await RequestLowerAsync(request, current, actor);
-            }
+            await ExpireStaleAsync(GuardRequestKinds.LowerMode, $"The mode was raised to {request.Mode} after this request.", actor);
         }
+        await ApplyModeAsync(current, request.Mode, actor, $"{actor} changed the mode.{CommentSuffix(request.Comment)}");
         return await GetStatusAsync();
     }
 
-    private async Task RaiseAsync(GuardLevelRequest request, GuardLevel current, GuardConfig config, string actor)
+    private async Task ExpireStaleAsync(string kind, string comment, string actor)
     {
-        DateTime? until = null;
-        if (request.Level == GuardLevel.Lockdown)
-        {
-            if (config.BreakGlassUsers.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "Lockdown needs at least one break-glass account (setting SecurityPosture.Guard.BreakGlassUsers); otherwise nobody could sign in.");
-            }
-            var hours = request.Hours ?? config.LockdownHours;
-            if (hours <= 0)
-            {
-                throw new InvalidOperationException("Give the lockdown a length of at least one hour.");
-            }
-            until = clock.UtcNow.AddHours(hours);
-        }
-        // a pending request to lower the level was made before the raise; approving it now would undo the raise
         var now = clock.UtcNow;
-        var stale = await db.GuardRequests
-            .Where(x => x.Kind == GuardRequestKinds.LowerLevel && x.State == nameof(GuardRequestState.Pending)).ToListAsync();
+        var stale = await db.GuardRequests.Where(x => x.Kind == kind && x.State == nameof(GuardRequestState.Pending)).ToListAsync();
         foreach (var entity in stale)
         {
             entity.State = nameof(GuardRequestState.Expired);
-            entity.Comment = $"The level was raised to {GuardMessages.LevelName(request.Level)} after this request.";
+            entity.Comment = comment;
             entity.ModifiedBy = actor;
             entity.ModifiedDate = now;
         }
-        var note = until is null ? string.Empty : $" Lockdown ends on its own at {GuardMessages.Format(until.Value)}.";
-        await ApplyLevelAsync(current, request.Level, until, actor, $"{actor} raised the guard level.{note}{CommentSuffix(request.Comment)}");
+        await db.SaveChangesAsync();
         foreach (var entity in stale)
         {
             await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
         }
     }
 
-    private async Task RequestLowerAsync(GuardLevelRequest request, GuardLevel current, string actor)
+    private async Task RequestLowerAsync(GuardModeRequest request, string actor)
     {
         var now = clock.UtcNow;
         var pending = await db.GuardRequests.AsNoTracking()
-            .Where(x => x.Kind == GuardRequestKinds.LowerLevel && x.State == nameof(GuardRequestState.Pending) && x.ExpiresDate > now)
+            .Where(x => x.Kind == GuardRequestKinds.LowerMode && x.State == nameof(GuardRequestState.Pending) && x.ExpiresDate > now)
             .OrderByDescending(x => x.CreatedDate).FirstOrDefaultAsync();
         if (pending is not null)
         {
-            if (pending.Level == (int)request.Level && string.Equals(pending.RequestedBy, actor, StringComparison.OrdinalIgnoreCase))
+            if (pending.Level == (int)request.Mode && string.Equals(pending.RequestedBy, actor, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
-            throw new InvalidOperationException(
-                $"{pending.Number} already asks to lower the level to {GuardMessages.LevelName((GuardLevel)(pending.Level ?? 0))}; approve or reject it first.");
+            throw new InvalidOperationException($"{pending.Number} already asks to leave Protect; approve or reject it first.");
         }
         var model = new GuardRequest
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = NewId(),
             Number = await NextNumberAsync(CancellationToken.None),
-            Kind = GuardRequestKinds.LowerLevel,
-            Operation = GuardOperations.LevelChanging,
-            Summary = $"Lower the guard level from {GuardMessages.LevelName(current)} to {GuardMessages.LevelName(request.Level)}",
-            TargetKey = LevelTargetKey,
-            TargetName = LevelTargetName,
+            Kind = GuardRequestKinds.LowerMode,
+            Operation = GuardOperations.ModeChanging,
+            Summary = $"Change the guard mode from Protect to {request.Mode}",
+            TargetKey = ModeTargetKey,
+            TargetName = ModeTargetName,
             RequestedBy = actor,
             State = GuardRequestState.Pending,
             Comment = request.Comment,
             ExpiresDate = now.AddDays(PendingDays),
-            Level = request.Level,
+            Mode = request.Mode,
             CreatedBy = actor,
             CreatedDate = now,
         };
@@ -418,165 +539,118 @@ public class GuardService(
         await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
     }
 
-    /// <summary>From custom mode to a level: at once when no rule gets weaker, otherwise a request for a second person.</summary>
-    private async Task LeaveCustomAsync(GuardLevelRequest request, GuardConfig config, GuardLevel current, string actor)
+    /// <summary>Writes the mode and records the change in the audit trail.</summary>
+    private async Task ApplyModeAsync(GuardMode from, GuardMode to, string actor, string summary)
     {
-        var rules = await GetRulesAsync();
-        var weaker = rules.Any(r => Strength(GuardRuleParser.ActionFor(r, request.Level)) < Strength(config.ActionFor(r, current)));
-        if (weaker)
-        {
-            await RequestLowerAsync(request, current, actor);
-            return;
-        }
-        await ApplyLevelAsync(current, request.Level, null, actor, $"{actor} left the custom rules.{CommentSuffix(request.Comment)}");
+        await settingsStore.WriteModeAsync(to);
+        AddAdminEvent(GuardOperations.ModeChanging, to, actor, ModeTargetKey, ModeTargetName, $"Guard mode {from} → {to}. {summary}",
+            to < from ? HighSeverity : null);
+        await db.SaveChangesAsync();
     }
 
-    // ---------- Custom rules ----------
+    // ---------- Operators ----------
 
-    /// <summary>How strict an action is: a lower number lets more through.</summary>
-    internal static int Strength(GuardAction action) => action switch
-    {
-        GuardAction.Block => 3,
-        GuardAction.RequireApproval => 2,
-        GuardAction.Notify => 1,
-        _ => 0,
-    };
-
-    public Task<GuardStatus> SetCustomAsync(GuardCustomRequest request, string actor)
+    public Task<GuardStatus> SetOperatorsAsync(GuardOperatorsRequest request, string actor)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return SetCustomCoreAsync(request, actor);
+        return SetOperatorsCoreAsync(request, actor);
     }
 
-    private async Task<GuardStatus> SetCustomCoreAsync(GuardCustomRequest request, string actor)
+    private async Task<GuardStatus> SetOperatorsCoreAsync(GuardOperatorsRequest request, string actor)
     {
         var config = await settingsStore.ReadAsync();
-        var level = config.EffectiveLevel(clock.UtcNow);
-        var rules = await GetRulesAsync();
-        // only actions for rules that exist, and not Allow: a rule always at least records
-        var proposed = (request.Actions ?? [])
-            .Where(x => x is not null && rules.Any(r => string.Equals(r.Id, x.RuleId, StringComparison.OrdinalIgnoreCase)) && x.Action != GuardAction.Allow)
-            .GroupBy(x => x.RuleId, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => rules.First(r => string.Equals(r.Id, g.Key, StringComparison.OrdinalIgnoreCase)).Id, g => g.Last().Action, StringComparer.OrdinalIgnoreCase);
-        var changes = CustomChanges(config, level, rules, request.Enabled, proposed);
-        // leaving Strict or Lockdown also drops the rate limits and the lockdown itself
-        var weaker = changes.Any(c => Strength(c.After) < Strength(c.Before)) || (request.Enabled && level >= GuardLevel.Strict);
-        if (weaker && !(level == GuardLevel.Lockdown && config.IsBreakGlass(actor)))
+        var current = config.Operators.ToList();
+        var remove = Normalize(request.Remove).Where(u => Contains(current, u)).ToList();
+        var add = Normalize(request.Add).Where(u => !Contains(current, u) && !Contains(remove, u)).ToList();
+        if (remove.Count == 0 && add.Count == 0)
         {
-            await RequestCustomAsync(request, proposed, changes, config.CustomMode, actor);
+            return await GetStatusAsync();
         }
-        else
+
+        if (remove.Count > 0)
         {
-            await ApplyCustomAsync(level, request.Enabled, proposed, changes, actor, $"{actor} changed the custom rules.{CommentSuffix(request.Comment)}");
+            var left = current.Where(u => !Contains(remove, u)).ToList();
+            await settingsStore.WriteOperatorsAsync(left);
+            await TakeOutOfAccessAsync(remove, actor);
+            AddAdminEvent(GuardOperations.OperatorsChanging, config.Mode, actor, OperatorsTargetKey, OperatorsTargetName,
+                $"{actor} removed the operators {string.Join(", ", remove)}.{CommentSuffix(request.Comment)}");
+            await db.SaveChangesAsync();
+        }
+
+        if (add.Count > 0)
+        {
+            if (current.Count == 0)
+            {
+                // the first operators: before them nobody could ever get access, so there is nobody to ask
+                await settingsStore.WriteOperatorsAsync(add);
+                AddAdminEvent(GuardOperations.OperatorsChanging, config.Mode, actor, OperatorsTargetKey, OperatorsTargetName,
+                    $"{actor} named the first operators {string.Join(", ", add)}.{CommentSuffix(request.Comment)}", HighSeverity);
+                await db.SaveChangesAsync();
+            }
+            else
+            {
+                await RequestOperatorsAsync(add, request.Comment, actor);
+            }
         }
         return await GetStatusAsync();
     }
 
-    private sealed record CustomChange(GuardRule Rule, GuardAction Before, GuardAction After);
-
-    /// <summary>The rules whose action would change, before and after.</summary>
-    private static List<CustomChange> CustomChanges(GuardConfig config, GuardLevel level, IList<GuardRule> rules, bool enabled, IDictionary<string, GuardAction> proposed)
+    /// <summary>Removed operators lose their access: they are taken out of it, and access left with nobody is revoked.</summary>
+    private async Task TakeOutOfAccessAsync(IList<string> removed, string actor)
     {
-        var result = new List<CustomChange>();
-        foreach (var rule in rules)
-        {
-            var before = config.ActionFor(rule, level);
-            var after = enabled && proposed.TryGetValue(rule.Id, out var chosen) ? chosen : GuardRuleParser.ActionFor(rule, GuardLevel.Guarded);
-            if (before != after)
-            {
-                result.Add(new CustomChange(rule, before, after));
-            }
-        }
-        return result;
-    }
-
-    private static string DescribeChanges(bool enabled, IList<CustomChange> changes)
-    {
-        var head = enabled ? "Custom rules" : "Custom rules off";
-        return changes.Count == 0 ? head : $"{head}: {string.Join("; ", changes.Select(c => $"{c.Rule.Id} {ActionWord(c.Before)} → {ActionWord(c.After)}"))}";
-    }
-
-    /// <summary>The word the Guard screen uses for an action.</summary>
-    internal static string ActionWord(GuardAction action) => action switch
-    {
-        GuardAction.Block => "Block",
-        GuardAction.RequireApproval => "Approval",
-        GuardAction.Notify => "Record",
-        _ => "Allow",
-    };
-
-    private async Task ApplyCustomAsync(GuardLevel level, bool enabled, IDictionary<string, GuardAction> proposed, IList<CustomChange> changes, string actor, string summary)
-    {
-        if (level != GuardLevel.Guarded)
-        {
-            await settingsStore.WriteLevelAsync(GuardLevel.Guarded, null, keepCustomMode: true);
-        }
-        await settingsStore.WriteCustomAsync(enabled, proposed);
-        // a pending request to weaken the rules was made before this change; approving it later would undo it
         var now = clock.UtcNow;
-        var stale = await db.GuardRequests
-            .Where(x => x.Kind == GuardRequestKinds.CustomRules && x.State == nameof(GuardRequestState.Pending)).ToListAsync();
-        foreach (var entity in stale)
+        var open = await db.GuardRequests
+            .Where(x => x.Kind == GuardRequestKinds.Access
+                && (x.State == nameof(GuardRequestState.Approved) || x.State == nameof(GuardRequestState.Pending)))
+            .ToListAsync();
+        foreach (var entity in open)
         {
-            entity.State = nameof(GuardRequestState.Expired);
-            entity.Comment = "The custom rules were changed after this request.";
+            var model = entity.ToModel();
+            var users = Strings(model.New ?? new Dictionary<string, object>(), GuardRequestKeys.Users);
+            if (!users.Any(u => Contains(removed, u)))
+            {
+                continue;
+            }
+            var left = users.Where(u => !Contains(removed, u)).ToList();
+            if (left.Count == 0)
+            {
+                entity.State = nameof(GuardRequestState.Revoked);
+            }
+            else
+            {
+                model.New[GuardRequestKeys.Users] = left;
+                entity.NewJson = Json.Write(model.New);
+                entity.TargetKey = GuardColumns.Truncate(string.Join(",", left), GuardColumns.Name);
+            }
             entity.ModifiedBy = actor;
             entity.ModifiedDate = now;
         }
-        db.GuardEvents.Add(new GuardEventEntity
-        {
-            Id = Guid.NewGuid().ToString("N"),
-            CreatedDate = now,
-            Operation = GuardOperations.LevelChanging,
-            Action = nameof(GuardAction.Notify),
-            Level = (int)GuardLevel.Guarded,
-            Severity = changes.Any(c => Strength(c.After) < Strength(c.Before)) ? LockdownSeverity : null,
-            Actor = actor,
-            TargetKey = CustomTargetKey,
-            TargetName = CustomTargetName,
-            Summary = GuardColumns.Truncate($"{DescribeChanges(enabled, changes)}. {summary}", GuardColumns.Summary),
-        });
-        await db.SaveChangesAsync();
-        foreach (var entity in stale)
-        {
-            await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
-        }
     }
 
-    private async Task RequestCustomAsync(GuardCustomRequest request, IDictionary<string, GuardAction> proposed, IList<CustomChange> changes, bool wasCustom, string actor)
+    private async Task RequestOperatorsAsync(IList<string> add, string comment, string actor)
     {
         var now = clock.UtcNow;
         var pending = await db.GuardRequests.AsNoTracking()
-            .Where(x => x.Kind == GuardRequestKinds.CustomRules && x.State == nameof(GuardRequestState.Pending) && x.ExpiresDate > now)
-            .OrderByDescending(x => x.CreatedDate).FirstOrDefaultAsync();
+            .Where(x => x.Kind == GuardRequestKinds.Operators && x.State == nameof(GuardRequestState.Pending) && x.ExpiresDate > now)
+            .FirstOrDefaultAsync();
         if (pending is not null)
         {
-            throw new InvalidOperationException($"{pending.Number} already asks to change the custom rules; approve or reject it first.");
+            throw new InvalidOperationException($"{pending.Number} already asks to add operators; approve or reject it first.");
         }
-        // before and after per changed rule, so the approver sees what each rule will do
-        var old = new Dictionary<string, object> { [CustomModeKey] = wasCustom };
-        var @new = new Dictionary<string, object> { [CustomModeKey] = request.Enabled };
-        foreach (var c in changes)
-        {
-            old[c.Rule.Id] = c.Before.ToString();
-            @new[c.Rule.Id] = c.After.ToString();
-        }
-        @new[CustomActionsKey] = GuardSettingsStore.FormatActions(proposed);
         var model = new GuardRequest
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = NewId(),
             Number = await NextNumberAsync(CancellationToken.None),
-            Kind = GuardRequestKinds.CustomRules,
-            Operation = GuardOperations.LevelChanging,
-            Summary = GuardColumns.Truncate(DescribeChanges(request.Enabled, changes), GuardColumns.Summary),
-            TargetKey = CustomTargetKey,
-            TargetName = CustomTargetName,
+            Kind = GuardRequestKinds.Operators,
+            Operation = GuardOperations.OperatorsChanging,
+            Summary = GuardColumns.Truncate($"Add the operators {string.Join(", ", add)}", GuardColumns.Summary),
+            TargetKey = OperatorsTargetKey,
+            TargetName = OperatorsTargetName,
             RequestedBy = actor,
             State = GuardRequestState.Pending,
-            Comment = request.Comment,
+            Comment = comment,
             ExpiresDate = now.AddDays(PendingDays),
-            Old = old,
-            New = @new,
+            New = new Dictionary<string, object> { [GuardRequestKeys.Add] = add.ToList() },
             CreatedBy = actor,
             CreatedDate = now,
         };
@@ -586,27 +660,18 @@ public class GuardService(
         await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
     }
 
-    /// <summary>Writes the level (and the lockdown end) and records the change in the audit trail.</summary>
-    private async Task ApplyLevelAsync(GuardLevel from, GuardLevel to, DateTime? lockdownUntil, string actor, string summary)
+    /// <summary>One more than the highest number given so far (GR-0001, GR-0002, ...).</summary>
+    private async Task<string> NextNumberAsync(CancellationToken cancellationToken)
     {
-        await settingsStore.WriteLevelAsync(to, to == GuardLevel.Lockdown ? lockdownUntil : null);
-        db.GuardEvents.Add(new GuardEventEntity
-        {
-            Id = Guid.NewGuid().ToString("N"),
-            CreatedDate = clock.UtcNow,
-            Operation = GuardOperations.LevelChanging,
-            Action = nameof(GuardAction.Notify),
-            Level = (int)to,
-            Severity = to < from ? LockdownSeverity : null,
-            Actor = actor,
-            TargetKey = LevelTargetKey,
-            TargetName = LevelTargetName,
-            Summary = GuardColumns.Truncate($"Guard level {GuardMessages.LevelName(from)} → {GuardMessages.LevelName(to)}. {summary}", GuardColumns.Summary),
-        });
-        await db.SaveChangesAsync();
+        var numbers = await db.GuardRequests.AsNoTracking().Where(x => x.Number.StartsWith(NumberPrefix)).Select(x => x.Number).ToListAsync(cancellationToken);
+        // requests added in this unit of work and not saved yet count too
+        numbers.AddRange(db.GuardRequests.Local.Select(x => x.Number).Where(n => n?.StartsWith(NumberPrefix, StringComparison.Ordinal) == true));
+        var max = numbers
+            .Select(n => int.TryParse(n.AsSpan(NumberPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var v) ? v : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        return $"{NumberPrefix}{max + 1:0000}";
     }
-
-    private static string CommentSuffix(string comment) => string.IsNullOrWhiteSpace(comment) ? string.Empty : $" Comment: {comment.Trim()}";
 
     // ---------- Approvals ----------
 
@@ -619,48 +684,39 @@ public class GuardService(
         entity.DecidedDate = now;
         entity.ModifiedBy = approver;
         entity.ModifiedDate = now;
-        if (!string.IsNullOrWhiteSpace(comment))
+        var note = $"{approver} approved {entity.Number} of {entity.RequestedBy}.{CommentSuffix(comment)}";
+        var config = await settingsStore.ReadAsync();
+        switch (entity.Kind)
         {
-            entity.Comment = GuardColumns.Truncate(comment.Trim(), GuardColumns.Comment);
-        }
-        if (entity.Kind == GuardRequestKinds.LowerLevel)
-        {
-            var config = await settingsStore.ReadAsync();
-            var to = (GuardLevel)(entity.Level ?? (int)config.Level);
-            entity.UsedDate = now;
-            entity.ExpiresDate = null;
-            await ApplyLevelAsync(config.EffectiveLevel(now), to, null, approver,
-                $"{approver} approved {entity.Number} of {entity.RequestedBy}.{CommentSuffix(comment)}");
-        }
-        else if (entity.Kind == GuardRequestKinds.CustomRules)
-        {
-            await ApplyApprovedCustomAsync(entity, approver, comment, now);
-        }
-        else
-        {
-            var config = await settingsStore.ReadAsync();
-            entity.ExpiresDate = now.AddMinutes(config.PermitMinutes);
-            await db.SaveChangesAsync();
+            case GuardRequestKinds.LowerMode:
+                entity.UsedDate = now;
+                entity.ExpiresDate = null;
+                await db.SaveChangesAsync();
+                await ApplyModeAsync(config.Mode, (GuardMode)(entity.Level ?? (int)GuardMode.Observe), approver, note);
+                break;
+            case GuardRequestKinds.Operators:
+                var add = Strings(entity.ToModel().New ?? new Dictionary<string, object>(), GuardRequestKeys.Add);
+                entity.UsedDate = now;
+                entity.ExpiresDate = null;
+                await settingsStore.WriteOperatorsAsync(config.Operators.Concat(add));
+                AddAdminEvent(GuardOperations.OperatorsChanging, config.Mode, approver, OperatorsTargetKey, OperatorsTargetName,
+                    $"Operators added: {string.Join(", ", add)}. {note}", requestId: entity.Id);
+                await db.SaveChangesAsync();
+                break;
+            case GuardRequestKinds.Access:
+                var access = ToAccess(entity.ToModel());
+                entity.ExpiresDate = now.AddHours(Math.Clamp(access.Hours, 1, GuardSettings.MaxAccessHours));
+                AddAdminEvent(GuardOperations.AccessChanging, config.Mode, approver, entity.TargetKey, entity.TargetName,
+                    $"{entity.Summary}, until {GuardMessages.Format(entity.ExpiresDate.Value)}. {note}", requestId: entity.Id);
+                await db.SaveChangesAsync();
+                break;
+            default:
+                await db.SaveChangesAsync();
+                break;
         }
         var model = entity.ToModel();
         await PublishAsync(new GuardRequestStateChangedEvent(model));
         return model;
-    }
-
-    private async Task ApplyApprovedCustomAsync(GuardRequestEntity entity, string approver, string comment, DateTime now)
-    {
-        var request = entity.ToModel();
-        var enabled = request.New?.TryGetValue(CustomModeKey, out var mode) == true && mode is bool on && on;
-        var proposed = GuardSettingsStore.ParseActions(request.New?.TryGetValue(CustomActionsKey, out var actions) == true ? actions : null);
-        var config = await settingsStore.ReadAsync();
-        var level = config.EffectiveLevel(now);
-        var changes = CustomChanges(config, level, await GetRulesAsync(), enabled, proposed);
-        entity.UsedDate = now;
-        entity.ExpiresDate = null;
-        // the approved request itself must not be expired as stale
-        entity.State = nameof(GuardRequestState.Approved);
-        await db.SaveChangesAsync();
-        await ApplyCustomAsync(level, enabled, proposed, changes, approver, $"{approver} approved {entity.Number} of {entity.RequestedBy}.{CommentSuffix(comment)}");
     }
 
     public async Task<GuardRequest> RejectAsync(string requestId, string approver, string comment)
@@ -682,7 +738,10 @@ public class GuardService(
         return model;
     }
 
-    /// <summary>The request, if it is pending, not expired and decided by another person than the requester.</summary>
+    /// <summary>
+    /// The request, if it is pending, not expired and decided by another person than the requester and than the people
+    /// it gives access to or makes operators.
+    /// </summary>
     private async Task<GuardRequestEntity> GetPendingForDecisionAsync(string requestId, string decider, string verb)
     {
         var entity = await db.GuardRequests.FirstOrDefaultAsync(x => x.Id == requestId)
@@ -695,11 +754,17 @@ public class GuardService(
         {
             entity.State = nameof(GuardRequestState.Expired);
             await db.SaveChangesAsync();
-            throw new InvalidOperationException($"{entity.Number} has expired; repeat the operation to ask again.");
+            throw new InvalidOperationException($"{entity.Number} has expired; ask again.");
         }
         if (string.IsNullOrEmpty(decider) || string.Equals(entity.RequestedBy, decider, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"{entity.Number} was requested by you; another person must decide on it.");
+        }
+        var values = entity.ToModel().New ?? new Dictionary<string, object>();
+        if ((entity.Kind == GuardRequestKinds.Access && Contains(Strings(values, GuardRequestKeys.Users), decider))
+            || (entity.Kind == GuardRequestKinds.Operators && Contains(Strings(values, GuardRequestKeys.Add), decider)))
+        {
+            throw new InvalidOperationException($"{entity.Number} is about you; another person must decide on it.");
         }
         return entity;
     }
@@ -761,25 +826,13 @@ public class GuardService(
 
     // ---------- Maintenance ----------
 
-    // pending requests and approved, unused operation permits can expire; level requests are used when approved
-    private static readonly System.Linq.Expressions.Expression<Func<GuardRequestEntity, bool>> _isWaitingOrUnusedPermit = x =>
-        x.State == nameof(GuardRequestState.Pending) || (x.State == nameof(GuardRequestState.Approved) && x.Kind == GuardRequestKinds.Operation);
-
-    private async Task EndLockdownIfDueAsync(DateTime now)
-    {
-        var config = await settingsStore.ReadAsync();
-        if (config.Level == GuardLevel.Lockdown && config.LockdownUntil is { } until && until <= now)
-        {
-            await ApplyLevelAsync(GuardLevel.Lockdown, GuardLevel.Strict, null, SystemActor,
-                $"The lockdown ended on its own at {GuardMessages.Format(until)}.");
-        }
-    }
-
     public async Task ExpireAsync()
     {
         var now = clock.UtcNow;
-        await EndLockdownIfDueAsync(now);
-        var expired = await db.GuardRequests.Where(x => x.ExpiresDate != null && x.ExpiresDate <= now).Where(_isWaitingOrUnusedPermit).ToListAsync();
+        var expired = await db.GuardRequests
+            .Where(x => x.ExpiresDate != null && x.ExpiresDate <= now
+                && (x.State == nameof(GuardRequestState.Pending) || (x.State == nameof(GuardRequestState.Approved) && x.Kind == GuardRequestKinds.Access)))
+            .ToListAsync();
         foreach (var entity in expired)
         {
             entity.State = nameof(GuardRequestState.Expired);

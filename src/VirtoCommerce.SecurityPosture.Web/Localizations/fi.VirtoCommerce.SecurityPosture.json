@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Vahdin taso",
-          "description": "0 Tarkkailu: valvotut toiminnot vain kirjataan. 1 Suojattu: käyttöoikeuksien korotukset vaativat toisen henkilön hyväksynnän. 2 Tiukka: useimmat riskialttiit toiminnot vaativat hyväksynnän, ja kirjautumisella ja tietoturva-API:lla on käyttörajoitus. 3 Täyssulku: valvotut toiminnot estetään ja vain hätäkäyttötilit (break-glass) voivat kirjautua. Muuta tasoa Vahti-näkymässä; laskeminen vaatii toisen henkilön hyväksynnän."
+        "Mode": {
+          "title": "Guardin tila",
+          "description": "Pois: mitään ei tarkisteta. Seuranta: riskialttiit tietoturvamuutokset vain kirjataan. Suojaus: riskialtis muutos menee läpi vain operaattorilta, jolla on voimassa oleva pääsy. Muuta Guard-näkymässä; Suojaus-tilasta poistumisen hyväksyy toinen henkilö."
         },
-        "BreakGlassUsers": {
-          "title": "Hätäkäyttötilit (break-glass)",
-          "description": "Pilkuilla erotetut käyttäjänimet, jotka vahti päästää aina läpi (jokainen käyttökerta kirjataan) ja jotka voivat kirjautua myös täyssulun aikana. Täyssulku vaatii vähintään yhden."
+        "Operators": {
+          "title": "Operaattorit",
+          "description": "Pilkuilla erotetut käyttäjänimet, joille voi antaa pääsyn riskialttiisiin muutoksiin Suojaus-tilassa. Muuta Guard-näkymässä; operaattorin lisäämisen hyväksyy toinen henkilö."
         },
         "TrustedClients": {
           "title": "Luotetut integraatiot",
-          "description": "Pilkuilla erotetut integraatioiden OAuth-asiakastunnukset, kuten ERP-synkronointi, jotka vahti päästää läpi täyssulkua alemmilla tasoilla. Jokainen käyttökerta kirjataan."
-        },
-        "PermitMinutes": {
-          "title": "Hyväksynnän voimassaolo (minuuttia)",
-          "description": "Kuinka kauan pyytäjä voi toistaa hyväksytyn toiminnon, kerran."
-        },
-        "LockdownHours": {
-          "title": "Täyssulun kesto (tuntia)",
-          "description": "Täyssulku päättyy itsestään näin monen tunnin jälkeen, ja taso palaa tasolle Tiukka."
-        },
-        "LockdownUntil": {
-          "title": "Täyssulku päättyy",
-          "description": "Vahti asettaa tämän, kun täyssulku alkaa; älä muuta sitä."
-        },
-        "CustomMode": {
-          "title": "Omat säännöt käytössä",
-          "description": "Asetetaan Guard-näkymässä: jokainen sääntö toimii operaattorin valinnan mukaan; muu kuten Guarded-tasolla. Älä muuta tässä."
-        },
-        "CustomActions": {
-          "title": "Omien sääntöjen toiminnot",
-          "description": "Asetetaan Guard-näkymässä: valittu toiminto säännöittäin. Älä muuta tässä."
+          "description": "Pilkuilla erotetut integraatioiden OAuth-asiakastunnukset, kuten ERP-synkronointi, jotka Guard päästää läpi. Jokainen käyttö kirjataan."
         },
         "SignInPerMinute": {
           "title": "Kirjautumisyrityksiä minuutissa",
-          "description": "Tasolta Tiukka ylöspäin: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."
+          "description": "Suojaus-tilassa: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."
         },
         "SecurityApiPerMinute": {
           "title": "Tietoturvamuutoksia minuutissa",
-          "description": "Tasolta Tiukka ylöspäin: sallitut muutokset käyttäjiin, rooleihin, API-avaimiin ja sovelluksiin käyttäjää kohden minuutissa."
+          "description": "Suojaus-tilassa: sallitut käyttäjien, roolien, API-avainten ja sovellusten muutokset käyttäjää kohden minuutissa."
         }
       },
       "PreviewFeatures": {

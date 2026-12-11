@@ -47,14 +47,14 @@ public class GuardEventEntity : Entity
     {
         Id = Id, CreatedDate = CreatedDate, Operation = Operation,
         Action = Enum.TryParse<GuardAction>(Action, out var action) ? action : GuardAction.Notify,
-        Level = (GuardLevel)Level, RuleId = RuleId, RuleTitle = RuleTitle, Severity = Severity, Actor = Actor, Client = Client,
+        Mode = Level >= (int)GuardMode.Protect ? GuardMode.Protect : (GuardMode)Level, RuleId = RuleId, RuleTitle = RuleTitle, Severity = Severity, Actor = Actor, Client = Client,
         IpAddress = IpAddress, TargetKey = TargetKey, TargetName = TargetName, Summary = Summary, RequestId = RequestId,
         PermitId = PermitId, AfterTheFact = AfterTheFact, Reason = Reason,
     };
 
     public static GuardEventEntity FromModel(GuardEvent m) => new()
     {
-        Id = m.Id, CreatedDate = m.CreatedDate, Operation = GuardColumns.Truncate(m.Operation, GuardColumns.Operation), Action = m.Action.ToString(), Level = (int)m.Level,
+        Id = m.Id, CreatedDate = m.CreatedDate, Operation = GuardColumns.Truncate(m.Operation, GuardColumns.Operation), Action = m.Action.ToString(), Level = (int)m.Mode,
         RuleId = m.RuleId, RuleTitle = GuardColumns.Truncate(m.RuleTitle, GuardColumns.Title), Severity = m.Severity, Actor = GuardColumns.Truncate(m.Actor, GuardColumns.Name),
         Client = GuardColumns.Truncate(m.Client, GuardColumns.Name), IpAddress = GuardColumns.Truncate(m.IpAddress, GuardColumns.Operation), TargetKey = GuardColumns.Truncate(m.TargetKey, GuardColumns.Name),
         TargetName = GuardColumns.Truncate(m.TargetName, GuardColumns.Title), Summary = GuardColumns.Truncate(m.Summary, GuardColumns.Summary), RequestId = m.RequestId, PermitId = m.PermitId,
@@ -89,9 +89,9 @@ public class GuardRequestEntity : AuditableEntity
     {
         Id = Id, CreatedBy = CreatedBy, CreatedDate = CreatedDate, ModifiedBy = ModifiedBy, ModifiedDate = ModifiedDate,
         Number = Number, Kind = Kind, Operation = Operation, RuleId = RuleId, RuleTitle = RuleTitle, Summary = Summary,
-        TargetKey = TargetKey, TargetName = TargetName, Fingerprint = Fingerprint, RequestedBy = RequestedBy, Client = Client,
+        TargetKey = TargetKey, TargetName = TargetName, RequestedBy = RequestedBy, Client = Client,
         State = Enum.Parse<GuardRequestState>(State), DecidedBy = DecidedBy, DecidedDate = DecidedDate, Comment = Comment,
-        ExpiresDate = ExpiresDate, UsedDate = UsedDate, Level = (GuardLevel?)Level, Old = ReadMap(OldJson), New = ReadMap(NewJson),
+        ExpiresDate = ExpiresDate, UsedDate = UsedDate, Mode = (GuardMode?)Level, Old = ReadMap(OldJson), New = ReadMap(NewJson),
     };
 
     public GuardRequestEntity FromModel(GuardRequest m)
@@ -100,9 +100,9 @@ public class GuardRequestEntity : AuditableEntity
         Number = m.Number; Kind = m.Kind; Operation = GuardColumns.Truncate(m.Operation, GuardColumns.Operation); RuleId = m.RuleId;
         RuleTitle = GuardColumns.Truncate(m.RuleTitle, GuardColumns.Title); Summary = GuardColumns.Truncate(m.Summary, GuardColumns.Summary);
         TargetKey = GuardColumns.Truncate(m.TargetKey, GuardColumns.Name); TargetName = GuardColumns.Truncate(m.TargetName, GuardColumns.Title);
-        Fingerprint = m.Fingerprint; RequestedBy = GuardColumns.Truncate(m.RequestedBy, GuardColumns.Name); Client = GuardColumns.Truncate(m.Client, GuardColumns.Name);
+        RequestedBy = GuardColumns.Truncate(m.RequestedBy, GuardColumns.Name); Client = GuardColumns.Truncate(m.Client, GuardColumns.Name);
         State = m.State.ToString(); DecidedBy = m.DecidedBy; DecidedDate = m.DecidedDate; Comment = GuardColumns.Truncate(m.Comment, GuardColumns.Comment);
-        ExpiresDate = m.ExpiresDate; UsedDate = m.UsedDate; Level = (int?)m.Level;
+        ExpiresDate = m.ExpiresDate; UsedDate = m.UsedDate; Level = (int?)m.Mode;
         OldJson = m.Old is null ? null : Json.Write(m.Old);
         NewJson = m.New is null ? null : Json.Write(m.New);
         return this;

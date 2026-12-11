@@ -41,32 +41,6 @@ public class ApproverGrantTests
         Assert.False(ApproverGrantScope.CoversRisk(Grant(), new RiskAcceptance { RequestedBy = "officer", ExpiresDate = Now.AddDays(5) }, Now));
     }
 
-    [Theory]
-    [InlineData(GuardRequestKinds.Operation, GuardOperations.SettingSaving, "medium", true)]
-    [InlineData(GuardRequestKinds.Operation, GuardOperations.OAuthAppSaving, "low", true)]
-    [InlineData(GuardRequestKinds.Operation, GuardOperations.RoleChanging, "high", false)]
-    [InlineData(GuardRequestKinds.Operation, GuardOperations.ApiKeySaving, "critical", false)]
-    // these hand over another account, whatever the rule's severity
-    [InlineData(GuardRequestKinds.Operation, GuardOperations.UserPassword, "medium", false)]
-    [InlineData(GuardRequestKinds.Operation, GuardOperations.Impersonation, "medium", false)]
-    // the level and the custom rules stay with the approvers
-    [InlineData(GuardRequestKinds.LowerLevel, GuardOperations.LevelChanging, "low", false)]
-    [InlineData(GuardRequestKinds.CustomRules, GuardOperations.LevelChanging, "low", false)]
-    public void Grant_CoversGuardRequests_OfMediumOrLowRules_ThatHandOverNoAccount(string kind, string operation, string severity, bool covered)
-    {
-        var request = new GuardRequest { Kind = kind, Operation = operation, RuleId = "R", RequestedBy = "someone" };
-        Assert.Equal(covered, ApproverGrantScope.CoversGuard(Grant(), request, new GuardRule { Id = "R", Severity = severity }));
-    }
-
-    [Fact]
-    public void Grant_DoesNotCoverAGuardRequestOfTheGrantor_OrWithoutItsRule()
-    {
-        var request = new GuardRequest { Kind = GuardRequestKinds.Operation, Operation = GuardOperations.SettingSaving, RuleId = "R", RequestedBy = "officer" };
-        Assert.False(ApproverGrantScope.CoversGuard(Grant(), request, new GuardRule { Id = "R", Severity = "medium" }));
-        request.RequestedBy = "someone";
-        Assert.False(ApproverGrantScope.CoversGuard(Grant(), request, null));
-    }
-
     // ---------- The grant service ----------
 
     [Fact]
@@ -140,7 +114,7 @@ public class ApproverGrantTests
 
         Assert.All(controls, c => Assert.False(string.IsNullOrWhiteSpace(c.Problem), c.Id));
         Assert.All(controls, c => Assert.NotEqual(c.Title, c.Problem));
-        Assert.Equal("Security Guard only records risky changes (Observe mode)", controls.Single(c => c.Id == "VC-IAM-011").FindingTitle("Installation"));
+        Assert.Equal("Security Guard doesn't stop risky changes (Observe or Off)", controls.Single(c => c.Id == "VC-IAM-011").FindingTitle("Installation"));
         Assert.Equal("Microsoft.Bcl.Cryptography 10.0.0 has a known vulnerability",
             controls.Single(c => c.Id == "VC-SC-001").FindingTitle("Microsoft.Bcl.Cryptography 10.0.0"));
     }

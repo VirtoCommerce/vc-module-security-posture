@@ -64,7 +64,7 @@ export interface SecurityRoleCounts {
   rolesWithManageAndApprove: number;
 }
 
-/** approval rights for a while (a preview feature): fixes, risk acceptances up to 30 days, medium and low Guard requests */
+/** approval rights for a while (a preview feature): fixes and risk acceptances up to 30 days (never Security Guard requests) */
 export interface ApproverGrant {
   id: string;
   userId: string;
@@ -370,14 +370,21 @@ export interface FindingSearch {
   sort?: string;
 }
 
-// Security Guard (docs/security-guard.md). Enums come as their names; a level may also come as its number (the 403
-// problem response carries "level": 1), so screens read it through guardLevelIndex().
-export type GuardLevel = "Observe" | "Guarded" | "Strict" | "Lockdown";
+// Security Guard (docs/specs/security-guard-modes.md). Enums come as their names; screens read the mode through
+// guardModeOf(), which also takes a number (Off -1, Observe 0, Protect 1) or a name in any case.
+export type GuardMode = "Off" | "Observe" | "Protect";
 export type GuardAction = "Allow" | "Notify" | "RequireApproval" | "Block";
-export type GuardRequestState = "Pending" | "Approved" | "Rejected" | "Used" | "Expired";
+export type GuardRequestState = "Pending" | "Approved" | "Rejected" | "Used" | "Expired" | "Revoked";
+/** what a rule does in Protect: the change needs access, or it is only recorded */
+export type GuardProtect = "Access" | "Notify";
+/** groups of risky changes access is given for; "all" covers every group */
+export type GuardAccessGroup = "all" | "users" | "keys" | "modules" | "settings" | "impersonation";
 
-export const GUARD_LEVELS: GuardLevel[] = ["Observe", "Guarded", "Strict", "Lockdown"];
+export const GUARD_MODES: GuardMode[] = ["Off", "Observe", "Protect"];
 export const GUARD_ACTIONS: GuardAction[] = ["Block", "RequireApproval", "Notify", "Allow"];
+export const GUARD_ACCESS_GROUPS: GuardAccessGroup[] = ["users", "keys", "modules", "settings", "impersonation"];
+/** access lasts 1 to 24 hours; emergency access at most 1 */
+export const GUARD_MAX_ACCESS_HOURS = 24;
 export const GUARD_OPERATIONS = [
   "user.changing",
   "user.password",
@@ -388,13 +395,18 @@ export const GUARD_OPERATIONS = [
   "setting.saving",
   "user.impersonating",
   "user.signin",
+  "guard.mode",
+  "guard.operators",
+  "guard.access",
 ] as const;
 
-/** 0..3 for a level given by name or by number; 1 (Guarded, the default) when it can't be read. */
-export function guardLevelIndex(level: GuardLevel | number | string | undefined | null): number {
-  if (typeof level === "number") return Math.max(0, Math.min(3, level));
-  const index = GUARD_LEVELS.findIndex((l) => l.toLowerCase() === String(level ?? "").toLowerCase());
-  return index < 0 ? 1 : index;
+/** The kind of a request to leave Protect, as the server names it (a name kept from an earlier version of the API). */
+export const GUARD_MODE_REQUEST = "level";
+
+/** The mode given by name (any case) or by number; Observe, the default of a new installation, when it can't be read. */
+export function guardModeOf(mode: GuardMode | number | string | undefined | null): GuardMode {
+  if (typeof mode === "number") return mode < 0 ? "Off" : mode > 0 ? "Protect" : "Observe";
+  return GUARD_MODES.find((m) => m.toLowerCase() === String(mode ?? "").toLowerCase()) ?? "Observe";
 }
 
 export interface GuardRule {
@@ -404,8 +416,8 @@ export interface GuardRule {
   on: string;
   when?: string;
   severity?: string;
-  /** keys "0".."3"; a missing level falls back to the nearest lower one, then Notify */
-  actions: Record<string, GuardAction>;
+  /** what a match does in Protect; a missing value means the change needs access */
+  protect?: GuardProtect | string;
   packId?: string;
   packVersion?: string;
 }
@@ -413,7 +425,8 @@ export interface GuardRule {
 export interface GuardRequest {
   id: string;
   number: string;
-  kind: "operation" | "level" | "custom" | string;
+  /** "access" (operators' access), GUARD_MODE_REQUEST (leaving Protect), "operators" (adding operators) */
+  kind: string;
   operation?: string;
   ruleId?: string;
   ruleTitle?: string;
@@ -425,11 +438,15 @@ export interface GuardRequest {
   state: GuardRequestState;
   decidedBy?: string;
   decidedDate?: string;
+  /** the reason of an access request; the comment of other requests */
   comment?: string;
+  /** approved access: it ends then; pending: the request expires then */
   expiresDate?: string;
   usedDate?: string;
-  level?: GuardLevel | number;
+  /** mode requests: the mode asked for */
+  mode?: GuardMode | number;
   old?: Record<string, unknown>;
+  /** access: users, groups, hours, emergency; operators: add */
   new?: Record<string, unknown>;
   createdDate: string;
   createdBy?: string;
@@ -441,7 +458,7 @@ export interface GuardEvent {
   createdDate: string;
   operation: string;
   action: GuardAction;
-  level: GuardLevel | number;
+  mode: GuardMode | number;
   ruleId?: string;
   ruleTitle?: string;
   severity?: string;
@@ -452,45 +469,75 @@ export interface GuardEvent {
   targetName?: string;
   summary?: string;
   requestId?: string;
-  permitId?: string;
   afterTheFact: boolean;
-  /** why it was let through without a rule: "break-glass", "trusted client", "permit" */
+  /** why it was let through: "trusted client", "access GR-0012", "emergency access GR-0013" */
+  reason?: string;
+}
+
+/** Access of operators to groups of risky changes, until it ends. */
+export interface GuardAccess {
+  id: string;
+  number: string;
+  users: string[];
+  groups: string[];
+  hours: number;
+  state: GuardRequestState;
+  emergency: boolean;
+  requestedBy?: string;
+  /** who gave or approved it; the operator themself for emergency access */
+  givenBy?: string;
+  givenDate?: string;
+  until?: string;
   reason?: string;
 }
 
 export interface GuardStatus {
-  level: GuardLevel | number;
-  lockdownUntil?: string;
-  breakGlassUsers: string[];
+  mode: GuardMode | number;
+  /** the people who may get access and make risky changes in Protect */
+  operators: string[];
   trustedClients: string[];
-  permitMinutes: number;
-  /** default lockdown length from settings; not in the contract yet, so screens fall back to 24 */
-  lockdownHours?: number;
+  /** access running now */
+  activeAccess: GuardAccess[];
   rules: GuardRule[];
   pendingRequests: number;
   /** last 7 days by action name (Notify, RequireApproval, Block) */
   lastWeek: Partial<Record<GuardAction, number>>;
-  pendingLevelRequest?: GuardRequest | null;
-  /** custom mode: each listed rule does the chosen action, the others their Guarded action; off in lockdown */
-  customMode?: boolean;
-  /** the operator's action per rule in custom mode; rule ids may come in any case */
-  customActions?: GuardRuleAction[];
-  /** custom rules that weaken a rule, waiting for a second person (kind "custom") */
-  pendingCustomRequest?: GuardRequest | null;
+  /** leaving Protect, waiting for a second person */
+  pendingModeRequest?: GuardRequest | null;
+  /** new operators, waiting for a second person */
+  pendingOperatorRequest?: GuardRequest | null;
   /** guard events of the last 7 days per rule; rule ids may come in any case */
   lastWeekByRule?: { ruleId: string; count: number }[];
 }
 
-export interface GuardRuleAction {
-  ruleId: string;
-  action: GuardAction;
+/** PUT guard/mode: raising applies at once; leaving Protect waits for a second person. */
+export interface GuardModeChange {
+  mode: GuardMode;
+  comment?: string;
 }
 
-/** PUT guard/custom: custom mode on or off and the action per rule (Allow is not accepted). */
-export interface GuardCustomRequest {
-  enabled: boolean;
-  actions: GuardRuleAction[];
+/** PUT guard/operators: removing applies at once; adding (but the first operators) waits for a second person. */
+export interface GuardOperatorsChange {
+  add?: string[];
+  remove?: string[];
   comment?: string;
+}
+
+/** POST guard/access: access for operators to groups of risky changes. */
+export interface GuardAccessGive {
+  users: string[];
+  groups: GuardAccessGroup[];
+  hours: number;
+  reason: string;
+  /** an operator opens access for themself alone, for at most an hour, without a second person */
+  emergency?: boolean;
+}
+
+/** The answer of the emergency stop. */
+export interface GuardEmergencyResult {
+  accessRevoked: number;
+  requestsRejected: number;
+  signedOut: number;
 }
 
 /** The answer of a platform settings save: saved, sent for approval by Security Guard, or refused. */
@@ -515,13 +562,6 @@ export interface GuardRequestSearch {
   requestedBy?: string;
   skip?: number;
   take?: number;
-}
-
-export interface GuardLevelChange {
-  level: GuardLevel;
-  comment?: string;
-  /** lockdown only: hours until it ends on its own */
-  hours?: number;
 }
 
 const BASE = "/api/security-posture";
@@ -695,11 +735,16 @@ export const api = {
   uxMetrics: () => request<TaskMetric[]>("GET", "/ux/metrics"),
   resetUx: (iteration?: string) => request<void>("DELETE", "/ux/events" + query("iteration", iteration)),
   guardStatus: async () => withGuardKeys(await request<GuardStatus>("GET", "/guard/status")),
-  /** raising applies at once; lowering returns the status with pendingLevelRequest set (waits for another person) */
-  setGuardLevel: async (change: GuardLevelChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/level", change)),
-  /** stricter rules apply at once; weakening any rule (or leaving Strict/Lockdown) returns the status with pendingCustomRequest set */
-  setCustom: async (change: GuardCustomRequest) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/custom", change)),
-  /** platform settings, e.g. SecurityPosture.Guard.BreakGlassUsers; see SettingsSaveResult */
+  /** raising applies at once; leaving Protect returns the status with pendingModeRequest set (waits for another person) */
+  setGuardMode: async (change: GuardModeChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/mode", change)),
+  /** removing applies at once; adding (but the first operators) returns the status with pendingOperatorRequest set */
+  setGuardOperators: async (change: GuardOperatorsChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/operators", change)),
+  /** the access request: Approved when it runs now, Pending when it waits for another person */
+  giveGuardAccess: (access: GuardAccessGive) => request<GuardRequest>("POST", "/guard/access", access),
+  revokeGuardAccess: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/access/${id}/revoke`, { comment }),
+  /** revokes all access, rejects access requests and signs out every backoffice user but the caller */
+  guardEmergencyStop: (comment?: string) => request<GuardEmergencyResult>("POST", "/guard/emergency", { comment }),
+  /** platform settings, e.g. SecurityPosture.Guard.TrustedClients; see SettingsSaveResult */
   saveSettings,
   guardEvents: (criteria: GuardEventSearch) => request<SearchResult<GuardEvent>>("POST", "/guard/events/search", criteria),
   guardRequests: (criteria: GuardRequestSearch = {}) => request<SearchResult<GuardRequest>>("POST", "/guard/requests/search", { take: 50, ...criteria }),
@@ -707,12 +752,4 @@ export const api = {
   approveGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/approve`, { comment }),
   rejectGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/reject`, { comment }),
   guardRules: () => request<GuardRule[]>("GET", "/guard/rules"),
-  /** signs out every backoffice user except break-glass accounts; the answer's shape isn't fixed yet, so read it with revokedCount() */
-  revokeGuardSessions: () => request<number | { count?: number; revoked?: number; signedOut?: number } | undefined>("POST", "/guard/sessions/revoke"),
 };
-
-/** How many users sessions/revoke signed out, whichever shape the server answers with. */
-export function revokedCount(answer: Awaited<ReturnType<typeof api.revokeGuardSessions>>): number | undefined {
-  if (typeof answer === "number") return answer;
-  return answer?.count ?? answer?.revoked ?? answer?.signedOut;
-}

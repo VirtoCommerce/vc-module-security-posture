@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using VirtoCommerce.SecurityPosture.Core.Models;
 
@@ -17,31 +18,38 @@ internal static class GuardMessages
         return string.IsNullOrEmpty(target) ? context.Operation : $"{context.Operation} on {target}";
     }
 
-    public static string NeedsApproval(GuardContext context, string number) =>
-        $"{What(context)}: this needs a second person's approval. Request {number} is waiting in Security › Approvals; repeat the change after it is approved.";
+    public static string NeedsAccess(GuardContext context, string group, string number) =>
+        $"{What(context)}: Security Guard is in Protect mode and you have no access to {GroupName(group)}. "
+        + $"Request {number} for access is waiting in Security › Approvals; repeat the change after another person approves it.";
 
-    public static string Blocked(GuardContext context, GuardRule rule) =>
-        $"Blocked by Security Guard ({rule.Id}, {rule.Title}): {What(context)}.";
-
-    public static string Lockdown(DateTime? until) => until is null
-        ? "Blocked: the installation is in lockdown."
-        : $"Blocked: the installation is in lockdown until {Format(until.Value)}.";
+    public static string OnlyOperators(GuardContext context) =>
+        $"{What(context)}: Security Guard is in Protect mode and only its operators can make this change. Ask a security officer.";
 
     public static string Recorded(GuardContext context, GuardRule rule) =>
         context.AfterTheFact
-            ? $"Recorded after the fact ({rule?.Id ?? "lockdown"}): {What(context)}."
+            ? $"Recorded after the fact ({rule?.Id}): {What(context)}."
             : $"Recorded ({rule.Id}, {rule.Title}): {What(context)}.";
 
-    public static string Permit(string number) =>
-        $"Allowed: request {number} was approved; the approval is now used up.";
-
-    public static string BreakGlass(string actor) =>
-        $"Allowed for the break-glass account {actor}; the use is recorded.";
+    public static string ByAccess(string number) => $"Allowed: access {number} is active; the change is recorded.";
 
     public static string TrustedClient(string client) =>
         $"Allowed for the trusted integration {client}; the use is recorded.";
 
-    public static string Format(DateTime utc) => utc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC";
+    public static string GroupName(string group) => group switch
+    {
+        GuardAccessGroups.All => "all risky changes",
+        GuardAccessGroups.Users => "users and roles",
+        GuardAccessGroups.Keys => "API keys and OAuth applications",
+        GuardAccessGroups.Modules => "modules",
+        GuardAccessGroups.Settings => "security settings",
+        GuardAccessGroups.Impersonation => "signing in as another user",
+        _ => group,
+    };
 
-    public static string LevelName(GuardLevel level) => $"{(int)level} {level}";
+    public static string GroupNames(IEnumerable<string> groups) => string.Join(", ", System.Linq.Enumerable.Select(groups, GroupName));
+
+    public static string Access(IEnumerable<string> users, IEnumerable<string> groups, int hours) =>
+        $"Access for {string.Join(", ", users)} to {GroupNames(groups)} for {hours} h";
+
+    public static string Format(DateTime utc) => utc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC";
 }

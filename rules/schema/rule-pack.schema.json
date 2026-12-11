@@ -36,7 +36,7 @@
     "guard": {
       "type": "object",
       "description": "A Security Guard rule: checked before a risky security operation runs.",
-      "required": ["id", "title", "on", "when", "actions"],
+      "required": ["id", "title", "on", "when"],
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$", "description": "Stable id. Virto uses VC-GUARD-*; organizations use their own prefix." },
@@ -45,18 +45,14 @@
         "on": {
           "enum": ["user.changing", "user.password", "role.changing", "apikey.saving", "oauthapp.saving", "module.changing",
                    "setting.saving", "user.impersonating"],
-          "description": "The operation the rule applies to. user.signin has no rules (lockdown and rate limits only)."
+          "description": "The operation the rule applies to. user.signin has no rules (rate limits only)."
         },
         "severity": { "enum": ["critical", "high", "medium", "low"] },
         "when": { "type": "string", "description": "CEL expression returning true when the rule applies. Variables: op, actor, client, target (strings), old, new (maps)." },
-        "actions": {
-          "type": "object",
-          "description": "Action per guard level; a missing level falls back to the nearest lower level, then Notify.",
-          "minProperties": 1,
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[0-3]$": { "enum": ["Allow", "Notify", "RequireApproval", "Block"] }
-          }
+        "protect": {
+          "enum": ["access", "notify"],
+          "default": "access",
+          "description": "What a match does in Protect mode: access lets the change through only for an operator with active access to its group; notify only records it. In Observe every match is recorded."
         }
       }
     },

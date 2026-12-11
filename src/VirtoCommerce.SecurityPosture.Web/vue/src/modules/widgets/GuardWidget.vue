@@ -52,29 +52,28 @@
 <script setup lang="ts">
 import { DashboardWidgetCard, useBlade } from "@vc-shell/framework";
 import { computed, onMounted, ref } from "vue";
-import { api, guardLevelIndex, type GuardStatus } from "../api";
-import { CUSTOM_MODE, modeName } from "../guard-format";
+import { api, guardModeOf, type GuardStatus } from "../api";
+import { modeName } from "../guard-format";
 import { t } from "../i18n";
 
 const { openBlade } = useBlade();
 const status = ref<GuardStatus>();
 const loading = ref(false);
 
-/** what is in force: a level 0..3, or Custom (4); lockdown wins over custom */
-const mode = computed(() => {
-  const level = guardLevelIndex(status.value?.level);
-  return status.value?.customMode && level !== 3 ? CUSTOM_MODE : level;
-});
+/** the mode in force: Off, Observe or Protect */
+const mode = computed(() => guardModeOf(status.value?.mode));
 const blocked = computed(() => status.value?.lastWeek.Block ?? 0);
 
 /** the one thing to know now, most urgent first */
 const situation = computed<{ tone: "danger" | "warn" | "ok"; text: string; count?: number; approvals?: boolean }>(() => {
   const s = status.value;
   if (!s) return { tone: "ok", text: "" };
-  if (mode.value === 3) return { tone: "danger", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_LOCKDOWN") };
+  if (s.activeAccess.some((a) => a.emergency)) return { tone: "danger", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_EMERGENCY") };
   if (s.pendingRequests) return { tone: "warn", count: s.pendingRequests, text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_WAITING", {}, s.pendingRequests), approvals: true };
-  if (!s.breakGlassUsers.length) return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_NO_BREAK_GLASS") };
-  if (mode.value === 0) return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_OBSERVE") };
+  if (mode.value === "Protect" && !s.operators.length) return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_NO_OPERATORS") };
+  if (mode.value === "Off") return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_OFF") };
+  if (mode.value === "Observe") return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_OBSERVE") };
+  if (s.activeAccess.length) return { tone: "ok", count: s.activeAccess.length, text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_ACCESS", {}, s.activeAccess.length) };
   return { tone: "ok", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_QUIET") };
 });
 
@@ -112,19 +111,14 @@ function openApprovals() {
     color: var(--color-primary-700, #1f6a94);
     background: var(--color-primary-50, #eef7fc);
 
-    &--0 {
+    &--Off {
       color: var(--neutrals-700, #374151);
       background: var(--neutrals-100, #f3f4f6);
     }
 
-    &--2 {
+    &--Observe {
       color: var(--color-warning-700, #8a5a07);
       background: var(--color-warning-50, #fdf6e7);
-    }
-
-    &--3 {
-      color: #fff;
-      background: var(--color-danger-600, #ed2020);
     }
   }
 

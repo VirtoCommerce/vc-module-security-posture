@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Skyddsnivå",
-          "description": "0 Observation: skyddade operationer registreras bara. 1 Bevakning: utökade behörigheter kräver godkännande av en andra person. 2 Strikt: de flesta riskfyllda operationer kräver godkännande, och inloggning och säkerhets-API:et är hastighetsbegränsade. 3 Nedstängning: skyddade operationer blockeras och bara nödåtkomstkonton (break-glass) kan logga in. Ändra den på Vakt-skärmen; en sänkning kräver godkännande av en annan person."
+        "Mode": {
+          "title": "Guard-läge",
+          "description": "Av: inget kontrolleras. Övervaka: riskabla säkerhetsändringar registreras bara. Skydda: en riskabel ändring går bara igenom för en operatör med aktiv åtkomst. Ändras på Guard-skärmen; att lämna Skydda måste godkännas av en annan person."
         },
-        "BreakGlassUsers": {
-          "title": "Nödåtkomstkonton (break-glass)",
-          "description": "Kommaseparerade användarnamn som vakten alltid släpper igenom (varje användning registreras) och som fortfarande kan logga in under nedstängning. Nedstängning kräver minst ett."
+        "Operators": {
+          "title": "Operatörer",
+          "description": "Kommaseparerade användarnamn som kan få åtkomst till riskabla ändringar i läget Skydda. Ändras på Guard-skärmen; att lägga till en operatör måste godkännas av en annan person."
         },
         "TrustedClients": {
           "title": "Betrodda integrationer",
-          "description": "Kommaseparerade OAuth-klient-id:n för integrationer, till exempel en ERP-synkronisering, som vakten släpper igenom under nedstängningsnivån. Varje användning registreras."
-        },
-        "PermitMinutes": {
-          "title": "Godkännande giltigt i (minuter)",
-          "description": "Hur länge den som begärde får upprepa en godkänd operation, en gång."
-        },
-        "LockdownHours": {
-          "title": "Nedstängningens längd (timmar)",
-          "description": "En nedstängning upphör av sig själv efter så här många timmar, och nivån går tillbaka till Strikt."
-        },
-        "LockdownUntil": {
-          "title": "Nedstängningen upphör",
-          "description": "Anges av vakten när en nedstängning startar; ändra den inte."
-        },
-        "CustomMode": {
-          "title": "Egna regler på",
-          "description": "Ställs in i Guard-vyn: varje regel gör det operatören valt; resten som på Guarded. Ändra inte här."
-        },
-        "CustomActions": {
-          "title": "Åtgärder för egna regler",
-          "description": "Ställs in i Guard-vyn: den valda åtgärden per regel. Ändra inte här."
+          "description": "Kommaseparerade OAuth-klient-id:n för integrationer, till exempel en ERP-synkronisering, som Guard släpper igenom. Varje användning registreras."
         },
         "SignInPerMinute": {
           "title": "Inloggningsförsök per minut",
-          "description": "Från Strikt och uppåt: tillåtna inloggningsförsök med lösenord per IP-adress och minut."
+          "description": "I läget Skydda: tillåtna inloggningsförsök med lösenord per IP-adress och minut."
         },
         "SecurityApiPerMinute": {
           "title": "Säkerhetsändringar per minut",
-          "description": "Från Strikt och uppåt: tillåtna ändringar av användare, roller, API-nycklar och program per användare och minut."
+          "description": "I läget Skydda: tillåtna ändringar av användare, roller, API-nycklar och applikationer per användare och minut."
         }
       },
       "PreviewFeatures": {

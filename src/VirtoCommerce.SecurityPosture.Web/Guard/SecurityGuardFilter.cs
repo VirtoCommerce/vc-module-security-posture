@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
+using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 
@@ -11,7 +12,7 @@ namespace VirtoCommerce.SecurityPosture.Web.Guard;
 /// <summary>
 /// Global MVC filter: before a guarded platform endpoint runs, loads the current state, builds the guard context from the
 /// action arguments and asks the guard. An operation that waits for approval or is blocked never reaches the action:
-/// it is answered with 403 problem+json. At level 2 and above the security API is also rate limited per user.
+/// it is answered with 403 problem+json. In Protect mode the security API is also rate limited per user. Off: nothing is checked.
 /// </summary>
 public class SecurityGuardFilter(
     IGuardService guard,
@@ -54,15 +55,13 @@ public class SecurityGuardFilter(
         var caller = new GuardCaller(
             GuardRequestInfo.GetActor(httpContext.User),
             GuardRequestInfo.GetClient(httpContext.User),
-            GuardRequestInfo.GetIpAddress(httpContext),
-            false);
-        caller = caller with { IsBreakGlass = snapshot.IsBreakGlass(caller.Actor) };
+            GuardRequestInfo.GetIpAddress(httpContext));
 
         if (endpoint.IsSecurityApi && snapshot.RateLimited
             && !rateLimiter.TryAcquire(ApiKeyPrefix + (caller.Actor ?? caller.IpAddress), snapshot.SecurityApiPerMinute, out var retryAfter))
         {
             GuardResponses.SetRetryAfter(httpContext.Response, retryAfter);
-            return GuardResponses.ToResult(GuardResponses.RateLimited(snapshot.Level));
+            return GuardResponses.ToResult(GuardResponses.RateLimited(snapshot.Mode));
         }
 
         GuardBuildResult build;
@@ -77,9 +76,14 @@ public class SecurityGuardFilter(
             return null;
         }
 
+        // the guard's state (mode, operators) never changes through the settings API, even when the guard is off
         if (!string.IsNullOrEmpty(build.Refusal))
         {
-            return GuardResponses.ToResult(GuardResponses.Refusal(build.Refusal, snapshot.Level));
+            return GuardResponses.ToResult(GuardResponses.Refusal(build.Refusal, snapshot.Mode));
+        }
+        if (snapshot.Mode == GuardMode.Off)
+        {
+            return null;
         }
 
         foreach (var guardContext in build.Contexts)

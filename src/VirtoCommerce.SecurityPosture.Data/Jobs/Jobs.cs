@@ -91,7 +91,7 @@ public class FeedCheckJob(IRuleSourceService sources, ISettingsManager settings)
     }
 }
 
-/// <summary>Expires risk acceptances and stale change requests, ends a lockdown whose time is up, expires guard requests; trims history past retention.</summary>
+/// <summary>Expires risk acceptances and stale change requests, expires guard requests and ended access; trims history past retention.</summary>
 public class MaintenanceJob(IRiskAcceptanceService risks, IGuardService guard, SecurityPostureDbContext db, ISettingsManager settings) : IBackgroundJobHandler<MaintenancePayload>
 {
     public async Task Execute(MaintenancePayload payload, IJobExecutionContext context, CancellationToken cancellationToken = default)

@@ -128,14 +128,14 @@ public class RuleEngineTests
     }
 
     [Theory]
-    [InlineData(0L, false)]
-    [InlineData(1L, true)]
-    [InlineData(3L, true)]
-    public void SecurityGuard_IsOnFromGuarded(long level, bool passes)
+    [InlineData("Off", false)]
+    [InlineData("Observe", false)]
+    [InlineData("Protect", true)]
+    public void SecurityGuard_IsInProtectMode(string mode, bool passes)
     {
         var facts = Facts("example-hardened-production.json");
         var settings = (IDictionary<string, object>)facts["settings"];
-        settings["global"] = new Dictionary<string, object>((IDictionary<string, object>)settings["global"]) { ["SecurityPosture.Guard.Level"] = level };
+        settings["global"] = new Dictionary<string, object>((IDictionary<string, object>)settings["global"]) { ["SecurityPosture.Guard.Mode"] = mode };
         var control = BuiltinControls().First(c => c.Id == "VC-IAM-011");
 
         Assert.All(new CelRuleEvaluator().Evaluate(control, facts, null), r => Assert.Equal(passes ? CheckOutcome.Pass : CheckOutcome.Fail, r.Outcome));
@@ -195,7 +195,7 @@ public class RuleEngineTests
     {
         var before = RulePackParser.Parse(RuleSourceService.ReadEmbedded("vc-best-practices.yaml")).Controls.ToDictionary(c => c.Id);
         var updatedYaml = RuleSourceService.ReadEmbedded("vc-best-practices.yaml")
-            .Replace("version: 2026.12.7", "version: 2026.12.8")
+            .Replace("version: 2026.12.10", "version: 2026.12.11")
             .Replace("title: \"Backoffice sessions end after 15 minutes without activity\"", "title: \"Backoffice sessions end after 15 minutes idle\"");
         var after = RulePackParser.Parse(updatedYaml).Controls.ToDictionary(c => c.Id);
 

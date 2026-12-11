@@ -496,8 +496,8 @@ function openIn(route: string, workspace: string, name: string, options?: unknow
   if (nav) nav.openBlade({ route, workspace, blades: [{ name, options }] });
   else openWorkspace(workspace);
 }
-const openGuardMode = (m?: number) => openIn("/security-guard", "SecurityPostureGuard", "SecurityPostureGuardMode", { mode: m });
-const openGuardAccess = () => openIn("/security-guard", "SecurityPostureGuard", "SecurityPostureGuardAccess");
+/** the Guard screen: the mode, who has access and the operators are all on it */
+const openGuard = () => openWorkspace("SecurityPostureGuard");
 const openSources = () => openIn("/security-rules", "SecurityPostureRules", "SecurityPostureRuleSources");
 
 function tourSeen() {
@@ -596,7 +596,7 @@ const stages = computed<Stage[]>(() => {
   const advisory = d.sources.filter((s) => s.enabled && (s.kind === "Osv" || s.kind === "Kev" || s.kind === "GitHubAdvisories"));
   const advisoryOk = advisory.length > 0 && advisory.every((s) => s.lastCheckSucceeded !== false);
   const roles = d.roles;
-  const breakGlass = d.guard?.breakGlassUsers.length ?? 0;
+  const operators = d.guard?.operators.length ?? 0;
   const trusted = d.guard?.trustedClients.length ?? 0;
 
   const list: Omit<Stage, "done">[] = [
@@ -666,11 +666,11 @@ const stages = computed<Stage[]>(() => {
       what: t("SECURITY_POSTURE.HOME.STAGE_GUARD_WHAT"),
       tasks: [
         {
-          id: "break-glass",
-          title: t("SECURITY_POSTURE.HOME.TASK_BREAK_GLASS"),
-          detail: breakGlass ? d.guard?.breakGlassUsers.join(", ") : undefined,
-          done: breakGlass > 0,
-          action: { label: t("SECURITY_POSTURE.HOME.OPEN_ACCESS"), run: openGuardAccess },
+          id: "operators",
+          title: t("SECURITY_POSTURE.HOME.TASK_OPERATORS"),
+          detail: operators ? d.guard?.operators.join(", ") : undefined,
+          done: operators > 0,
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
         },
         {
           id: "trusted",
@@ -678,13 +678,13 @@ const stages = computed<Stage[]>(() => {
           detail: t("SECURITY_POSTURE.HOME.TASK_TRUSTED_DETAIL", { count: trusted }),
           done: trusted > 0,
           optional: true,
-          action: { label: t("SECURITY_POSTURE.HOME.OPEN_ACCESS"), run: openGuardAccess },
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
         },
         {
-          id: "guarded",
-          title: t("SECURITY_POSTURE.HOME.TASK_GUARDED"),
-          done: mode.value >= 1,
-          action: { label: t("SECURITY_POSTURE.HOME.TURN_ON_GUARDED"), run: () => openGuardMode(1) },
+          id: "protect",
+          title: t("SECURITY_POSTURE.HOME.TASK_PROTECT"),
+          done: mode.value === "Protect",
+          action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
         },
       ],
     },

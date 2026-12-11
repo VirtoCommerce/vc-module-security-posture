@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Niveau du gardien",
-          "description": "0 Observation : les opérations surveillées sont seulement journalisées. 1 Protégé : les élévations de privilèges nécessitent l'approbation d'une deuxième personne. 2 Strict : la plupart des opérations risquées nécessitent une approbation, et la connexion ainsi que l'API de sécurité sont limitées en débit. 3 Verrouillage : les opérations surveillées sont bloquées et seuls les comptes d'urgence (break-glass) peuvent se connecter. Modifiez-le sur l'écran du gardien ; l'abaisser nécessite l'approbation d'une autre personne."
+        "Mode": {
+          "title": "Mode de Guard",
+          "description": "Désactivé : rien n'est vérifié. Observer : les changements de sécurité risqués sont seulement enregistrés. Protéger : un changement risqué ne passe que pour un opérateur disposant d'un accès actif. À modifier sur l'écran Guard ; quitter Protéger nécessite l'approbation d'une autre personne."
         },
-        "BreakGlassUsers": {
-          "title": "Comptes d'urgence (break-glass)",
-          "description": "Noms d'utilisateur séparés par des virgules que le gardien laisse toujours passer (chaque utilisation est journalisée) et qui peuvent encore se connecter pendant un verrouillage. Le verrouillage en exige au moins un."
+        "Operators": {
+          "title": "Opérateurs",
+          "description": "Noms d'utilisateur séparés par des virgules qui peuvent obtenir un accès aux changements risqués en mode Protéger. À modifier sur l'écran Guard ; ajouter un opérateur nécessite l'approbation d'une autre personne."
         },
         "TrustedClients": {
           "title": "Intégrations de confiance",
-          "description": "ID de clients OAuth séparés par des virgules pour les intégrations, comme une synchronisation ERP, que le gardien laisse passer en dessous du verrouillage. Chaque utilisation est journalisée."
-        },
-        "PermitMinutes": {
-          "title": "Validité de l'approbation (minutes)",
-          "description": "Durée pendant laquelle le demandeur peut répéter une opération approuvée, une seule fois."
-        },
-        "LockdownHours": {
-          "title": "Durée du verrouillage (heures)",
-          "description": "Un verrouillage prend fin automatiquement après ce nombre d'heures, et le niveau revient à Strict."
-        },
-        "LockdownUntil": {
-          "title": "Fin du verrouillage",
-          "description": "Défini par le gardien au démarrage d'un verrouillage ; ne le modifiez pas."
-        },
-        "CustomMode": {
-          "title": "Règles personnalisées actives",
-          "description": "Défini dans l'écran Guard : chaque règle fait ce que l'opérateur a choisi ; le reste comme en Guarded. Ne le modifiez pas ici."
-        },
-        "CustomActions": {
-          "title": "Actions des règles personnalisées",
-          "description": "Défini dans l'écran Guard : l'action choisie par règle. Ne la modifiez pas ici."
+          "description": "Identifiants de client OAuth séparés par des virgules d'intégrations, comme une synchronisation ERP, que Guard laisse passer. Chaque utilisation est enregistrée."
         },
         "SignInPerMinute": {
           "title": "Tentatives de connexion par minute",
-          "description": "À partir de Strict : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."
+          "description": "En mode Protéger : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."
         },
         "SecurityApiPerMinute": {
-          "title": "Modifications de sécurité par minute",
-          "description": "À partir de Strict : modifications des utilisateurs, rôles, clés API et applications autorisées par utilisateur et par minute."
+          "title": "Changements de sécurité par minute",
+          "description": "En mode Protéger : changements d'utilisateurs, de rôles, de clés d'API et d'applications autorisés par utilisateur et par minute."
         }
       },
       "PreviewFeatures": {

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -21,8 +20,7 @@ namespace VirtoCommerce.SecurityPosture.Web.Guard;
 /// <summary>
 /// Sign-in, impersonation and the sign-in rate limit. Runs at the start of the pipeline, before OpenIddict and the
 /// platform's controllers: password sign-ins (<c>/connect/token</c> with grant_type=password and the login API) are
-/// counted per IP at level 2 and above and, in lockdown, asked to the guard (only break-glass accounts get through);
-/// <c>grant_type=impersonate</c> is evaluated as <c>user.impersonating</c>.
+/// counted per IP in Protect mode; <c>grant_type=impersonate</c> is evaluated as <c>user.impersonating</c>.
 /// </summary>
 public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuardMiddleware> logger)
 {
@@ -31,15 +29,11 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
     public const string SignInKeyPrefix = "signin:";
 
     private const string GrantTypeField = "grant_type";
-    private const string UserNameField = "username";
     private const string UserIdField = "user_id";
     private const string ClientIdField = "client_id";
     private const string PasswordGrant = "password";
     private const string ImpersonateGrant = "impersonate";
-    private const string LoginUserNameProperty = "userName";
     private const string Anonymous = "anonymous";
-
-    private static readonly JsonDocumentOptions JsonOptions = new() { AllowTrailingCommas = true };
 
     public async Task InvokeAsync(HttpContext context)
     {
@@ -89,7 +83,7 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
         var grantType = form[GrantTypeField].ToString();
         if (string.Equals(grantType, PasswordGrant, StringComparison.Ordinal))
         {
-            return await CheckSignInAsync(context, form[UserNameField].ToString(), form[ClientIdField].ToString(), openIdError: true);
+            return await CheckSignInAsync(context);
         }
         if (string.Equals(grantType, ImpersonateGrant, StringComparison.Ordinal))
         {
@@ -98,98 +92,25 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
         return false;
     }
 
-    private static async Task<bool> CheckLoginRequestAsync(HttpContext context)
-    {
-        context.Request.EnableBuffering();
-        var userName = await ReadLoginUserNameAsync(context.Request);
-        context.Request.Body.Position = 0;
-        return await CheckSignInAsync(context, userName, null, openIdError: false);
-    }
+    private static Task<bool> CheckLoginRequestAsync(HttpContext context) => CheckSignInAsync(context);
 
-    internal static async Task<string> ReadLoginUserNameAsync(HttpRequest request)
-    {
-        try
-        {
-            using var document = await JsonDocument.ParseAsync(request.Body, JsonOptions, request.HttpContext.RequestAborted);
-            if (document.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-            var property = document.RootElement.EnumerateObject()
-                .FirstOrDefault(p => string.Equals(p.Name, LoginUserNameProperty, StringComparison.OrdinalIgnoreCase));
-            return property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null;
-        }
-        catch (JsonException)
-        {
-            // not JSON: the platform answers it
-            return null;
-        }
-    }
-
-    private static async Task<bool> CheckSignInAsync(HttpContext context, string userName, string client, bool openIdError)
+    private static async Task<bool> CheckSignInAsync(HttpContext context)
     {
         var services = context.RequestServices;
         var snapshot = await services.GetRequiredService<IGuardEnforcementSettings>().GetAsync();
+        if (!snapshot.RateLimited)
+        {
+            return false;
+        }
         var ipAddress = ResolveIpAddress(context);
-
-        if (snapshot.RateLimited)
-        {
-            var limiter = services.GetRequiredService<GuardRateLimiter>();
-            if (!limiter.TryAcquire(SignInKeyPrefix + (ipAddress ?? Anonymous), snapshot.SignInPerMinute, out var retryAfter))
-            {
-                GuardResponses.SetRetryAfter(context.Response, retryAfter);
-                await GuardResponses.WriteProblemAsync(context.Response, GuardResponses.RateLimited(snapshot.Level));
-                return true;
-            }
-        }
-
-        // sign-in has no rules: only lockdown decides on it
-        if (snapshot.Level < GuardLevel.Lockdown || string.IsNullOrEmpty(userName))
+        var limiter = services.GetRequiredService<GuardRateLimiter>();
+        if (limiter.TryAcquire(SignInKeyPrefix + (ipAddress ?? Anonymous), snapshot.SignInPerMinute, out var retryAfter))
         {
             return false;
         }
-
-        // lockdown closes the backoffice, not the store: customers keep signing in (an unknown name fails on its own)
-        if (await IsStorefrontCustomerOrUnknownAsync(services, userName))
-        {
-            return false;
-        }
-
-        var signIn = new GuardContext
-        {
-            Operation = GuardOperations.SignIn,
-            Actor = userName,
-            Client = string.IsNullOrEmpty(client) ? null : client,
-            IpAddress = ipAddress,
-            TargetKey = userName,
-            TargetName = userName,
-            Old = new Dictionary<string, object> { [GuardUserStates.UserName] = userName },
-            New = new Dictionary<string, object> { [GuardUserStates.UserName] = userName },
-            Summary = $"Sign in as {userName}",
-        };
-        var decision = await services.GetRequiredService<IGuardService>().EvaluateAsync(signIn, context.RequestAborted);
-        if (decision.Allowed)
-        {
-            return false;
-        }
-        await WriteStopAsync(context, decision, signIn, openIdError);
+        GuardResponses.SetRetryAfter(context.Response, retryAfter);
+        await GuardResponses.WriteProblemAsync(context.Response, GuardResponses.RateLimited(snapshot.Mode));
         return true;
-    }
-
-    private static async Task<bool> IsStorefrontCustomerOrUnknownAsync(IServiceProvider services, string userName)
-    {
-        var loader = services.GetRequiredService<IGuardStateLoader>();
-        var user = await loader.FindUserByNameAsync(userName);
-        if (user is null)
-        {
-            return true;
-        }
-        if (user.IsAdministrator || !GuardPrivileges.IsCustomer(user.UserType))
-        {
-            return false;
-        }
-        var roles = await GuardUserStates.ResolveRolesAsync(loader, user.Roles ?? []);
-        return !GuardUserStates.IsPrivileged(user, roles);
     }
 
     private static async Task<bool> CheckImpersonationAsync(HttpContext context, string userId, string client)

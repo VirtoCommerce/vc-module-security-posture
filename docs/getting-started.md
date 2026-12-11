@@ -23,7 +23,7 @@ On the first start after installation the module:
 2. loads the built-in pack `vc-best-practices` and activates it;
 3. adds the advisory sources **OSV.dev** and **CISA KEV** (see step 4);
 4. creates the default profile **VC Recommended**;
-5. starts **Security Guard** at level 0 Observe: risky security operations are recorded, nothing is blocked (see step 3);
+5. starts **Security Guard** in Observe: risky security operations are recorded, nothing is blocked (see step 3);
 6. runs a first assessment in the background.
 
 The first score is available a few seconds after the platform has started.
@@ -46,16 +46,16 @@ Notes:
 
 ## 3. Set up Security Guard
 
-Security Guard checks risky security operations before they run: making someone an administrator, privileged roles, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation. A new installation starts at **0 Observe**, so setting the installation up isn't blocked. Do the following in **Security › Guard**, in this order, then turn Guarded on:
+Security Guard checks risky security operations before they run: making someone an administrator, privileged roles, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation. A new installation starts in **Observe**, so setting the installation up isn't blocked. Do the following in **Security › Guard**, in this order, then turn Protect on:
 
-1. **Name a break-glass account** in **Who is let through**: one or two people you trust, who can always act and can sign in during a lockdown. The first account is always saved at once; from Guarded on, later changes to the list wait for a second person.
-2. **Give the roles from step 2 to two different people.** At Guarded, an operation that needs approval waits until a person with `security-posture:approve` other than the requester approves it in **Approvals**. With one person, nothing could be approved.
-3. **Name the trusted clients** in **Who is let through**: the OAuth client ids of integrations that change users, roles or settings (for example an ERP sync or a deployment through the API). Below lockdown they are let through and recorded. `vc-build install` doesn't go through the API and isn't checked.
-4. **Turn Guarded on.** The Guard screen shows **Guard only records** under **What needs you**; select **Turn on Guarded**. Raising the level applies at once; lowering it later needs a second person.
+1. **Name the operators**: the people who make security changes (usually one or two administrators and the integrator). The first operators are saved at once; adding more later waits for a second person. In Protect nobody else can make a risky change.
+2. **Give the roles from step 2 to two different people.** In Protect, an operator gets access for a few hours from a security officer, or asks for it and another person with `security-posture:approve` approves it in **Approvals**. With one person, nobody could approve.
+3. **Name the trusted clients**: the OAuth client ids of integrations that change users, roles or settings (for example an ERP sync or a deployment through the API). They are let through and recorded. `vc-build install` doesn't go through the API and isn't checked.
+4. **Turn Protect on.** It applies at once; leaving it later needs a second person.
 
-From then on, an operation that matches a guard rule answers 403 with a request number until another person approves it; the requester repeats it once within 30 minutes. See [Security Guard](security-guard.md).
+From then on, a risky change answers 403 unless the operator has access: an operator without access gets a request number for access, anyone else is refused. In an emergency an operator can open access for themself for an hour (recorded), and a security officer can stop everything: revoke all access and sign out the Backoffice. See [Security Guard](security-guard.md).
 
-Until this is done, the built-in pack reports it as findings: **VC-IAM-010** (a security officer and a separate approver are named) and **VC-IAM-011** (Security Guard is at Guarded or stricter). Both close at the next assessment after the step is done.
+Until this is done, the built-in pack reports it as findings: **VC-IAM-010** (a security officer and a separate approver are named) and **VC-IAM-011** (Security Guard is in Protect mode). Both close at the next assessment after the step is done.
 
 ## 4. Check the vulnerability sources
 

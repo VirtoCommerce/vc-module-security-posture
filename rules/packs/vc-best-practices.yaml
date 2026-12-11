@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.7
+  version: 2026.12.10
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -189,9 +189,9 @@ controls:
       guidance: "In Security › Roles, create two roles and give them to two different people. Security officer: security-posture:access, security-posture:read, security-posture:assess, security-posture:remediate, security-posture:accept-risk, security-posture:evidence, security-posture:manage. Security approver: security-posture:access, security-posture:read, security-posture:approve. Don't put security-posture:manage and security-posture:approve in the same role. Administrators don't count: they have every permission without a role."
 
   - id: VC-IAM-011
-    title: "Security Guard is at Guarded or stricter"
-    problem: "Security Guard only records risky changes (Observe mode)"
-    description: "In Observe mode, Security Guard only records risky security changes: anyone with the right permission can make a customer an administrator or install a module, and nobody is asked. Guarded mode sends such changes to a second person for approval."
+    title: "Security Guard is in Protect mode"
+    problem: "Security Guard doesn't stop risky changes (Observe or Off)"
+    description: "In Observe mode Security Guard only records risky security changes, and Off it doesn't even record them: anyone with the right permission can make a customer an administrator or install a module, and nobody is asked. In Protect mode only named operators can make such changes, and only while they have access another person gave them."
     category: IdentityAccess
     severity: high
     impact: admins
@@ -200,10 +200,10 @@ controls:
     appliesTo: { asset: installation }
     check:
       facts: [settings]
-      cel: settings.global["SecurityPosture.Guard.Level"] >= 1
+      cel: settings.global["SecurityPosture.Guard.Mode"] == "Protect"
     remediation:
       kind: guided
-      guidance: "First, in Security › Guard › Who is let through, name a break-glass account and the trusted clients, and give the security roles to two people (VC-IAM-010). Then, on the Security Guard screen, under What needs you, select Turn on Guarded."
+      guidance: "First give the security roles to two people (VC-IAM-010). Then, on the Security Guard screen, name the operators (the people who make security changes) and the trusted integrations, and select Protect."
 
   - id: VC-MFA-001
     title: Backoffice sign-in requires a second factor

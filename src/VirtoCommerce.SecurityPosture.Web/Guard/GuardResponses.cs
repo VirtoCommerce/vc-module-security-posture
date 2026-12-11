@@ -41,12 +41,12 @@ public static class GuardResponses
             ["rule"] = decision.RuleId,
             ["requestId"] = decision.RequestId,
             ["requestNumber"] = decision.RequestNumber,
-            ["level"] = (int)decision.Level,
+            ["mode"] = decision.Mode.ToString(),
         };
     }
 
     /// <summary>A refusal that needs no rule (the guard's own settings through the settings API).</summary>
-    public static IDictionary<string, object> Refusal(string message, GuardLevel level) => new Dictionary<string, object>
+    public static IDictionary<string, object> Refusal(string message, GuardMode mode) => new Dictionary<string, object>
     {
         ["type"] = ProblemType,
         ["title"] = ProblemTitle,
@@ -54,17 +54,17 @@ public static class GuardResponses
         ["detail"] = message,
         ["message"] = message,
         ["action"] = nameof(GuardAction.Block),
-        ["level"] = (int)level,
+        ["mode"] = mode.ToString(),
     };
 
-    public static IDictionary<string, object> RateLimited(GuardLevel level) => new Dictionary<string, object>
+    public static IDictionary<string, object> RateLimited(GuardMode mode) => new Dictionary<string, object>
     {
         ["type"] = ProblemType,
         ["title"] = RateLimitTitle,
         ["status"] = StatusCodes.Status429TooManyRequests,
         ["detail"] = RateLimitMessage,
         ["message"] = RateLimitMessage,
-        ["level"] = (int)level,
+        ["mode"] = mode.ToString(),
     };
 
     public static ContentResult ToResult(IDictionary<string, object> problem) => new()
@@ -106,7 +106,7 @@ public static class GuardResponses
         if (decision.Action == GuardAction.RequireApproval)
         {
             var request = string.IsNullOrEmpty(decision.RequestNumber) ? "A request" : $"Request {decision.RequestNumber}";
-            return $"{what} needs a second person's approval. {request} is waiting in Security › Approvals; repeat the change after it is approved.";
+            return $"{what} needs access. {request} for access is waiting in Security › Approvals; repeat the change after it is approved.";
         }
         return $"{what} is blocked by Security Guard.";
     }

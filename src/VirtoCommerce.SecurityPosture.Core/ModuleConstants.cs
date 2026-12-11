@@ -167,80 +167,42 @@ public static class ModuleConstants
         public static class Guard
         {
             public const string GroupName = "Security Posture|Guard";
-            // A new installation starts at Observe: the integrator names a break-glass account, the approvers and the
-            // trusted clients first, then turns Guarded on (the Guard screen offers it), so setting up isn't blocked.
-            public const int DefaultLevel = 0;
-            public const int DefaultPermitMinutes = 30;
-            public const int DefaultLockdownHours = 24;
+            // A new installation starts in Observe: the integrator names the operators and the trusted clients first,
+            // then turns Protect on (the Guard screen offers it), so setting up isn't blocked.
+            public const string ModeOff = "Off";
+            public const string ModeObserve = "Observe";
+            public const string ModeProtect = "Protect";
+            public const string DefaultMode = ModeObserve;
             public const int DefaultSignInPerMinute = 10;
             public const int DefaultSecurityApiPerMinute = 60;
+            public const int MaxAccessHours = 24;
+            public const int MaxEmergencyHours = 1;
 
-            /// <summary>The current guard level (0 Observe, 1 Guarded, 2 Strict, 3 Lockdown); changed through the Guard API only.</summary>
-            public static SettingDescriptor Level { get; } = new()
+            /// <summary>The current guard mode (Off, Observe, Protect); changed through the Guard API only.</summary>
+            public static SettingDescriptor Mode { get; } = new()
             {
-                Name = "SecurityPosture.Guard.Level",
+                Name = "SecurityPosture.Guard.Mode",
                 GroupName = GroupName,
-                ValueType = SettingValueType.Integer,
-                DefaultValue = DefaultLevel,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = DefaultMode,
+                AllowedValues = [ModeOff, ModeObserve, ModeProtect],
             };
 
-            /// <summary>Comma-separated user names that are always let through and may sign in during lockdown.</summary>
-            public static SettingDescriptor BreakGlassUsers { get; } = new()
+            /// <summary>Comma-separated user names who may get access in Protect mode; changed through the Guard API only.</summary>
+            public static SettingDescriptor Operators { get; } = new()
             {
-                Name = "SecurityPosture.Guard.BreakGlassUsers",
+                Name = "SecurityPosture.Guard.Operators",
                 GroupName = GroupName,
                 ValueType = SettingValueType.ShortText,
                 DefaultValue = "",
             };
 
-            /// <summary>Comma-separated OAuth client ids of integrations that are let through below lockdown.</summary>
+            /// <summary>Comma-separated OAuth client ids of integrations that are let through (and recorded).</summary>
             public static SettingDescriptor TrustedClients { get; } = new()
             {
                 Name = "SecurityPosture.Guard.TrustedClients",
                 GroupName = GroupName,
                 ValueType = SettingValueType.ShortText,
-                DefaultValue = "",
-            };
-
-            public static SettingDescriptor PermitMinutes { get; } = new()
-            {
-                Name = "SecurityPosture.Guard.PermitMinutes",
-                GroupName = GroupName,
-                ValueType = SettingValueType.PositiveInteger,
-                DefaultValue = DefaultPermitMinutes,
-            };
-
-            public static SettingDescriptor LockdownHours { get; } = new()
-            {
-                Name = "SecurityPosture.Guard.LockdownHours",
-                GroupName = GroupName,
-                ValueType = SettingValueType.PositiveInteger,
-                DefaultValue = DefaultLockdownHours,
-            };
-
-            /// <summary>Internal: when the current lockdown ends on its own.</summary>
-            public static SettingDescriptor LockdownUntil { get; } = new()
-            {
-                Name = "SecurityPosture.Guard.LockdownUntil",
-                GroupName = GroupName,
-                ValueType = SettingValueType.DateTime,
-            };
-
-            /// <summary>Internal: custom mode is on (changed through the Guard API only).</summary>
-            public static SettingDescriptor CustomMode { get; } = new()
-            {
-                Name = "SecurityPosture.Guard.CustomMode",
-                GroupName = GroupName,
-                ValueType = SettingValueType.Boolean,
-                DefaultValue = false,
-            };
-
-            /// <summary>Internal: the action per rule in custom mode, as "RULE-ID=Action" pairs separated by ";" (changed through the Guard API only).</summary>
-            public static SettingDescriptor CustomActions { get; } = new()
-            {
-                Name = "SecurityPosture.Guard.CustomActions",
-                GroupName = GroupName,
-                ValueType = SettingValueType.LongText,
                 DefaultValue = "",
             };
 
@@ -264,14 +226,9 @@ public static class ModuleConstants
             {
                 get
                 {
-                    yield return Level;
-                    yield return BreakGlassUsers;
+                    yield return Mode;
+                    yield return Operators;
                     yield return TrustedClients;
-                    yield return PermitMinutes;
-                    yield return LockdownHours;
-                    yield return LockdownUntil;
-                    yield return CustomMode;
-                    yield return CustomActions;
                     yield return SignInPerMinute;
                     yield return SecurityApiPerMinute;
                 }

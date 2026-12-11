@@ -1,6 +1,6 @@
 <template>
   <VcBlade
-    :title="t('SECURITY_POSTURE.GUARD.LET_THROUGH')"
+    :title="canGive ? t('SECURITY_POSTURE.GUARD.GIVE_ACCESS') : t('SECURITY_POSTURE.GUARD.ASK_ACCESS')"
     :toolbar-items="toolbar"
     :loading="loading"
     width="40%"
@@ -8,108 +8,134 @@
     <VcContainer>
       <div class="sp-page sp-guard">
         <VcBanner
-          v-if="noBreakGlass"
+          v-if="status && !status.operators.length"
           variant="warning"
           icon="lucide-triangle-alert"
         >
-          {{ t("SECURITY_POSTURE.GUARD.NO_BREAK_GLASS_INLINE") }}
+          {{ t("SECURITY_POSTURE.GUARD.ACCESS_NO_OPERATORS") }}
         </VcBanner>
 
-        <!-- Who is let through -->
         <section
-          v-if="status"
-          class="sp-panel"
+          v-if="status && status.operators.length"
+          class="sp-panel sp-ga"
         >
-          <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.LET_THROUGH_NOTE") }}</p>
-          <div class="sp-gl">
-            <div
-              v-for="l in lists"
-              :key="l.id"
-              class="sp-gl__list"
-            >
-              <h5>{{ l.title }}</h5>
-              <div class="sp-guard-names">
-                <span
-                  v-for="name in l.values"
-                  :key="name"
-                  class="sp-guard-name"
-                >
-                  {{ name }}
-                  <button
-                    v-if="canManage"
-                    type="button"
-                    class="sp-guard-name__remove"
-                    :disabled="!!busy"
-                    :aria-label="t('SECURITY_POSTURE.GUARD.REMOVE_ITEM', { name })"
-                    :title="t('SECURITY_POSTURE.GUARD.REMOVE_ITEM', { name })"
-                    @click="removeFrom(l.id, name)"
-                  >
-                    ×
-                  </button>
-                </span>
-                <span
-                  v-if="!l.values.length"
-                  :class="l.id === 'breakGlass' ? 'sp-guard-missing' : 'sp-note'"
-                  >{{ l.id === "breakGlass" ? t("SECURITY_POSTURE.GUARD.NONE_SET") : t("SECURITY_POSTURE.GUARD.NONE") }}</span
-                >
-              </div>
-              <div
-                v-if="canManage"
-                class="sp-gl__add"
-              >
-                <VcInput
-                  v-model="adding[l.id]"
-                  :placeholder="l.placeholder"
-                  :aria-label="l.addLabel"
-                  :disabled="!!busy"
-                  @keydown.enter.prevent="addTo(l.id)"
-                />
-                <VcButton
-                  variant="outline"
-                  icon="lucide-plus"
-                  :loading="busy === l.id"
-                  :disabled="!!busy || !String(adding[l.id] ?? '').trim()"
-                  @click="addTo(l.id)"
-                  >{{ t("SECURITY_POSTURE.GUARD.ADD") }}</VcButton
-                >
-              </div>
-              <p
-                v-if="listOutcome[l.id]"
-                class="sp-gl__result"
-                :class="`sp-gl__result--${listOutcome[l.id]!.tone}`"
-                role="status"
-              >
-                {{ listOutcome[l.id]!.text }}
-                <button
-                  v-if="listOutcome[l.id]!.approvals"
-                  type="button"
-                  class="sp-link"
-                  @click="openApprovals"
-                >
-                  {{ t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS") }}
-                </button>
-              </p>
-            </div>
-          </div>
-          <dl class="sp-kv">
-            <dt>{{ t("SECURITY_POSTURE.GUARD.PERMITS") }}</dt>
-            <dd>{{ t("SECURITY_POSTURE.GUARD.PERMIT_MINUTES", { minutes: status.permitMinutes }) }}</dd>
-          </dl>
+          <p class="sp-note">{{ canGive ? t("SECURITY_POSTURE.GUARD.ACCESS_FORM_NOTE") : t("SECURITY_POSTURE.GUARD.ACCESS_FORM_NOTE_SELF") }}</p>
 
-          <div
-            v-if="canManage && level >= 2"
-            class="sp-guard-signout"
+          <!-- Who -->
+          <fieldset class="sp-ga__group">
+            <legend>{{ t("SECURITY_POSTURE.GUARD.ACCESS_WHO") }}</legend>
+            <label
+              v-for="name in status.operators"
+              :key="name"
+              class="sp-ga__check"
+            >
+              <input
+                type="checkbox"
+                :checked="users.includes(name)"
+                :disabled="!!busy || !canPick(name)"
+                @change="toggleUser(name)"
+              />
+              <span>{{ name }}<template v-if="sameUser(name, me)"> ({{ t("SECURITY_POSTURE.GUARD.YOU") }})</template></span>
+            </label>
+          </fieldset>
+
+          <!-- What for -->
+          <fieldset class="sp-ga__group">
+            <legend>{{ t("SECURITY_POSTURE.GUARD.ACCESS_WHAT") }}</legend>
+            <label
+              v-for="g in groupChoices"
+              :key="g"
+              class="sp-ga__check"
+            >
+              <input
+                type="checkbox"
+                :checked="groups.includes(g)"
+                :disabled="!!busy || (g !== 'all' && groups.includes('all'))"
+                @change="toggleGroup(g)"
+              />
+              <span class="sp-ga__choice">
+                <b>{{ groupLabel(g) }}</b>
+                <span class="sp-note">{{ groupHint(g) }}</span>
+              </span>
+            </label>
+          </fieldset>
+
+          <!-- How long and why -->
+          <div class="sp-ga__fields">
+            <VcInput
+              v-model="hours"
+              type="number"
+              :label="t('SECURITY_POSTURE.GUARD.ACCESS_HOURS')"
+              :hint="emergency ? t('SECURITY_POSTURE.GUARD.ACCESS_HOURS_EMERGENCY') : t('SECURITY_POSTURE.GUARD.ACCESS_HOURS_HINT', { max: GUARD_MAX_ACCESS_HOURS })"
+              :disabled="!!busy || emergency"
+            />
+            <VcInput
+              v-model="reason"
+              :label="t('SECURITY_POSTURE.GUARD.ACCESS_REASON_LABEL')"
+              :placeholder="t('SECURITY_POSTURE.GUARD.ACCESS_REASON_PLACEHOLDER')"
+              :disabled="!!busy"
+              required
+            />
+          </div>
+
+          <!-- Emergency: an operator, alone, for an hour, at once -->
+          <label
+            v-if="isOperator"
+            class="sp-ga__check sp-ga__emergency"
           >
-            <div>
-              <b>{{ t("SECURITY_POSTURE.GUARD.SIGN_OUT_TITLE") }}</b>
-              <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.SIGN_OUT_TEXT") }}</p>
-            </div>
+            <input
+              v-model="emergency"
+              type="checkbox"
+              :disabled="!!busy"
+              @change="onEmergency"
+            />
+            <span class="sp-ga__choice">
+              <b>{{ t("SECURITY_POSTURE.GUARD.EMERGENCY_ACCESS") }}</b>
+              <span class="sp-note">{{ t("SECURITY_POSTURE.GUARD.EMERGENCY_ACCESS_HINT") }}</span>
+            </span>
+          </label>
+
+          <p
+            v-if="waitsForApproval"
+            class="sp-gp__second"
+          >
+            <VcIcon
+              icon="lucide-users"
+              size="s"
+            />
+            {{ t("SECURITY_POSTURE.GUARD.ACCESS_SELF_WAITS") }}
+          </p>
+          <p
+            v-else-if="users.length"
+            class="sp-note"
+          >
+            {{ t("SECURITY_POSTURE.GUARD.ACCESS_AT_ONCE", { date: endPreview }) }}
+          </p>
+
+          <VcBanner
+            v-if="outcome"
+            :variant="outcome.tone"
+            :icon="outcome.tone === 'danger' ? 'lucide-circle-alert' : outcome.tone === 'info' ? 'lucide-hourglass' : 'lucide-circle-check'"
+          >
+            {{ outcome.text }}
+            <button
+              v-if="outcome.approvals"
+              type="button"
+              class="sp-link"
+              @click="openApprovals"
+            >
+              {{ t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS") }}
+            </button>
+          </VcBanner>
+
+          <div class="sp-actions">
             <VcButton
-              variant="outline"
-              icon="lucide-log-out"
-              :loading="busy === 'signout'"
-              @click="signOutEveryone"
-              >{{ t("SECURITY_POSTURE.GUARD.SIGN_OUT_BUTTON") }}</VcButton
+              :variant="emergency ? 'danger' : 'primary'"
+              :icon="waitsForApproval ? 'lucide-send' : 'lucide-key-round'"
+              :loading="busy"
+              :disabled="busy || !valid"
+              @click="submit"
+              >{{ submitLabel }}</VcButton
             >
           </div>
         </section>
@@ -119,12 +145,14 @@
 </template>
 
 <script setup lang="ts">
-// Who is let through: break-glass accounts and trusted clients. Security Guard itself may send a change here for approval.
-import { notification, useBlade, usePermissions, usePopup, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcContainer, VcInput } from "@vc-shell/framework/ui";
-import { computed, onMounted, reactive, ref } from "vue";
-import { api, guardLevelIndex, revokedCount, type GuardStatus } from "../api";
-import { sameUser } from "../guard-format";
+// Give access: operators, the groups of risky changes, how long and why. A security officer gives it to other
+// operators at once; an operator asks for themself (another person approves) or opens emergency access for an hour.
+import { notification, useBlade, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput } from "@vc-shell/framework/ui";
+import { computed, onMounted, ref } from "vue";
+import { api, GUARD_ACCESS_GROUPS, GUARD_MAX_ACCESS_HOURS, type GuardAccessGroup, type GuardStatus } from "../api";
+import { formatDateTime } from "../format";
+import { groupHint, groupLabel, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -132,20 +160,31 @@ defineBlade({ url: "/security-guard-access", name: "SecurityPostureGuardAccess",
 
 const { openBlade, callParent } = useBlade();
 const { hasAccess } = usePermissions();
-const { showConfirmation } = usePopup();
+const { user } = useUser();
 
 const status = ref<GuardStatus>();
 const loading = ref(false);
-const busy = ref<"signout" | ListId>();
+const busy = ref(false);
 
-const canManage = computed(() => hasAccess("security-posture:manage"));
-const level = computed(() => guardLevelIndex(status.value?.level));
-const noBreakGlass = computed(() => !!status.value && !status.value.breakGlassUsers.length);
+/** a security officer gives access to other people at once */
+const canGive = computed(() => hasAccess("security-posture:manage") || hasAccess("security-posture:approve"));
+const me = computed(() => user.value?.userName);
+const isOperator = computed(() => !!status.value?.operators.some((o) => sameUser(o, me.value)));
+
+const groupChoices: GuardAccessGroup[] = ["all", ...GUARD_ACCESS_GROUPS];
+const users = ref<string[]>([]);
+const groups = ref<GuardAccessGroup[]>([]);
+const hours = ref<string | number | Date | null | undefined>(1);
+const reason = ref<string | number | Date | null | undefined>("");
+const emergency = ref(false);
+const outcome = ref<{ tone: "success" | "info" | "danger"; text: string; approvals?: boolean }>();
 
 async function load() {
   loading.value = true;
   try {
     status.value = await api.guardStatus();
+    // someone who can't give access to others asks for themself
+    if (!users.value.length && !canGive.value && isOperator.value) users.value = [myName()];
   } catch (error) {
     notification.error(t("SECURITY_POSTURE.GUARD.LOAD_FAILED", { error: (error as Error).message }));
   } finally {
@@ -153,91 +192,71 @@ async function load() {
   }
 }
 
-async function signOutEveryone() {
-  const users = status.value?.breakGlassUsers.join(", ") || t("SECURITY_POSTURE.GUARD.NONE");
-  if (!(await showConfirmation(t("SECURITY_POSTURE.GUARD.SIGN_OUT_CONFIRM", { users })))) return;
-  busy.value = "signout";
+/** the operator name as the list spells it */
+const myName = () => status.value?.operators.find((o) => sameUser(o, me.value)) ?? me.value ?? "";
+
+/** emergency access is for yourself alone; without the right to give access, only yourself either */
+const canPick = (name: string) => (emergency.value || !canGive.value ? sameUser(name, me.value) : true);
+
+function toggleUser(name: string) {
+  users.value = users.value.includes(name) ? users.value.filter((x) => x !== name) : [...users.value, name];
+  outcome.value = undefined;
+}
+
+function toggleGroup(group: GuardAccessGroup) {
+  groups.value = groups.value.includes(group) ? groups.value.filter((x) => x !== group) : group === "all" ? ["all"] : [...groups.value, group];
+  outcome.value = undefined;
+}
+
+function onEmergency() {
+  outcome.value = undefined;
+  if (emergency.value) {
+    users.value = [myName()];
+    hours.value = 1;
+  }
+}
+
+const hoursValue = computed(() => (emergency.value ? 1 : Number(hours.value)));
+const validHours = computed(() => Number.isInteger(hoursValue.value) && hoursValue.value >= 1 && hoursValue.value <= GUARD_MAX_ACCESS_HOURS);
+const reasonText = computed(() => String(reason.value ?? "").trim());
+const valid = computed(() => users.value.length > 0 && groups.value.length > 0 && validHours.value && !!reasonText.value);
+/** access that includes yourself waits for another person, unless it is emergency access */
+const waitsForApproval = computed(() => !emergency.value && users.value.some((u) => sameUser(u, me.value)));
+const endPreview = computed(() => (validHours.value ? formatDateTime(new Date(Date.now() + hoursValue.value * 3_600_000).toISOString()) : "—"));
+const submitLabel = computed(() => {
+  if (emergency.value) return t("SECURITY_POSTURE.GUARD.OPEN_EMERGENCY_ACCESS");
+  return waitsForApproval.value ? t("SECURITY_POSTURE.GUARD.ASK_ACCESS") : t("SECURITY_POSTURE.GUARD.GIVE_ACCESS");
+});
+
+async function submit() {
+  if (!valid.value || busy.value) return;
+  busy.value = true;
+  outcome.value = undefined;
   try {
-    const count = revokedCount(await api.revokeGuardSessions());
-    notification.success(count === undefined ? t("SECURITY_POSTURE.GUARD.SIGNED_OUT") : t("SECURITY_POSTURE.GUARD.SIGNED_OUT_COUNT", { count }));
+    const result = await api.giveGuardAccess({
+      users: users.value,
+      groups: groups.value,
+      hours: hoursValue.value,
+      reason: reasonText.value,
+      emergency: emergency.value || undefined,
+    });
+    if (result.state === "Pending") {
+      outcome.value = { tone: "info", text: t("SECURITY_POSTURE.GUARD.SENT_FOR_APPROVAL", { number: result.number }), approvals: true };
+    } else {
+      outcome.value = { tone: "success", text: t("SECURITY_POSTURE.GUARD.ACCESS_GIVEN", { number: result.number, date: formatDateTime(result.expiresDate) }) };
+    }
+    reason.value = "";
+    emergency.value = false;
+    void callParent("reload").catch(() => undefined);
   } catch (error) {
-    notification.error((error as Error).message);
+    outcome.value = { tone: "danger", text: (error as Error).message };
   } finally {
-    busy.value = undefined;
+    busy.value = false;
   }
 }
 
 function openApprovals() {
   openBlade({ name: "SecurityPostureApprovals", isWorkspace: true });
-}
-
-// ---- Who is let through: platform settings, which Security Guard itself may send for approval ------------------
-
-type ListId = "breakGlass" | "trusted";
-const SETTINGS: Record<ListId, string> = {
-  breakGlass: "SecurityPosture.Guard.BreakGlassUsers",
-  trusted: "SecurityPosture.Guard.TrustedClients",
-};
-const adding = reactive<Record<ListId, string | number | Date | null | undefined>>({ breakGlass: "", trusted: "" });
-const listOutcome = reactive<Partial<Record<ListId, { tone: "success" | "info" | "danger"; text: string; approvals?: boolean }>>>({});
-
-const listValues = (id: ListId) => (id === "breakGlass" ? status.value?.breakGlassUsers : status.value?.trustedClients) ?? [];
-const lists = computed(() => [
-  {
-    id: "breakGlass" as const,
-    title: t("SECURITY_POSTURE.GUARD.BREAK_GLASS"),
-    values: listValues("breakGlass"),
-    placeholder: t("SECURITY_POSTURE.GUARD.ADD_BREAK_GLASS_PLACEHOLDER"),
-    addLabel: t("SECURITY_POSTURE.GUARD.ADD_BREAK_GLASS"),
-  },
-  {
-    id: "trusted" as const,
-    title: t("SECURITY_POSTURE.GUARD.TRUSTED_CLIENTS"),
-    values: listValues("trusted"),
-    placeholder: t("SECURITY_POSTURE.GUARD.ADD_TRUSTED_PLACEHOLDER"),
-    addLabel: t("SECURITY_POSTURE.GUARD.ADD_TRUSTED"),
-  },
-]);
-
-async function saveList(id: ListId, values: string[]): Promise<boolean> {
-  busy.value = id;
-  listOutcome[id] = undefined;
-  try {
-    const result = await api.saveSettings([{ name: SETTINGS[id], value: values.join(",") }]);
-    if (result.ok) {
-      listOutcome[id] = { tone: "success", text: t("SECURITY_POSTURE.GUARD.LIST_SAVED") };
-    } else if (result.requestNumber) {
-      listOutcome[id] = { tone: "info", text: t("SECURITY_POSTURE.GUARD.SENT_FOR_APPROVAL", { number: result.requestNumber }), approvals: true };
-    } else {
-      listOutcome[id] = { tone: "danger", text: t("SECURITY_POSTURE.GUARD.LIST_FAILED", { error: result.message ?? "" }) };
-      return false;
-    }
-    await load();
-    void callParent("reload").catch(() => undefined);
-    return true;
-  } finally {
-    busy.value = undefined;
-  }
-}
-
-async function addTo(id: ListId) {
-  const value = String(adding[id] ?? "").trim();
-  if (!value || busy.value) return;
-  const current = listValues(id);
-  if (current.some((x) => sameUser(x, value))) {
-    adding[id] = "";
-    listOutcome[id] = { tone: "info", text: t("SECURITY_POSTURE.GUARD.LIST_ALREADY", { name: value }) };
-    return;
-  }
-  if (await saveList(id, [...current, value])) adding[id] = "";
-}
-
-function removeFrom(id: ListId, name: string) {
-  if (busy.value) return;
-  void saveList(
-    id,
-    listValues(id).filter((x) => x !== name),
-  );
 }
 
 const toolbar = computed<IBladeToolbar[]>(() => []);
@@ -246,3 +265,65 @@ onMounted(load);
 
 useRefreshOnReturn(load);
 </script>
+
+<style lang="scss">
+// the access form: who, what for, how long and why
+.sp-ga {
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+
+    legend {
+      margin-bottom: 4px;
+      padding: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--fg-strong, #171717);
+    }
+  }
+
+  &__check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 28px;
+    font-size: 13px;
+    color: var(--fg-1, #404040);
+    cursor: pointer;
+
+    input {
+      margin-top: 3px;
+      flex: none;
+    }
+  }
+
+  &__choice {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  &__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
+    gap: 10px;
+
+    @container (max-width: 520px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__emergency {
+    padding: 8px 10px;
+    border: 1px solid var(--color-danger-200, #f9c4c4);
+    border-radius: 8px;
+    background: var(--color-danger-50, #fff1f1);
+  }
+}
+</style>

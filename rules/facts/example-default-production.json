@@ -59,7 +59,7 @@
     "global": {
       "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 30,
       "MultiFactorAuthentication.Enabled": false,
-      "SecurityPosture.Guard.Level": 0
+      "SecurityPosture.Guard.Mode": "Observe"
     }
   },
   "modules": {

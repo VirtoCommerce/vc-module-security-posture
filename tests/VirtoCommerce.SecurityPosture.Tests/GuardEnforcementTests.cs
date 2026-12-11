@@ -202,14 +202,14 @@ public class GuardEnforcementTests
         var loader = NewLoader();
         loader.Settings["VirtoCommerce.Platform.Security.AccountLockout.Enabled"] = true;
         loader.Settings["Catalog.PageSize"] = 20;
-        loader.Settings["SecurityPosture.Guard.Level"] = 1;
+        loader.Settings["SecurityPosture.Guard.Mode"] = "Protect";
 
         var unchanged = await BuildAsync(loader, "POST", "api/platform/settings", new()
         {
             ["objectSettings"] = new[]
             {
                 new ObjectSettingEntry { Name = "VirtoCommerce.Platform.Security.AccountLockout.Enabled", Value = true },
-                new ObjectSettingEntry { Name = "SecurityPosture.Guard.Level", Value = 1L },
+                new ObjectSettingEntry { Name = "SecurityPosture.Guard.Mode", Value = "Protect" },
             },
         });
         var changed = await BuildAsync(loader, "POST", "api/platform/settings/v2/global/values", new()
@@ -225,20 +225,21 @@ public class GuardEnforcementTests
         Assert.Equal(2, ((IList<object>)context.New["names"]).Count);
     }
 
-    [Fact]
-    public async Task GuardLevelSetting_IsAlwaysRefused_ExceptForBreakGlass()
+    [Theory]
+    [InlineData("SecurityPosture.Guard.Mode", "Off")]
+    [InlineData("SecurityPosture.Guard.Operators", "mallory")]
+    public async Task GuardState_IsAlwaysRefusedThroughTheSettingsApi(string name, string value)
     {
         var loader = NewLoader();
-        loader.Settings["SecurityPosture.Guard.Level"] = 1;
-        var arguments = new Dictionary<string, object> { ["values"] = new Dictionary<string, object> { ["SecurityPosture.Guard.Level"] = 0L } };
+        loader.Settings["SecurityPosture.Guard.Mode"] = "Protect";
+        loader.Settings["SecurityPosture.Guard.Operators"] = "alice";
+        var arguments = new Dictionary<string, object> { ["values"] = new Dictionary<string, object> { [name] = value } };
         var endpoint = GuardEndpoints.Match("POST", "api/platform/settings/v2/global/values");
 
-        var refused = await new GuardContextBuilder(loader).BuildAsync(endpoint, arguments, new GuardCaller(Actor, null, null, false));
-        var breakGlass = await new GuardContextBuilder(loader).BuildAsync(endpoint, arguments, new GuardCaller("root", null, null, true));
+        var refused = await new GuardContextBuilder(loader).BuildAsync(endpoint, arguments, new GuardCaller(Actor, null, null));
 
         Assert.Equal(GuardContextBuilder.GuardSettingsRefusal, refused.Refusal);
-        Assert.Null(breakGlass.Refusal);
-        Assert.Single(breakGlass.Contexts);
+        Assert.Empty(refused.Contexts);
     }
 
     [Fact]
@@ -276,7 +277,7 @@ public class GuardEnforcementTests
     [Fact]
     public async Task Filter_WhenApprovalIsNeeded_AnswersProblemJson403_AndTheActionDoesNotRun()
     {
-        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.RequireApproval, Level = GuardLevel.Guarded, RuleId = "VC-GUARD-002", RequestId = "req-7", RequestNumber = "GR-0007", Message = "Making elena an Administrator needs a second person's approval." } };
+        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.RequireApproval, Mode = GuardMode.Protect, RuleId = "VC-GUARD-002", RequestId = "req-7", RequestNumber = "GR-0007", Message = "Making elena an Administrator needs a second person's approval." } };
         var loader = NewLoader();
         loader.Users.Add(new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", Roles = [] });
         var (filter, settings) = NewFilter(guard, loader);
@@ -296,7 +297,7 @@ public class GuardEnforcementTests
         Assert.Equal("RequireApproval", root.GetProperty("action").GetString());
         Assert.Equal("VC-GUARD-002", root.GetProperty("rule").GetString());
         Assert.Equal(root.GetProperty("detail").GetString(), root.GetProperty("message").GetString());
-        Assert.Equal(1, root.GetProperty("level").GetInt32());
+        Assert.Equal("Protect", root.GetProperty("mode").GetString());
         Assert.Equal(Actor, Assert.Single(guard.Contexts).Actor);
         Assert.NotNull(settings);
     }
@@ -318,10 +319,10 @@ public class GuardEnforcementTests
     }
 
     [Fact]
-    public async Task Filter_RateLimitsTheSecurityApiPerUser_AtStrict()
+    public async Task Filter_RateLimitsTheSecurityApiPerUser_InProtect()
     {
         var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Allow } };
-        var (filter, _) = NewFilter(guard, NewLoader(), new GuardEnforcementSnapshot { Level = GuardLevel.Strict, SecurityApiPerMinute = 2 });
+        var (filter, _) = NewFilter(guard, NewLoader(), new GuardEnforcementSnapshot { Mode = GuardMode.Protect, SecurityApiPerMinute = 2 });
         ActionExecutingContext last = null;
 
         for (var i = 0; i < 3; i++)
@@ -336,15 +337,15 @@ public class GuardEnforcementTests
     }
 
     [Fact]
-    public async Task Filter_RefusesTheGuardLevel_WithoutAskingTheGuard()
+    public async Task Filter_RefusesTheGuardMode_WithoutAskingTheGuard()
     {
         var guard = new FakeGuard();
         var loader = NewLoader();
-        loader.Settings["SecurityPosture.Guard.Level"] = 1;
+        loader.Settings["SecurityPosture.Guard.Mode"] = "Protect";
         var (filter, _) = NewFilter(guard, loader);
         var context = NewActionContext("POST", "api/platform/settings", new()
         {
-            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Level", Value = 0 } },
+            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Mode", Value = "Off" } },
         });
 
         await filter.OnActionExecutionAsync(context, () => Task.FromResult<ActionExecutedContext>(null));
@@ -355,107 +356,72 @@ public class GuardEnforcementTests
         Assert.Empty(guard.Contexts);
     }
 
-    [Theory]
-    [InlineData("", true)]        // nobody is break-glass yet: naming the first one is recorded, not stopped (VC-GUARD-015)
-    [InlineData("root", false)]   // later changes need approval (VC-GUARD-014)
-    public async Task GuardSettings_GoToTheGuard_WithFirstBreakGlassMarked(string current, bool first)
+    [Fact]
+    public async Task Filter_InOffMode_ChecksNothing()
+    {
+        var guard = new FakeGuard();
+        var (filter, _) = NewFilter(guard, NewLoader(), new GuardEnforcementSnapshot { Mode = GuardMode.Off });
+        var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
+        var ran = false;
+
+        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+
+        Assert.True(ran);
+        Assert.Empty(guard.Contexts);
+
+        // the guard's own state stays out of the settings API even then
+        var loader = NewLoader();
+        loader.Settings["SecurityPosture.Guard.Operators"] = "alice";
+        var (offFilter, _) = NewFilter(guard, loader, new GuardEnforcementSnapshot { Mode = GuardMode.Off });
+        var settings = NewActionContext("POST", "api/platform/settings", new()
+        {
+            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Operators", Value = "alice,mallory" } },
+        });
+        await offFilter.OnActionExecutionAsync(settings, () => Task.FromResult<ActionExecutedContext>(null));
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ContentResult>(settings.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task OtherGuardSettings_GoToTheGuard()
     {
         var loader = NewLoader();
-        loader.Settings["SecurityPosture.Guard.BreakGlassUsers"] = current;
+        loader.Settings["SecurityPosture.Guard.TrustedClients"] = "";
         var endpoint = GuardEndpoints.Match("POST", "api/platform/settings");
         var arguments = new Dictionary<string, object>
         {
-            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.BreakGlassUsers", Value = "alice" } },
+            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.TrustedClients", Value = "erp" } },
         };
 
-        var built = await new GuardContextBuilder(loader).BuildAsync(endpoint, arguments, new GuardCaller(Actor, null, null, false));
+        var built = await new GuardContextBuilder(loader).BuildAsync(endpoint, arguments, new GuardCaller(Actor, null, null));
 
         Assert.Null(built.Refusal);
         var context = Assert.Single(built.Contexts);
-        Assert.Equal(new object[] { "SecurityPosture.Guard.BreakGlassUsers" }, (IList<object>)context.New["guardNames"]);
-        Assert.Equal(first, context.New["firstBreakGlass"]);
+        Assert.Equal(new object[] { "SecurityPosture.Guard.TrustedClients" }, (IList<object>)context.New["guardNames"]);
         Assert.Empty((IList<object>)context.New["securityNames"]);
     }
 
     // ---- middleware ----
 
-    [Fact]
-    public async Task Middleware_InLockdown_StopsAPasswordSignIn_WithAnOpenIdError()
+    [Theory]
+    [InlineData(GuardMode.Observe)]
+    [InlineData(GuardMode.Protect)]
+    public async Task Middleware_DoesNotAskTheGuardOnSignIn(GuardMode mode)
     {
-        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Block, Level = GuardLevel.Lockdown, Message = "Lockdown: only break-glass accounts can sign in." } };
-        var http = NewHttpContext(guard, LoaderWithBackofficeElena(), new GuardEnforcementSnapshot { Level = GuardLevel.Lockdown });
-        SetForm(http, "/connect/token", "grant_type=password&username=elena&password=secret&client_id=web");
+        var guard = new FakeGuard();
+        var http = NewHttpContext(guard, NewLoader(), new GuardEnforcementSnapshot { Mode = mode, SignInPerMinute = 100 });
+        SetForm(http, "/connect/token", "grant_type=password&username=elena&password=secret");
 
-        var stopped = await SecurityGuardMiddleware.TryStopAsync(http);
-
-        Assert.True(stopped);
-        Assert.Equal(StatusCodes.Status400BadRequest, http.Response.StatusCode);
-        var body = await ReadBodyAsync(http);
-        Assert.Equal("access_denied", body.GetProperty("error").GetString());
-        Assert.Contains("break-glass", body.GetProperty("error_description").GetString());
-        var context = Assert.Single(guard.Contexts);
-        Assert.Equal(GuardOperations.SignIn, context.Operation);
-        Assert.Equal("elena", context.TargetKey);
-        Assert.Equal("web", context.Client);
+        Assert.False(await SecurityGuardMiddleware.TryStopAsync(http));
+        Assert.Empty(guard.Contexts);
         // the form can still be read by OpenIddict
         Assert.Equal(0, http.Request.Body.Position);
     }
 
     [Fact]
-    public async Task Middleware_InLockdown_StopsTheLoginApi_WithProblemJson()
-    {
-        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Block, Level = GuardLevel.Lockdown, Message = "Lockdown" } };
-        var http = NewHttpContext(guard, LoaderWithBackofficeElena(), new GuardEnforcementSnapshot { Level = GuardLevel.Lockdown });
-        SetBody(http, "/api/platform/security/login", "application/json", "{\"userName\":\"elena\",\"password\":\"x\"}");
-
-        var stopped = await SecurityGuardMiddleware.TryStopAsync(http);
-
-        Assert.True(stopped);
-        Assert.Equal(StatusCodes.Status403Forbidden, http.Response.StatusCode);
-        Assert.Equal("application/problem+json", http.Response.ContentType);
-        Assert.Equal("elena", Assert.Single(guard.Contexts).TargetKey);
-    }
-
-    [Theory]
-    [InlineData("shopper")]   // a storefront customer keeps signing in during lockdown
-    [InlineData("nobody")]    // an unknown name fails on its own; the guard isn't asked
-    public async Task Middleware_InLockdown_LetsCustomersAndUnknownNamesThrough(string userName)
-    {
-        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Block, Level = GuardLevel.Lockdown, Message = "Lockdown" } };
-        var loader = LoaderWithBackofficeElena();
-        loader.Users.Add(new ApplicationUser { Id = "u-shopper", UserName = "shopper", UserType = "Customer", Roles = [] });
-        var http = NewHttpContext(guard, loader, new GuardEnforcementSnapshot { Level = GuardLevel.Lockdown });
-        SetForm(http, "/connect/token", $"grant_type=password&username={userName}&password=secret&client_id=storefront");
-
-        var stopped = await SecurityGuardMiddleware.TryStopAsync(http);
-
-        Assert.False(stopped);
-        Assert.Empty(guard.Contexts);
-    }
-
-    private static FakeLoader LoaderWithBackofficeElena()
-    {
-        var loader = NewLoader();
-        loader.Users.Add(new ApplicationUser { Id = "u-elena", UserName = "elena", UserType = "Manager", Roles = [] });
-        return loader;
-    }
-
-    [Fact]
-    public async Task Middleware_BelowLockdown_DoesNotAskTheGuardOnSignIn()
+    public async Task Middleware_InProtect_RateLimitsSignInPerIp_With429AndRetryAfter()
     {
         var guard = new FakeGuard();
-        var http = NewHttpContext(guard, NewLoader(), new GuardEnforcementSnapshot { Level = GuardLevel.Guarded });
-        SetForm(http, "/connect/token", "grant_type=password&username=elena&password=secret");
-
-        Assert.False(await SecurityGuardMiddleware.TryStopAsync(http));
-        Assert.Empty(guard.Contexts);
-    }
-
-    [Fact]
-    public async Task Middleware_AtStrict_RateLimitsSignInPerIp_With429AndRetryAfter()
-    {
-        var guard = new FakeGuard();
-        var snapshot = new GuardEnforcementSnapshot { Level = GuardLevel.Strict, SignInPerMinute = 2 };
+        var snapshot = new GuardEnforcementSnapshot { Mode = GuardMode.Protect, SignInPerMinute = 2 };
         var limiter = new GuardRateLimiter(new FixedClock());
         HttpContext http = null;
         var answers = new List<bool>();
@@ -479,7 +445,7 @@ public class GuardEnforcementTests
         var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.RequireApproval, RequestNumber = "GR-0009" } };
         var loader = NewLoader();
         loader.Users.Add(new ApplicationUser { Id = "u9", UserName = "buyer", UserType = "Customer", Roles = [] });
-        var http = NewHttpContext(guard, loader, new GuardEnforcementSnapshot { Level = GuardLevel.Strict, SignInPerMinute = 100 });
+        var http = NewHttpContext(guard, loader, new GuardEnforcementSnapshot { Mode = GuardMode.Protect, SignInPerMinute = 100 });
         http.User = Principal(Actor);
         SetForm(http, "/connect/token", "grant_type=impersonate&user_id=u9");
 
@@ -541,7 +507,7 @@ public class GuardEnforcementTests
     }
 
     private static Task<GuardBuildResult> BuildAsync(FakeLoader loader, string method, string template, Dictionary<string, object> arguments) =>
-        new GuardContextBuilder(loader).BuildAsync(GuardEndpoints.Match(method, template), arguments, new GuardCaller(Actor, null, "198.51.100.1", false));
+        new GuardContextBuilder(loader).BuildAsync(GuardEndpoints.Match(method, template), arguments, new GuardCaller(Actor, null, "198.51.100.1"));
 
     private static async Task<GuardContext> BuildSingleAsync(FakeLoader loader, string method, string template, Dictionary<string, object> arguments) =>
         Assert.Single((await BuildAsync(loader, method, template, arguments)).Contexts);
@@ -629,8 +595,11 @@ public class GuardEnforcementTests
         }
 
         public Task<GuardStatus> GetStatusAsync() => throw new NotSupportedException();
-        public Task<GuardStatus> SetLevelAsync(GuardLevelRequest request, string actor) => throw new NotSupportedException();
-        public Task<GuardStatus> SetCustomAsync(GuardCustomRequest request, string actor) => throw new NotSupportedException();
+        public Task<GuardStatus> SetModeAsync(GuardModeRequest request, string actor) => throw new NotSupportedException();
+        public Task<GuardStatus> SetOperatorsAsync(GuardOperatorsRequest request, string actor) => throw new NotSupportedException();
+        public Task<GuardRequest> GiveAccessAsync(GuardAccessRequest request, string actor, bool canGive) => throw new NotSupportedException();
+        public Task<GuardRequest> RevokeAccessAsync(string id, string actor, string comment) => throw new NotSupportedException();
+        public Task<GuardEmergencyResult> EmergencyStopAsync(string actor, string comment) => throw new NotSupportedException();
         public Task<GuardEventSearchResult> SearchEventsAsync(GuardEventSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequest> GetRequestAsync(string id) => throw new NotSupportedException();

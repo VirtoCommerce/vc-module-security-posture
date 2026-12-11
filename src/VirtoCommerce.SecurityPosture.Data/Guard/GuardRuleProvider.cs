@@ -90,6 +90,6 @@ public class GuardRuleProvider(IServiceScopeFactory scopeFactory, IPlatformMemor
     private static GuardRule Copy(GuardRule rule) => new()
     {
         Id = rule.Id, Title = rule.Title, Description = rule.Description, On = rule.On, When = rule.When, Severity = rule.Severity,
-        Actions = new Dictionary<string, GuardAction>(rule.Actions), PackId = rule.PackId, PackVersion = rule.PackVersion,
+        Protect = rule.Protect, PackId = rule.PackId, PackVersion = rule.PackVersion,
     };
 }

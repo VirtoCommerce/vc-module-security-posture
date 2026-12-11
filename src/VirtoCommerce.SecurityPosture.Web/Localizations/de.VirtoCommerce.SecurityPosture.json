@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Wächterstufe",
-          "description": "0 Beobachten: Überwachte Vorgänge werden nur protokolliert. 1 Geschützt: Rechteausweitungen erfordern die Genehmigung einer zweiten Person. 2 Streng: Die meisten riskanten Vorgänge erfordern eine Genehmigung, und Anmeldung sowie Sicherheits-API sind ratenbegrenzt. 3 Lockdown: Überwachte Vorgänge werden blockiert, und nur Notfallkonten (Break-Glass) können sich anmelden. Ändern Sie die Stufe auf dem Wächter-Bildschirm; eine Absenkung erfordert die Genehmigung einer anderen Person."
+        "Mode": {
+          "title": "Guard-Modus",
+          "description": "Aus: nichts wird geprüft. Beobachten: riskante Sicherheitsänderungen werden nur protokolliert. Schützen: eine riskante Änderung geht nur bei einem Operator mit aktivem Zugriff durch. Auf dem Guard-Bildschirm ändern; das Verlassen von Schützen muss eine zweite Person genehmigen."
         },
-        "BreakGlassUsers": {
-          "title": "Notfallkonten (Break-Glass)",
-          "description": "Kommagetrennte Benutzernamen, die der Wächter immer durchlässt (jede Verwendung wird protokolliert) und die sich auch im Lockdown anmelden können. Für einen Lockdown ist mindestens einer erforderlich."
+        "Operators": {
+          "title": "Operatoren",
+          "description": "Kommagetrennte Benutzernamen, die im Modus Schützen Zugriff auf riskante Änderungen erhalten können. Auf dem Guard-Bildschirm ändern; einen Operator hinzuzufügen muss eine zweite Person genehmigen."
         },
         "TrustedClients": {
           "title": "Vertrauenswürdige Integrationen",
-          "description": "Kommagetrennte OAuth-Client-IDs von Integrationen, etwa einer ERP-Synchronisierung, die der Wächter unterhalb des Lockdowns durchlässt. Jede Verwendung wird protokolliert."
-        },
-        "PermitMinutes": {
-          "title": "Genehmigung gültig für (Minuten)",
-          "description": "Wie lange die anfragende Person einen genehmigten Vorgang einmal wiederholen darf."
-        },
-        "LockdownHours": {
-          "title": "Dauer des Lockdowns (Stunden)",
-          "description": "Ein Lockdown endet nach dieser Anzahl von Stunden von selbst, und die Stufe kehrt zu Streng zurück."
-        },
-        "LockdownUntil": {
-          "title": "Ende des Lockdowns",
-          "description": "Wird vom Wächter beim Start eines Lockdowns gesetzt; nicht ändern."
-        },
-        "CustomMode": {
-          "title": "Eigene Regeln aktiv",
-          "description": "Wird in der Guard-Ansicht gesetzt: Jede Regel tut, was der Bediener gewählt hat; der Rest wie bei Guarded. Hier nicht ändern."
-        },
-        "CustomActions": {
-          "title": "Aktionen eigener Regeln",
-          "description": "Wird in der Guard-Ansicht gesetzt: die gewählte Aktion je Regel. Hier nicht ändern."
+          "description": "Kommagetrennte OAuth-Client-IDs von Integrationen, etwa einer ERP-Synchronisation, die Guard durchlässt. Jede Nutzung wird protokolliert."
         },
         "SignInPerMinute": {
           "title": "Anmeldeversuche pro Minute",
-          "description": "Ab Streng: zulässige Anmeldeversuche mit Passwort pro IP-Adresse und Minute."
+          "description": "Im Modus Schützen: erlaubte Passwort-Anmeldeversuche pro IP-Adresse und Minute."
         },
         "SecurityApiPerMinute": {
           "title": "Sicherheitsänderungen pro Minute",
-          "description": "Ab Streng: zulässige Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
+          "description": "Im Modus Schützen: erlaubte Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
         }
       },
       "PreviewFeatures": {

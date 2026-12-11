@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Poziom ochrony",
-          "description": "0 Obserwacja: chronione operacje są tylko rejestrowane. 1 Nadzór: eskalacje uprawnień wymagają zatwierdzenia przez drugą osobę. 2 Rygor: większość ryzykownych operacji wymaga zatwierdzenia, a logowanie i API bezpieczeństwa mają limity częstotliwości. 3 Blokada: chronione operacje są zablokowane i logować się mogą tylko konta awaryjne (break-glass). Poziom zmienia się na ekranie Strażnika; obniżenie wymaga zatwierdzenia przez inną osobę."
+        "Mode": {
+          "title": "Tryb Guard",
+          "description": "Wyłączony: nic nie jest sprawdzane. Obserwacja: ryzykowne zmiany bezpieczeństwa są tylko rejestrowane. Ochrona: ryzykowna zmiana przechodzi tylko dla operatora z aktywnym dostępem. Zmieniaj na ekranie Guard; wyjście z trybu Ochrona wymaga zgody drugiej osoby."
         },
-        "BreakGlassUsers": {
-          "title": "Konta awaryjne (break-glass)",
-          "description": "Nazwy użytkowników rozdzielone przecinkami, które Strażnik zawsze przepuszcza (każde użycie jest rejestrowane) i które mogą się logować podczas blokady. Blokada wymaga co najmniej jednego."
+        "Operators": {
+          "title": "Operatorzy",
+          "description": "Nazwy użytkowników oddzielone przecinkami, którzy mogą dostać dostęp do ryzykownych zmian w trybie Ochrona. Zmieniaj na ekranie Guard; dodanie operatora wymaga zgody drugiej osoby."
         },
         "TrustedClients": {
           "title": "Zaufane integracje",
-          "description": "Identyfikatory klientów OAuth (client id) integracji, np. synchronizacji z ERP, rozdzielone przecinkami, które Strażnik przepuszcza poniżej blokady. Każde użycie jest rejestrowane."
-        },
-        "PermitMinutes": {
-          "title": "Ważność zatwierdzenia (minuty)",
-          "description": "Jak długo wnioskodawca może jeden raz powtórzyć zatwierdzoną operację."
-        },
-        "LockdownHours": {
-          "title": "Czas trwania blokady (godziny)",
-          "description": "Blokada kończy się samoczynnie po tylu godzinach, a poziom wraca do Rygoru."
-        },
-        "LockdownUntil": {
-          "title": "Koniec blokady",
-          "description": "Ustawiane przez Strażnika po włączeniu blokady; nie zmieniaj."
-        },
-        "CustomMode": {
-          "title": "Własne reguły włączone",
-          "description": "Ustawiane na ekranie Guard: każda reguła robi to, co wybrał operator; reszta jak na poziomie Guarded. Nie zmieniaj tutaj."
-        },
-        "CustomActions": {
-          "title": "Akcje własnych reguł",
-          "description": "Ustawiane na ekranie Guard: akcja wybrana dla każdej reguły. Nie zmieniaj tutaj."
+          "description": "Identyfikatory klientów OAuth integracji oddzielone przecinkami, np. synchronizacji z ERP, które Guard przepuszcza. Każde użycie jest rejestrowane."
         },
         "SignInPerMinute": {
           "title": "Próby logowania na minutę",
-          "description": "Od poziomu Rygor wzwyż: dozwolona liczba prób logowania hasłem z jednego adresu IP na minutę."
+          "description": "W trybie Ochrona: dozwolone próby logowania hasłem z jednego adresu IP na minutę."
         },
         "SecurityApiPerMinute": {
           "title": "Zmiany bezpieczeństwa na minutę",
-          "description": "Od poziomu Rygor wzwyż: dozwolona liczba zmian użytkowników, ról, kluczy API i aplikacji przez jednego użytkownika na minutę."
+          "description": "W trybie Ochrona: dozwolone zmiany użytkowników, ról, kluczy API i aplikacji na użytkownika na minutę."
         }
       },
       "PreviewFeatures": {

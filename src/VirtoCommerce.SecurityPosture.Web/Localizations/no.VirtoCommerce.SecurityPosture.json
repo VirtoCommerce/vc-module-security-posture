@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Beskyttelsesnivå",
-          "description": "0 Observasjon: beskyttede operasjoner registreres bare. 1 Overvåking: rettighetseskaleringer krever godkjenning fra en ny person. 2 Streng: de fleste risikable operasjoner krever godkjenning, og pålogging og sikkerhets-API-et har hastighetsbegrensning. 3 Nedstenging: beskyttede operasjoner blokkeres, og bare nødtilgangskontoer (break-glass) kan logge på. Endre det på Vakt-skjermen; senking krever godkjenning fra en annen person."
+        "Mode": {
+          "title": "Guard-modus",
+          "description": "Av: ingenting kontrolleres. Observer: risikable sikkerhetsendringer blir bare registrert. Beskytt: en risikabel endring går bare gjennom for en operatør med aktiv tilgang. Endres på Guard-skjermen; å forlate Beskytt må godkjennes av en annen person."
         },
-        "BreakGlassUsers": {
-          "title": "Nødtilgangskontoer (break-glass)",
-          "description": "Kommaseparerte brukernavn som vakten alltid slipper gjennom (all bruk registreres), og som fortsatt kan logge på under nedstenging. Nedstenging krever minst én."
+        "Operators": {
+          "title": "Operatører",
+          "description": "Kommaseparerte brukernavn som kan få tilgang til risikable endringer i Beskytt-modus. Endres på Guard-skjermen; å legge til en operatør må godkjennes av en annen person."
         },
         "TrustedClients": {
           "title": "Klarerte integrasjoner",
-          "description": "Kommaseparerte OAuth-klient-ID-er for integrasjoner, for eksempel en ERP-synkronisering, som vakten slipper gjennom under nedstenging. All bruk registreres."
-        },
-        "PermitMinutes": {
-          "title": "Godkjenning gyldig i (minutter)",
-          "description": "Hvor lenge den som ba om det, kan gjenta en godkjent operasjon, én gang."
-        },
-        "LockdownHours": {
-          "title": "Varighet for nedstenging (timer)",
-          "description": "En nedstenging avsluttes av seg selv etter så mange timer, og nivået går tilbake til Streng."
-        },
-        "LockdownUntil": {
-          "title": "Nedstenging avsluttes",
-          "description": "Angis av vakten når en nedstenging starter; ikke endre den."
-        },
-        "CustomMode": {
-          "title": "Egne regler på",
-          "description": "Settes i Guard-skjermen: hver regel gjør det operatøren valgte; resten som på Guarded. Ikke endre her."
-        },
-        "CustomActions": {
-          "title": "Handlinger for egne regler",
-          "description": "Settes i Guard-skjermen: valgt handling per regel. Ikke endre her."
+          "description": "Kommaseparerte OAuth-klient-ID-er for integrasjoner, for eksempel en ERP-synkronisering, som Guard slipper gjennom. All bruk registreres."
         },
         "SignInPerMinute": {
           "title": "Påloggingsforsøk per minutt",
-          "description": "Fra Streng og oppover: tillatte påloggingsforsøk med passord per IP-adresse per minutt."
+          "description": "I Beskytt-modus: tillatte påloggingsforsøk med passord per IP-adresse per minutt."
         },
         "SecurityApiPerMinute": {
           "title": "Sikkerhetsendringer per minutt",
-          "description": "Fra Streng og oppover: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
+          "description": "I Beskytt-modus: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
         }
       },
       "PreviewFeatures": {

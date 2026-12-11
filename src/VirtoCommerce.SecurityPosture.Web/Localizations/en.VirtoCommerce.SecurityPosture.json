@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "Guard level",
-          "description": "0 Observe: guarded operations are only recorded. 1 Guarded: privilege escalations need a second person's approval. 2 Strict: most risky operations need approval and sign-in and the security API are rate limited. 3 Lockdown: guarded operations are blocked and only break-glass accounts can sign in. Change it on the Guard screen; lowering it needs another person's approval."
+        "Mode": {
+          "title": "Guard mode",
+          "description": "Off: nothing is checked. Observe: risky security changes are only recorded. Protect: a risky change goes through only for an operator with active access. Change it on the Guard screen; leaving Protect needs another person's approval."
         },
-        "BreakGlassUsers": {
-          "title": "Break-glass accounts",
-          "description": "Comma-separated user names that the guard always lets through (every use is recorded) and that can still sign in during lockdown. Lockdown needs at least one."
+        "Operators": {
+          "title": "Operators",
+          "description": "Comma-separated user names who may get access to risky changes in Protect mode. Change them on the Guard screen; adding an operator needs another person's approval."
         },
         "TrustedClients": {
           "title": "Trusted integrations",
-          "description": "Comma-separated OAuth client ids of integrations, such as an ERP sync, that the guard lets through below lockdown. Every use is recorded."
-        },
-        "PermitMinutes": {
-          "title": "Approval valid for (minutes)",
-          "description": "How long the requester may repeat an approved operation, once."
-        },
-        "LockdownHours": {
-          "title": "Lockdown length (hours)",
-          "description": "A lockdown ends on its own after this many hours, and the level goes back to Strict."
-        },
-        "LockdownUntil": {
-          "title": "Lockdown ends",
-          "description": "Set by the guard when a lockdown starts; don't change it."
-        },
-        "CustomMode": {
-          "title": "Custom rules on",
-          "description": "Set on the Guard screen: each guard rule does what the operator chose; the rest works as at Guarded. Don't change it here."
-        },
-        "CustomActions": {
-          "title": "Custom rule actions",
-          "description": "Set on the Guard screen: the action chosen per rule. Don't change it here."
+          "description": "Comma-separated OAuth client ids of integrations, such as an ERP sync, that the guard lets through. Every use is recorded."
         },
         "SignInPerMinute": {
           "title": "Sign-in attempts per minute",
-          "description": "From Strict up: password sign-in attempts allowed per IP address per minute."
+          "description": "In Protect mode: password sign-in attempts allowed per IP address per minute."
         },
         "SecurityApiPerMinute": {
           "title": "Security changes per minute",
-          "description": "From Strict up: changes to users, roles, API keys and applications allowed per user per minute."
+          "description": "In Protect mode: changes to users, roles, API keys and applications allowed per user per minute."
         }
       },
       "PreviewFeatures": {

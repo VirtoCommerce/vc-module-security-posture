@@ -511,8 +511,8 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
 
     [McpServerTool(Name = "guard_status", ReadOnly = true, Destructive = false, Idempotent = true)]
     [Authorize(Permissions.Read)]
-    [Description("Security Guard now: the guard level (0 Observe, 1 Guarded, 2 Strict, 3 Lockdown), when a lockdown ends, the break-glass accounts " +
-        "and trusted integrations, the requests waiting for a second person, and what the guard recorded, stopped for approval or blocked in the last 7 days.")]
+    [Description("Security Guard now: the mode (Off, Observe, Protect), the operators and the access they have now, the trusted " +
+        "integrations, the requests waiting for a second person, and what the guard recorded, stopped or blocked in the last 7 days.")]
     public async Task<object> GetGuardStatus(IGuardService guardService)
     {
         await CountAsync("guard_status");
@@ -520,21 +520,22 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         var pending = await guardService.SearchRequestsAsync(new GuardRequestSearchCriteria { States = [GuardRequestState.Pending], Take = GuardPendingRows });
         return new
         {
-            level = (int)status.Level,
-            level_name = status.Level.ToString(),
-            lockdown_until = status.LockdownUntil,
-            break_glass_accounts = status.BreakGlassUsers,
+            mode = status.Mode.ToString(),
+            operators = status.Operators,
             trusted_clients = status.TrustedClients,
-            permit_minutes = status.PermitMinutes,
+            active_access = status.ActiveAccess.Select(a => new
+            {
+                a.Number, users = a.Users, groups = a.Groups, until = a.Until, given_by = a.GivenBy, a.Emergency, reason = a.Reason,
+            }),
             active_rules = status.Rules.Count,
             pending_requests = status.PendingRequests,
             pending = pending.Results.Select(r => new
             {
-                r.Id, r.Number, r.Kind, r.Operation, rule = r.RuleId, r.Summary, requested_by = r.RequestedBy, requested = r.CreatedDate, expires = r.ExpiresDate,
+                r.Id, r.Number, r.Kind, r.Operation, r.Summary, requested_by = r.RequestedBy, requested = r.CreatedDate, expires = r.ExpiresDate,
             }),
-            pending_level_change = status.PendingLevelRequest is null ? null : new
+            pending_mode_change = status.PendingModeRequest is null ? null : new
             {
-                status.PendingLevelRequest.Number, requested_by = status.PendingLevelRequest.RequestedBy, to_level = status.PendingLevelRequest.Level?.ToString(),
+                status.PendingModeRequest.Number, requested_by = status.PendingModeRequest.RequestedBy, to_mode = status.PendingModeRequest.Mode?.ToString(),
             },
             last_7_days = status.LastWeek,
         };

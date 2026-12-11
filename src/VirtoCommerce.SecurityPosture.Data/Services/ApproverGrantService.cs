@@ -159,15 +159,9 @@ public class SetupStatusService(IServiceScopeFactory scopeFactory) : ISetupStatu
     }
 }
 
-/// <summary>What a temporary approver may decide. Everything else still needs security-posture:approve.</summary>
+/// <summary>What a temporary approver may decide. Everything else (Security Guard requests included) still needs security-posture:approve.</summary>
 public static class ApproverGrantScope
 {
-    /// <summary>Operations that hand over another account (sign in as it, set its password): never for a temporary approver.</summary>
-    private static readonly HashSet<string> _accountTakeover = new(StringComparer.OrdinalIgnoreCase)
-    {
-        GuardOperations.UserPassword, GuardOperations.Impersonation,
-    };
-
     /// <summary>Never what the person who granted the rights asked for: the grant isn't a way to approve one's own request.</summary>
     public static bool NotFromGrantor(ApproverGrant grant, string requestedBy) =>
         !string.Equals(grant.GrantedBy, requestedBy, StringComparison.OrdinalIgnoreCase);
@@ -178,12 +172,4 @@ public static class ApproverGrantScope
     /// <summary>A risk acceptance of at most 30 days from now.</summary>
     public static bool CoversRisk(ApproverGrant grant, RiskAcceptance risk, DateTime now) =>
         grant is not null && risk is not null && NotFromGrantor(grant, risk.RequestedBy) && risk.ExpiresDate <= now.AddDays(ApproverGrant.MaxRiskDays);
-
-    /// <summary>A blocked operation whose rule is medium or low, that hands over no account. Never a level or custom-rules change.</summary>
-    public static bool CoversGuard(ApproverGrant grant, GuardRequest request, GuardRule rule) =>
-        grant is not null && request is not null && rule is not null
-        && request.Kind == GuardRequestKinds.Operation
-        && NotFromGrantor(grant, request.RequestedBy)
-        && !_accountTakeover.Contains(request.Operation ?? string.Empty)
-        && rule.Severity?.ToLowerInvariant() is "medium" or "low";
 }

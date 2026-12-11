@@ -30,7 +30,7 @@
           {{ t("SECURITY_POSTURE.APPROVALS.EMPTY_ALL") }}
         </p>
 
-        <!-- Security Guard: operations stopped for a second person, and permits not used yet -->
+        <!-- Security Guard: requests waiting for a second person, and access running now -->
         <section
           v-if="guardLoaded"
           class="sp-panel sp-guard-requests"
@@ -47,7 +47,7 @@
             </button>
           </header>
           <p
-            v-if="!pendingGuard.length && !permits.length"
+            v-if="!pendingGuard.length && !runningAccess.length"
             class="sp-empty"
           >
             {{ t("SECURITY_POSTURE.APPROVALS.GUARD_EMPTY") }}
@@ -145,21 +145,21 @@
             </article>
           </template>
 
-          <template v-if="permits.length">
-            <h4 class="sp-section-title">{{ t("SECURITY_POSTURE.APPROVALS.GUARD_PERMITS") }}</h4>
-            <ul class="sp-guard-permits">
+          <template v-if="runningAccess.length">
+            <h4 class="sp-section-title">{{ t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_RUNNING") }}</h4>
+            <ul class="sp-guard-running">
               <li
-                v-for="p in permits"
+                v-for="p in runningAccess"
                 :key="p.id"
               >
                 <VcIcon
-                  icon="lucide-ticket-check"
+                  :icon="accessOf(p).emergency ? 'lucide-siren' : 'lucide-key-round'"
                   size="s"
                 />
                 <span>
                   <b>{{ p.number }}</b> · {{ guardSummary(p) }}
                   <span class="sp-note">{{
-                    t("SECURITY_POSTURE.APPROVALS.GUARD_PERMIT_LINE", { user: p.requestedBy, by: p.decidedBy ?? "—", date: formatDateTime(p.expiresDate) })
+                    t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_LINE", { by: p.decidedBy ?? "—", date: formatDateTime(p.expiresDate) })
                   }}</span>
                 </span>
               </li>
@@ -325,9 +325,9 @@
 import { notification, useBlade, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
-import { api, guardLevelIndex, type ChangeRequest, type GuardRequest, type RiskAcceptance } from "../api";
+import { api, GUARD_MODE_REQUEST, type ChangeRequest, type GuardRequest, type RiskAcceptance } from "../api";
 import { changeVariant, daysUntil, evidenceLabel, evidenceValue, formatDate, formatDateTime, relative, severityVariant, STATE_LABELS } from "../format";
-import { actionLabel, operationLabel, requestSummary, ruleKey, sameUser } from "../guard-format";
+import { accessOf, groupsLabel, operatorsAdded, requestSummary, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -353,22 +353,21 @@ const RISKS: Record<string, { key: string; tone: "danger" | "warning" | "info"; 
   "user.changing": { key: "RISK_ACCOUNT", tone: "danger", rank: 0 },
   "role.changing": { key: "RISK_ROLE", tone: "danger", rank: 0 },
   "user.impersonating": { key: "RISK_IMPERSONATION", tone: "danger", rank: 0 },
-  "guard.level": { key: "RISK_LEVEL", tone: "danger", rank: 1 },
-  "guard.custom": { key: "RISK_CUSTOM", tone: "danger", rank: 1 },
+  access: { key: "RISK_ACCESS", tone: "danger", rank: 0 },
+  [GUARD_MODE_REQUEST]: { key: "RISK_MODE", tone: "danger", rank: 1 },
+  operators: { key: "RISK_OPERATORS", tone: "danger", rank: 1 },
   "apikey.saving": { key: "RISK_APIKEY", tone: "warning", rank: 2 },
   "oauthapp.saving": { key: "RISK_OAUTH", tone: "warning", rank: 2 },
   "setting.saving": { key: "RISK_SETTING", tone: "warning", rank: 3 },
   "module.changing": { key: "RISK_MODULE", tone: "warning", rank: 3 },
 };
 function guardRisk(g: GuardRequest) {
-  const risk = RISKS[g.kind === "level" ? "guard.level" : g.kind === "custom" ? "guard.custom" : (g.operation ?? "")];
+  const risk = RISKS[g.kind === "access" || g.kind === GUARD_MODE_REQUEST || g.kind === "operators" ? g.kind : (g.operation ?? "")];
   return risk ? { label: t(`SECURITY_POSTURE.APPROVALS.${risk.key}`), tone: risk.tone, rank: risk.rank } : { label: t("SECURITY_POSTURE.APPROVALS.RISK_OTHER"), tone: "info" as const, rank: 4 };
 }
 
-/** guard rule titles by id, for custom-rules requests */
-const ruleTitles = ref(new Map<string, string>());
 /** fields the server adds to explain a request, not changes in themselves */
-const DERIVED = new Set(["state", "privileged", "ownerPrivileged", "addedRoles", "addedPrivilegedPermissions", "securityNames", "guardNames", "firstBreakGlass", "action"]);
+const DERIVED = new Set(["state", "privileged", "ownerPrivileged", "addedRoles", "addedPrivilegedPermissions", "securityNames", "guardNames", "action"]);
 const fieldLabel = (key: string) => {
   const label = evidenceLabel(key);
   return label.charAt(0).toUpperCase() + label.slice(1);
@@ -376,7 +375,9 @@ const fieldLabel = (key: string) => {
 const show = (v: unknown) => (v === "" || v === null || v === undefined ? "—" : evidenceValue(v));
 /** what changes: a list gets "+ added" and "− removed", a value "before → after" */
 function guardDiff(g: GuardRequest) {
-  if (g.kind === "custom") return customDiff(g);
+  if (g.kind === "access") return accessDiff(g);
+  if (g.kind === "operators") return [{ key: "add", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ADD_OPERATORS"), to: operatorsAdded(g).join(", ") || "—" }];
+  if (g.kind === GUARD_MODE_REQUEST) return [];
   const before = (g.old ?? {}) as Record<string, unknown>;
   const after = (g.new ?? {}) as Record<string, unknown>;
   const rows: { key: string; label: string; from?: string; to: string }[] = [];
@@ -396,22 +397,14 @@ function guardDiff(g: GuardRequest) {
   return rows;
 }
 
-/** custom rules: "Custom mode: off → on", then one row per rule id with Record/Approval/Block */
-function customDiff(g: GuardRequest) {
-  const before = (g.old ?? {}) as Record<string, unknown>;
-  const after = (g.new ?? {}) as Record<string, unknown>;
-  const onOff = (v: unknown) => (v === true ? t("SECURITY_POSTURE.APPROVALS.MODE_ON") : v === false ? t("SECURITY_POSTURE.APPROVALS.MODE_OFF") : show(v));
-  const rows: { key: string; label: string; from?: string; to: string }[] = [];
-  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
-  const modeKey = keys.find((k) => k.toLowerCase() === "custommode");
-  if (modeKey && before[modeKey] !== after[modeKey]) {
-    rows.push({ key: modeKey, label: t("SECURITY_POSTURE.APPROVALS.CUSTOM_MODE"), from: onOff(before[modeKey]), to: onOff(after[modeKey]) });
-  }
-  for (const key of keys) {
-    const lower = key.toLowerCase();
-    if (lower === "custommode" || lower === "customactions" || JSON.stringify(before[key]) === JSON.stringify(after[key])) continue;
-    rows.push({ key, label: ruleTitles.value.get(ruleKey(key)) ? `${ruleTitles.value.get(ruleKey(key))} (${ruleKey(key)})` : ruleKey(key), from: before[key] === undefined ? undefined : actionLabel(before[key]), to: actionLabel(after[key]) });
-  }
+/** access: who, for what, how long */
+function accessDiff(g: GuardRequest) {
+  const access = accessOf(g);
+  const rows: { key: string; label: string; from?: string; to: string }[] = [
+    { key: "users", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_WHO"), to: access.users.join(", ") || g.requestedBy },
+    { key: "groups", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_WHAT"), to: groupsLabel(access.groups) },
+  ];
+  if (access.hours) rows.push({ key: "hours", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_HOURS"), to: t("SECURITY_POSTURE.APPROVALS.GUARD_HOURS", { hours: access.hours }) });
   return rows;
 }
 
@@ -433,17 +426,18 @@ const guardGroups = computed(() =>
     { key: "mine", title: t("SECURITY_POSTURE.APPROVALS.YOUR_REQUESTS"), items: pendingGuard.value.filter((g) => sameUser(g.requestedBy, user.value?.userName)) },
   ].filter((group) => group.items.length),
 );
-// approved operation requests are permits until used or expired; approved level and custom-rules requests apply at once
-const permits = computed(() =>
-  guard.value.filter((g) => g.state === "Approved" && g.kind !== "level" && g.kind !== "custom" && !g.usedDate && (!g.expiresDate || new Date(g.expiresDate).getTime() > Date.now())),
+// approved access runs until it ends; approved mode and operators requests apply at once
+const runningAccess = computed(() =>
+  guard.value.filter((g) => g.state === "Approved" && g.kind === "access" && !!g.expiresDate && new Date(g.expiresDate).getTime() > Date.now()),
 );
 const pendingCount = computed(() => pendingChanges.value.length + pendingRisks.value.length + pendingGuard.value.length);
-const guardSummary = (g: GuardRequest) => requestSummary(g, guardLevelIndex);
+const guardSummary = (g: GuardRequest) => requestSummary(g);
 const GUARD_STATES: Record<string, { label: string; variant: "success" | "danger" | "info" | "warning" }> = {
   Approved: { label: "SECURITY_POSTURE.APPROVALS.GUARD_STATE_APPROVED", variant: "success" },
   Rejected: { label: "SECURITY_POSTURE.APPROVALS.GUARD_STATE_REJECTED", variant: "danger" },
   Used: { label: "SECURITY_POSTURE.APPROVALS.GUARD_STATE_USED", variant: "info" },
   Expired: { label: "SECURITY_POSTURE.APPROVALS.GUARD_STATE_EXPIRED", variant: "warning" },
+  Revoked: { label: "SECURITY_POSTURE.APPROVALS.GUARD_STATE_REVOKED", variant: "info" },
 };
 // Both kinds of decision, newest first: fixes and accepted risks are what an approver signs off.
 const RISK_STATES: Record<string, { label: string; variant: "success" | "danger" | "info" | "warning" }> = {
@@ -487,13 +481,6 @@ async function load() {
     changes.value = c.results;
     risks.value = r.results;
     guard.value = g?.results ?? [];
-    if (!ruleTitles.value.size && guard.value.some((x) => x.kind === "custom")) {
-      // custom-rules requests name rules by id; show their titles next to them
-      api
-        .guardRules()
-        .then((rules) => (ruleTitles.value = new Map(rules.map((x) => [x.id.toUpperCase(), x.title]))))
-        .catch(() => undefined);
-    }
     guardLoaded.value = !!g;
   } catch (error) {
     notification.error(t("SECURITY_POSTURE.APPROVALS.LOAD_FAILED", { error: (error as Error).message }));
@@ -526,9 +513,9 @@ const approveRisk = (id: string) => decide(id, () => api.approveRisk(id), () => 
 const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
 
 function guardApproved(request: GuardRequest): string {
-  if (request.kind === "level") return t("SECURITY_POSTURE.APPROVALS.GUARD_LEVEL_APPROVED");
-  if (request.kind === "custom") return t("SECURITY_POSTURE.APPROVALS.GUARD_CUSTOM_APPROVED");
-  return t("SECURITY_POSTURE.APPROVALS.GUARD_APPROVED", { user: request.requestedBy, date: formatDateTime(request.expiresDate) });
+  if (request.kind === GUARD_MODE_REQUEST) return t("SECURITY_POSTURE.APPROVALS.GUARD_MODE_APPROVED");
+  if (request.kind === "operators") return t("SECURITY_POSTURE.APPROVALS.GUARD_OPERATORS_APPROVED");
+  return t("SECURITY_POSTURE.APPROVALS.GUARD_APPROVED", { users: accessOf(request).users.join(", ") || request.requestedBy, date: formatDateTime(request.expiresDate) });
 }
 const approveGuard = (g: GuardRequest) => decide(g.id, () => api.approveGuardRequest(g.id), (_, result) => guardApproved(result as GuardRequest));
 const rejectGuard = (id: string) => decide(id, () => api.rejectGuardRequest(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
@@ -671,7 +658,7 @@ useRefreshOnReturn(load);
   white-space: nowrap;
 }
 
-.sp-guard-permits {
+.sp-guard-running {
   list-style: none;
   margin: 0;
   padding: 0;

@@ -2,13 +2,13 @@
 # A guard rule is checked before a risky security operation runs. `when` is CEL over the operation context:
 #   op (operation name), actor (user name), client (OAuth client id), target (the object changed),
 #   old, new (maps; on create `old` has the same keys with empty values: "" / false / []).
-# `actions` gives the action per guard level ("0" Observe .. "3" Lockdown); a missing level falls back to the nearest
-# lower level, then Notify. In lockdown every guarded operation is blocked, matching a rule or not.
+# `protect` says what a match does in Protect mode: `access` (default) lets the change through only for an operator with
+# active access to its group; `notify` only records it. In Observe every match is recorded.
 apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-guard
-  version: 2026.12.2
+  version: 2026.12.10
   publisher: Virto Commerce
   title: Virto Commerce Security Guard
   requires:
@@ -22,7 +22,7 @@ guards:
     severity: critical
     when: >-
       old.userType == "Customer" && new.userType != "Customer" && new.state != "Deleted"
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-002
     title: The Administrator flag is set
@@ -31,7 +31,7 @@ guards:
     severity: critical
     when: >-
       new.isAdministrator == true && old.isAdministrator != true && new.state != "Deleted"
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-003
     title: A privileged role is assigned
@@ -40,7 +40,7 @@ guards:
     severity: high
     when: >-
       new.state != "Deleted" && size(new.addedPrivilegedRoles) > 0
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-004
     title: A privileged permission is added to a role
@@ -49,7 +49,7 @@ guards:
     severity: high
     when: >-
       new.state != "Deleted" && size(new.addedPrivilegedPermissions) > 0
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-005
     title: Someone sets another user's password
@@ -58,7 +58,7 @@ guards:
     severity: medium
     when: >-
       target != actor
-    actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
+    protect: notify
 
   - id: VC-GUARD-006
     title: Two-factor sign-in or lockout is turned off for a user
@@ -69,7 +69,7 @@ guards:
       new.state != "Deleted" &&
       ((old.twoFactorEnabled == true && new.twoFactorEnabled == false) ||
        (old.lockoutEnabled == true && new.lockoutEnabled == false))
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-007
     title: "An active API key is saved for a privileged user"
@@ -78,7 +78,7 @@ guards:
     severity: high
     when: >-
       new.isActive == true && new.ownerPrivileged == true
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-008
     title: "An OAuth application gets the client_credentials grant"
@@ -87,7 +87,7 @@ guards:
     severity: critical
     when: >-
       "client_credentials" in new.grantTypes && !("client_credentials" in old.grantTypes)
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-009
     title: "An OAuth application gets a new redirect URI"
@@ -96,7 +96,7 @@ guards:
     severity: medium
     when: >-
       size(new.addedRedirectUris) > 0
-    actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
+    protect: notify
 
   - id: VC-GUARD-010
     title: A module is installed, updated or removed
@@ -105,7 +105,7 @@ guards:
     severity: high
     when: >-
       true
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
+    protect: access
 
   - id: VC-GUARD-011
     title: A security setting changes
@@ -114,7 +114,7 @@ guards:
     severity: medium
     when: >-
       size(new.securityNames) > 0
-    actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
+    protect: notify
 
   - id: VC-GUARD-012
     title: "Someone signs in as another user"
@@ -123,7 +123,7 @@ guards:
     severity: medium
     when: >-
       true
-    actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
+    protect: notify
 
   - id: VC-GUARD-013
     title: "A Backoffice user is deleted"
@@ -132,22 +132,13 @@ guards:
     severity: medium
     when: >-
       new.state == "Deleted" && old.userType != "Customer"
-    actions: { "0": Notify, "1": Notify, "2": RequireApproval, "3": Block }
+    protect: notify
 
   - id: VC-GUARD-014
     title: Security Guard's own settings change
-    description: "Break-glass accounts, trusted integrations and Security Guard's limits decide who gets through; changing them is itself a way to gain more rights."
+    description: "Trusted integrations and Security Guard's limits decide who gets through; changing them is itself a way to gain more rights."
     on: setting.saving
     severity: critical
     when: >-
-      size(new.guardNames) > 0 && !new.firstBreakGlass
-    actions: { "0": Notify, "1": RequireApproval, "2": RequireApproval, "3": Block }
-
-  - id: VC-GUARD-015
-    title: The first break-glass account is named
-    description: "Until a break-glass account exists, Lockdown can't start. Naming the first one is recorded so someone can check it later."
-    on: setting.saving
-    severity: high
-    when: >-
-      size(new.guardNames) > 0 && new.firstBreakGlass
-    actions: { "0": Notify, "1": Notify, "2": Notify, "3": Block }
+      size(new.guardNames) > 0
+    protect: access

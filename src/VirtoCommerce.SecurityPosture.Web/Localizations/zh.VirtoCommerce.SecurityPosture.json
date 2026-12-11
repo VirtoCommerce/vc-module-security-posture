@@ -62,45 +62,25 @@
         }
       },
       "Guard": {
-        "Level": {
-          "title": "守卫级别",
-          "description": "0 观察：受保护的操作仅被记录。1 防护：权限提升需要第二人审批。2 严格：大多数高风险操作需要审批，登录和安全 API 受速率限制。3 锁定：受保护的操作被阻止，只有紧急访问账户（break-glass）可以登录。请在守卫页面上更改；降低级别需要其他人批准。"
+        "Mode": {
+          "title": "Guard 模式",
+          "description": "关闭：不做任何检查。观察：有风险的安全更改只会被记录。保护：只有拥有有效访问权限的操作员才能完成有风险的更改。请在 Guard 页面更改；退出保护模式需要另一人批准。"
         },
-        "BreakGlassUsers": {
-          "title": "紧急访问账户（break-glass）",
-          "description": "以逗号分隔的用户名，守卫始终放行这些用户（每次使用都会被记录），且他们在锁定期间仍可登录。锁定至少需要一个。"
+        "Operators": {
+          "title": "操作员",
+          "description": "在保护模式下可以获得有风险更改访问权限的用户名，用逗号分隔。请在 Guard 页面更改；添加操作员需要另一人批准。"
         },
         "TrustedClients": {
           "title": "受信任的集成",
-          "description": "以逗号分隔的集成 OAuth 客户端 ID（例如 ERP 同步），守卫在低于锁定的级别放行这些集成。每次使用都会被记录。"
-        },
-        "PermitMinutes": {
-          "title": "审批有效期（分钟）",
-          "description": "请求人可将已批准的操作重新执行一次的时限。"
-        },
-        "LockdownHours": {
-          "title": "锁定时长（小时）",
-          "description": "锁定在经过此小时数后自动结束，级别恢复为“严格”。"
-        },
-        "LockdownUntil": {
-          "title": "锁定结束时间",
-          "description": "锁定开始时由守卫设置；请勿更改。"
-        },
-        "CustomMode": {
-          "title": "自定义规则已开启",
-          "description": "在 Guard 界面设置：每条规则按操作员的选择执行；其余与 Guarded 相同。请勿在此修改。"
-        },
-        "CustomActions": {
-          "title": "自定义规则的动作",
-          "description": "在 Guard 界面设置：每条规则选择的动作。请勿在此修改。"
+          "description": "Guard 放行的集成（例如 ERP 同步）的 OAuth 客户端 ID，用逗号分隔。每次使用都会被记录。"
         },
         "SignInPerMinute": {
           "title": "每分钟登录尝试次数",
-          "description": "“严格”及以上级别：每个 IP 地址每分钟允许的密码登录尝试次数。"
+          "description": "保护模式下：每个 IP 地址每分钟允许的密码登录尝试次数。"
         },
         "SecurityApiPerMinute": {
           "title": "每分钟安全更改次数",
-          "description": "“严格”及以上级别：每个用户每分钟允许对用户、角色、API 密钥和应用进行的更改次数。"
+          "description": "保护模式下：每个用户每分钟允许对用户、角色、API 密钥和应用程序进行的更改次数。"
         }
       },
       "PreviewFeatures": {
