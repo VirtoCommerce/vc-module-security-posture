@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Du kan ikke gjøre deg selv til midlertidig godkjenner.",
       "GRANT_ERROR_USER": "{user} er ikke en Backoffice-bruker her.",
       "CANCEL": "Avbryt",
-      "STATE_TARGET": "mål {target}",
+      "STATE_TARGET": "Mål {target}",
       "SETUP_TASKS": "{done} av {total} trinn fullført",
       "CATEGORIES": "Kategorier med åpne funn",
       "CAT_OPEN": "åpne: {count}",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Slå på Beskyttelse",
       "OPEN_GUARD": "Åpne Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Utnevn en godkjenner først (trinn 2): i Beskyttelse trenger tilgang og det å forlate Beskyttelse en annen person.",
-      "STAGE_GUARD_OPEN_SECOND": "Gå til trinn 2"
+      "STAGE_GUARD_OPEN_SECOND": "Gå til trinn 2",
+      "NEED_EMERGENCY_TEXT": "Til {date}. Spør personen hvorfor vedkommende trengte den, og avslutt den på Security Guard-skjermen hvis den ikke trengs lenger.",
+      "NEED_TEMP_OPERATORS": "Midlertidige operatører nå: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "De kan gjøre risikable endringer i Beskyttelse til {date}; det avsluttes av seg selv.",
+      "STATE_TITLE": "Sikkerhetsscore"
     },
     "FIX_PLAN": {
       "WHAT": "Oppdater",

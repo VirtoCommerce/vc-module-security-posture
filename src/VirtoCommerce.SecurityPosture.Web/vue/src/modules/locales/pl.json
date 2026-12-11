@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Nie możesz wyznaczyć siebie na tymczasowego zatwierdzającego.",
       "GRANT_ERROR_USER": "{user} nie jest tutaj użytkownikiem Backoffice.",
       "CANCEL": "Anuluj",
-      "STATE_TARGET": "cel {target}",
+      "STATE_TARGET": "Cel {target}",
       "SETUP_TASKS": "wykonane kroki: {done} z {total}",
       "CATEGORIES": "Kategorie z otwartymi ustaleniami",
       "CAT_OPEN": "otwarte: {count}",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Włącz tryb Ochrona",
       "OPEN_GUARD": "Otwórz Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Najpierw wskaż zatwierdzającego (etap 2): w trybie Ochrona dostęp i wyjście z Ochrony wymagają drugiej osoby.",
-      "STAGE_GUARD_OPEN_SECOND": "Przejdź do etapu 2"
+      "STAGE_GUARD_OPEN_SECOND": "Przejdź do etapu 2",
+      "NEED_EMERGENCY_TEXT": "Do {date}. Zapytaj tę osobę, po co go potrzebowała, i zakończ go na ekranie Security Guard, jeśli nie jest już potrzebny.",
+      "NEED_TEMP_OPERATORS": "Tymczasowi operatorzy teraz: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Mogą wprowadzać ryzykowne zmiany w trybie Ochrona do {date}; kończy się to samoczynnie.",
+      "STATE_TITLE": "Wynik bezpieczeństwa"
     },
     "FIX_PLAN": {
       "WHAT": "Co zaktualizować",

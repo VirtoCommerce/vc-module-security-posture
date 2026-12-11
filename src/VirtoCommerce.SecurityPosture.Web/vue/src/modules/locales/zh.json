@@ -954,7 +954,11 @@
       "TASK_PROTECT": "开启“保护”",
       "OPEN_GUARD": "打开 Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "请先指定审批人（第 2 步）：在保护模式下，访问权限和退出保护模式都需要第二个人。",
-      "STAGE_GUARD_OPEN_SECOND": "前往第 2 步"
+      "STAGE_GUARD_OPEN_SECOND": "前往第 2 步",
+      "NEED_EMERGENCY_TEXT": "有效期至 {date}。请向此人确认为何需要它；如不再需要，请在 Security Guard 页面结束它。",
+      "NEED_TEMP_OPERATORS": "当前的临时操作员：{users}",
+      "NEED_TEMP_OPERATORS_TEXT": "他们在“保护”模式下可以进行高风险变更，直到 {date}；到期后自动结束。",
+      "STATE_TITLE": "安全评分"
     },
     "FIX_PLAN": {
       "WHAT": "更新内容",

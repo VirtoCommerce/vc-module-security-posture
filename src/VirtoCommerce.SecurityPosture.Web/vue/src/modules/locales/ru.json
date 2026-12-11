@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Нельзя назначить временным согласующим себя.",
       "GRANT_ERROR_USER": "Пользователь {user} не найден среди пользователей Backoffice.",
       "CANCEL": "Отмена",
-      "STATE_TARGET": "цель {target}",
+      "STATE_TARGET": "Цель {target}",
       "SETUP_TASKS": "выполнено шагов: {done} из {total}",
       "CATEGORIES": "Категории с открытыми замечаниями",
       "CAT_OPEN": "открыто: {count}",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Включите режим «Защита»",
       "OPEN_GUARD": "Открыть Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Сначала назначьте согласующего (этап 2): в режиме «Защита» доступ и выход из «Защиты» согласует второй человек.",
-      "STAGE_GUARD_OPEN_SECOND": "К этапу 2"
+      "STAGE_GUARD_OPEN_SECOND": "К этапу 2",
+      "NEED_EMERGENCY_TEXT": "До {date}. Узнайте у человека, зачем он понадобился, и завершите его на экране Security Guard, если он больше не нужен.",
+      "NEED_TEMP_OPERATORS": "Временные операторы сейчас: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Они могут вносить рискованные изменения в режиме «Защита» до {date}; права закончатся сами.",
+      "STATE_TITLE": "Оценка безопасности"
     },
     "FIX_PLAN": {
       "WHAT": "Что обновить",

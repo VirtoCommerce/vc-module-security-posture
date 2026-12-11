@@ -223,10 +223,14 @@
             />
           </div>
           <div class="sp-hn-state__main">
-            <p class="sp-hn-state__score">
-              <b>{{ data.summary.score }}/100</b> · {{ t("SECURITY_POSTURE.HOME.STATE_TARGET", { target: data.summary.target }) }}
-              <span :class="deltaClass">{{ deltaText }}</span>
-            </p>
+            <div class="sp-hn-state__head">
+              <h3 class="sp-hn-state__title">{{ t("SECURITY_POSTURE.HOME.STATE_TITLE") }}</h3>
+              <p class="sp-hn-state__meta">
+                <span>{{ t("SECURITY_POSTURE.HOME.STATE_TARGET", { target: data.summary.target }) }}</span>
+                <span aria-hidden="true">·</span>
+                <span :class="deltaClass">{{ deltaText }}</span>
+              </p>
+            </div>
             <!-- each count opens what it counts -->
             <div class="sp-hn-chips">
               <button
@@ -237,16 +241,24 @@
                 :class="[`is-${c.tone}`, { 'is-zero': c.zero }]"
                 @click="c.open"
               >
-                <b>{{ c.value }}</b> {{ c.label }}
+                <span class="sp-hn-chip__value">{{ c.value }}</span>
+                <span>{{ c.label }}</span>
+              </button>
+              <!-- the guard's mode is a state, not a count: its own chip with a status dot -->
+              <button
+                type="button"
+                class="sp-hn-chip sp-hn-chip--status"
+                :class="mode === 'Protect' ? 'is-ok' : 'is-warn'"
+                @click="openWorkspace('SecurityPostureGuard')"
+              >
+                <span
+                  class="sp-hn-chip__dot"
+                  aria-hidden="true"
+                />
+                <span>{{ t("SECURITY_POSTURE.HOME.CHIP_GUARD") }}:</span>
+                <span class="sp-hn-chip__value">{{ modeName(mode) }}</span>
               </button>
             </div>
-            <VcButton
-              class="sp-hn-state__copy"
-              variant="outline"
-              icon="lucide-file-down"
-              @click="downloadReport"
-              >{{ t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF") }}</VcButton
-            >
           </div>
           <!-- categories with something open, most open first; the rest pass -->
           <ul
@@ -446,7 +458,7 @@ import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput, VcStatus } f
 import { computed, getCurrentInstance, onMounted, ref } from "vue";
 import { api, type ApproverGrant, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
-import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, relative, severityVariant } from "../format";
+import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, formatDateTime, relative, severityVariant } from "../format";
 import { modeName } from "../guard-format";
 import { guardMode, loadHome, type HomeData } from "../home/data";
 import { printFindingsReport } from "../findings-report";
@@ -517,6 +529,8 @@ function openIn(route: string, workspace: string, name: string, options?: unknow
 /** the Guard screen: the mode, who has access and the operators are all on it */
 const openGuard = () => openWorkspace("SecurityPostureGuard");
 const openSources = () => openIn("/security-rules", "SecurityPostureRules", "SecurityPostureRuleSources");
+/** the Guard events the guard stopped, on the Guard screen */
+const openBlocked = () => openIn("/security-guard", "SecurityPostureGuard", "SecurityPostureGuardEvents", { action: "Block" });
 
 function tourSeen() {
   try {
@@ -758,6 +772,20 @@ const needs = computed<Need[]>(() => {
   const overdue = previewFeatures.value ? d.mine.filter((f) => f.isPastDue) : d.open.filter((f) => f.isPastDue);
   const list: Need[] = [];
 
+  // Security Guard: emergency access is the first thing to look at; it is how an incident, or a stolen session, looks
+  const access = d.guard?.activeAccess ?? [];
+  const emergency = access.filter((a) => a.emergency);
+  if (emergency.length) {
+    list.push({
+      id: "guard-emergency",
+      tone: "danger",
+      icon: "lucide-siren",
+      title: t("SECURITY_POSTURE.GUARD.STEP_EMERGENCY_TITLE", { users: emergency.flatMap((a) => a.users).join(", ") }),
+      text: t("SECURITY_POSTURE.HOME.NEED_EMERGENCY_TEXT", { date: formatDateTime(emergency[0].until) }),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
+    });
+  }
+
   const noApprover = d.roles.approvers === 0 || !d.roles.separateApprover;
   if (noApprover && grants.value.length === 0 && setupDone.value) {
     list.push({
@@ -785,6 +813,17 @@ const needs = computed<Need[]>(() => {
       title: t("SECURITY_POSTURE.HOME.NEED_DECIDE", { count: forMe.length }),
       text: t("SECURITY_POSTURE.HOME.NEED_DECIDE_TEXT"),
       action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureApprovals") },
+    });
+  }
+  const blocked = d.guard?.lastWeek?.Block ?? 0;
+  if (blocked) {
+    list.push({
+      id: "guard-blocked",
+      tone: "warn",
+      icon: "lucide-ban",
+      title: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TITLE", { count: blocked }),
+      text: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TEXT"),
+      action: { label: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_ACTION"), run: openBlocked },
     });
   }
   const critical = d.summary.openBySeverity?.Critical ?? 0;
@@ -888,6 +927,20 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureRules") },
     });
   }
+  // who can make risky changes right now: a line for the picture, shown even when the list is full
+  const temporary = access.filter((a) => !a.emergency);
+  let temporaryNeed: Need | undefined;
+  if (temporary.length) {
+    const until = temporary.map((a) => a.until ?? "").filter(Boolean).sort()[0];
+    temporaryNeed = {
+      id: "guard-temporary",
+      tone: "info",
+      icon: "lucide-user-cog",
+      title: t("SECURITY_POSTURE.HOME.NEED_TEMP_OPERATORS", { users: [...new Set(temporary.flatMap((a) => a.users))].join(", ") }),
+      text: t("SECURITY_POSTURE.HOME.NEED_TEMP_OPERATORS_TEXT", { date: formatDateTime(until) }),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
+    };
+  }
   const soon = grants.value.filter((g) => new Date(g.validUntil).getTime() - Date.now() < 2 * 86_400_000);
   if (soon.length) {
     list.push({
@@ -912,7 +965,11 @@ const needs = computed<Need[]>(() => {
   if (!list.length) {
     list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.HOME.NEED_QUIET"), text: t("SECURITY_POSTURE.HOME.NEED_QUIET_TEXT") });
   }
-  return list.slice(0, 6);
+  const shown = list.slice(0, 6);
+  if (temporaryNeed) {
+    shown.push(temporaryNeed);
+  }
+  return shown;
 });
 
 // ---- Vulnerable packages ----------------------------------------------------------------------------------------------
@@ -1103,7 +1160,6 @@ const stateChips = computed(() => {
     { id: "critical", tone: "danger", value: critical, zero: !critical, label: t("SECURITY_POSTURE.HOME.CHIP_CRITICAL"), open: () => openFindings({ severity: "Critical" }) },
     { id: "high", tone: "warn", value: high, zero: !high, label: t("SECURITY_POSTURE.HOME.CHIP_HIGH"), open: () => openFindings({ severity: "High" }) },
     { id: "late", tone: "warn", value: s.pastDue, zero: !s.pastDue, label: t("SECURITY_POSTURE.HOME.CHIP_LATE"), open: () => openFindings({ pastDue: true }) },
-    { id: "guard", tone: "info", value: modeName(mode.value), zero: false, label: t("SECURITY_POSTURE.HOME.CHIP_GUARD"), open: () => openWorkspace("SecurityPostureGuard") },
   ];
 });
 
@@ -1124,6 +1180,13 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     title: t("SECURITY_POSTURE.HISTORY.TITLE"),
     icon: "lucide-history",
     clickHandler: () => openBlade({ name: "SecurityPostureAssessments" }),
+  },
+  {
+    id: "pdf",
+    title: t("SECURITY_POSTURE.HOME.DOWNLOAD_PDF"),
+    icon: "lucide-file-down",
+    disabled: !data.value,
+    clickHandler: downloadReport,
   },
 ]);
 
@@ -1689,24 +1752,32 @@ useRefreshOnReturn(load);
   flex: 1 1 260px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
 }
 
-.sp-hn-state__score {
-  margin: 0;
-  font-size: 13px;
-  color: var(--hn-text-2);
-
-  b {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--hn-text);
-  }
+.sp-hn-state__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.sp-hn-state__copy {
-  align-self: flex-start;
+.sp-hn-state__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--hn-text);
+}
+
+.sp-hn-state__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--hn-text-2);
 }
 
 .sp-hn-chips {
@@ -1720,36 +1791,58 @@ useRefreshOnReturn(load);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 32px;
-  padding: 0 12px;
+  height: 28px;
+  padding: 0 10px;
   border: 1px solid var(--hn-border);
   border-radius: 999px;
   background: var(--hn-surface);
   font: inherit;
   font-size: 13px;
+  line-height: 1;
   color: var(--hn-text-2);
   cursor: pointer;
 
-  b {
-    font-size: 14px;
+  // one size for the number and its label; the number stands out by weight and color only
+  .sp-hn-chip__value {
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--hn-text);
   }
 
-  &.is-danger:not(.is-zero) b {
+  &.is-danger:not(.is-zero) .sp-hn-chip__value {
     color: var(--danger-600, #ed2020);
   }
 
-  &.is-warn:not(.is-zero) b {
+  &.is-warn:not(.is-zero) .sp-hn-chip__value {
     color: var(--warning-700, #8a5a07);
   }
 
   &.is-zero {
     color: var(--hn-text-3);
 
-    b {
+    .sp-hn-chip__value {
       color: var(--hn-text-3);
     }
+  }
+
+  // Security Guard's mode: a dot says whether it protects
+  &--status {
+    gap: 6px;
+  }
+
+  .sp-hn-chip__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--hn-text-3);
+  }
+
+  &--status.is-ok .sp-hn-chip__dot {
+    background: var(--success-500, #4a9b69);
+  }
+
+  &--status.is-warn .sp-hn-chip__dot {
+    background: var(--warning-500, #f0ad4e);
   }
 
   &:hover {

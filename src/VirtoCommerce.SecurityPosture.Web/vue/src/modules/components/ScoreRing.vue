@@ -40,7 +40,11 @@
       />
     </svg>
     <div class="sp-ring__label">
-      <span class="sp-ring__score">{{ score }}</span>
+      <span
+        class="sp-ring__score"
+        :style="{ fontSize: `${Math.round(size * 0.3)}px` }"
+        >{{ score }}</span
+      >
       <span class="sp-ring__caption">{{ t("SECURITY_POSTURE.SCORE.OF_100") }}</span>
     </div>
   </div>
@@ -78,7 +82,7 @@ const targetPoint = computed(() => {
   flex: none;
 
   &__track {
-    stroke: var(--color-neutral-200, #ebebeb);
+    stroke: var(--neutrals-200, #e5e7eb);
   }
 
   &__value {
@@ -86,7 +90,7 @@ const targetPoint = computed(() => {
   }
 
   &__target {
-    stroke: var(--fg-strong, #171717);
+    stroke: var(--neutrals-500, #6b7280);
   }
 
   &--good &__value {
@@ -111,16 +115,16 @@ const targetPoint = computed(() => {
   }
 
   &__score {
-    font-size: 34px;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
-    color: var(--fg-strong, #171717);
+    color: var(--neutrals-900, #111827);
     font-variant-numeric: tabular-nums;
   }
 
   &__caption {
-    font-size: 12px;
-    color: var(--fg-2, #737373);
+    font-size: 11px;
+    line-height: 1.2;
+    color: var(--neutrals-500, #6b7280);
     margin-top: 2px;
   }
 

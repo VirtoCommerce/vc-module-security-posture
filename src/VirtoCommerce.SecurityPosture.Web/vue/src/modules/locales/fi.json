@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Et voi nimetä itseäsi väliaikaiseksi hyväksyjäksi.",
       "GRANT_ERROR_USER": "{user} ei ole tämän Backofficen käyttäjä.",
       "CANCEL": "Peruuta",
-      "STATE_TARGET": "tavoite {target}",
+      "STATE_TARGET": "Tavoite {target}",
       "SETUP_TASKS": "{done}/{total} vaihetta tehty",
       "CATEGORIES": "Luokat, joissa on avoimia havaintoja",
       "CAT_OPEN": "avoimia: {count}",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Ota Suojaus käyttöön",
       "OPEN_GUARD": "Avaa Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Nimeä ensin hyväksyjä (vaihe 2): Suojaus-tilassa käyttöoikeus ja Suojauksesta poistuminen vaativat toisen henkilön.",
-      "STAGE_GUARD_OPEN_SECOND": "Siirry vaiheeseen 2"
+      "STAGE_GUARD_OPEN_SECOND": "Siirry vaiheeseen 2",
+      "NEED_EMERGENCY_TEXT": "{date} asti. Kysy henkilöltä, miksi hän tarvitsi sitä, ja lopeta se Security Guard -näkymässä, jos sitä ei enää tarvita.",
+      "NEED_TEMP_OPERATORS": "Väliaikaiset operaattorit nyt: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "He voivat tehdä riskialttiita muutoksia Suojaus-tilassa {date} asti; oikeus päättyy itsestään.",
+      "STATE_TITLE": "Tietoturvapisteet"
     },
     "FIX_PLAN": {
       "WHAT": "Päivitä",

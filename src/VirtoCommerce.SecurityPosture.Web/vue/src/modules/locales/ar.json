@@ -954,7 +954,11 @@
       "TASK_PROTECT": "تشغيل الحماية",
       "OPEN_GUARD": "فتح Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "عيّن موافِقًا أولًا (المرحلة 2): في وضع الحماية يحتاج الوصول والخروج من الحماية إلى شخص ثانٍ.",
-      "STAGE_GUARD_OPEN_SECOND": "إلى المرحلة 2"
+      "STAGE_GUARD_OPEN_SECOND": "إلى المرحلة 2",
+      "NEED_EMERGENCY_TEXT": "حتى {date}. اسأل الشخص لماذا احتاج إليه، وأنهِه من شاشة Security Guard إذا لم يعد مطلوبًا.",
+      "NEED_TEMP_OPERATORS": "المشغّلون المؤقتون الآن: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "يمكنهم إجراء تغييرات خطرة في وضع الحماية حتى {date}؛ وينتهي ذلك تلقائيًا.",
+      "STATE_TITLE": "درجة الأمان"
     },
     "FIX_PLAN": {
       "WHAT": "التحديث",

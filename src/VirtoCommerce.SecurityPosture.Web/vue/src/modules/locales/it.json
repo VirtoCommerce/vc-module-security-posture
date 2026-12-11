@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Non può nominare se stesso approvatore temporaneo.",
       "GRANT_ERROR_USER": "{user} non è un utente del backoffice di questa installazione.",
       "CANCEL": "Annulla",
-      "STATE_TARGET": "obiettivo {target}",
+      "STATE_TARGET": "Obiettivo {target}",
       "SETUP_TASKS": "{done} di {total} passaggi completati",
       "CATEGORIES": "Categorie con rilievi aperti",
       "CAT_OPEN": "{count} aperti",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Attiva Protezione",
       "OPEN_GUARD": "Apri Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Nomina prima un approvatore (fase 2): in Protezione l'accesso e l'uscita da Protezione richiedono una seconda persona.",
-      "STAGE_GUARD_OPEN_SECOND": "Vai alla fase 2"
+      "STAGE_GUARD_OPEN_SECOND": "Vai alla fase 2",
+      "NEED_EMERGENCY_TEXT": "Fino al {date}. Chiedi alla persona perché le è servito e terminalo nella schermata Security Guard se non serve più.",
+      "NEED_TEMP_OPERATORS": "Operatori temporanei ora: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Possono fare modifiche rischiose in Protezione fino al {date}; termina da solo.",
+      "STATE_TITLE": "Punteggio di sicurezza"
     },
     "FIX_PLAN": {
       "WHAT": "Aggiornamento",

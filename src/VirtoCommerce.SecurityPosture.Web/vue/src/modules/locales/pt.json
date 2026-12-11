@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Você não pode se tornar um aprovador temporário.",
       "GRANT_ERROR_USER": "{user} não é um usuário do Backoffice aqui.",
       "CANCEL": "Cancelar",
-      "STATE_TARGET": "meta {target}",
+      "STATE_TARGET": "Meta {target}",
       "SETUP_TASKS": "{done} de {total} passos concluídos",
       "CATEGORIES": "Categorias com achados abertos",
       "CAT_OPEN": "{count} abertos",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Ative Proteção",
       "OPEN_GUARD": "Abrir o Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Defina primeiro um aprovador (etapa 2): na Proteção, o acesso e a saída da Proteção precisam de uma segunda pessoa.",
-      "STAGE_GUARD_OPEN_SECOND": "Ir para a etapa 2"
+      "STAGE_GUARD_OPEN_SECOND": "Ir para a etapa 2",
+      "NEED_EMERGENCY_TEXT": "Até {date}. Pergunte à pessoa por que precisou dele e encerre-o na tela do Security Guard se não for mais necessário.",
+      "NEED_TEMP_OPERATORS": "Operadores temporários agora: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Eles podem fazer alterações arriscadas em Proteção até {date}; termina sozinho.",
+      "STATE_TITLE": "Pontuação de segurança"
     },
     "FIX_PLAN": {
       "WHAT": "Atualizar",

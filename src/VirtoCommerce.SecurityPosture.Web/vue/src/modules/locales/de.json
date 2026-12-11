@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Schützen einschalten",
       "OPEN_GUARD": "Security Guard öffnen",
       "STAGE_GUARD_NEEDS_SECOND": "Benennen Sie zuerst einen Genehmiger (Schritt 2): In Schützen brauchen Zugriff und das Verlassen von Schützen eine zweite Person.",
-      "STAGE_GUARD_OPEN_SECOND": "Zu Schritt 2"
+      "STAGE_GUARD_OPEN_SECOND": "Zu Schritt 2",
+      "NEED_EMERGENCY_TEXT": "Bis {date}. Fragen Sie die Person, warum sie ihn brauchte, und beenden Sie ihn auf dem Security Guard-Bildschirm, wenn er nicht mehr nötig ist.",
+      "NEED_TEMP_OPERATORS": "Temporäre Operatoren jetzt: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Sie dürfen im Modus Schützen bis {date} riskante Änderungen vornehmen; das endet von selbst.",
+      "STATE_TITLE": "Sicherheitswert"
     },
     "FIX_PLAN": {
       "WHAT": "Aktualisieren",

@@ -954,7 +954,11 @@
       "TASK_PROTECT": "保護をオンにする",
       "OPEN_GUARD": "Security Guard を開く",
       "STAGE_GUARD_NEEDS_SECOND": "先に承認者を決めてください (ステップ 2): 保護モードでは、アクセス権と保護モードの解除に 2 人目が必要です。",
-      "STAGE_GUARD_OPEN_SECOND": "ステップ 2 へ"
+      "STAGE_GUARD_OPEN_SECOND": "ステップ 2 へ",
+      "NEED_EMERGENCY_TEXT": "{date} まで。必要だった理由を本人に確認し、不要になったら Security Guard 画面で終了してください。",
+      "NEED_TEMP_OPERATORS": "現在の一時オペレーター: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "{date} まで保護モードで危険な変更を行えます。期限が来ると自動的に終了します。",
+      "STATE_TITLE": "セキュリティスコア"
     },
     "FIX_PLAN": {
       "WHAT": "更新対象",

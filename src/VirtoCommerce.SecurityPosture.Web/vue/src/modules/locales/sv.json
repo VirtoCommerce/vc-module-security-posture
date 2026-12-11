@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Du kan inte göra dig själv till tillfällig godkännare.",
       "GRANT_ERROR_USER": "{user} är inte en Backoffice-användare här.",
       "CANCEL": "Avbryt",
-      "STATE_TARGET": "mål {target}",
+      "STATE_TARGET": "Mål {target}",
       "SETUP_TASKS": "{done} av {total} uppgifter klara",
       "CATEGORIES": "Kategorier med öppna fynd",
       "CAT_OPEN": "{count} öppna",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Slå på Skydd",
       "OPEN_GUARD": "Öppna Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Utse en godkännare först (steg 2): i Skydd kräver åtkomst och att lämna Skydd en andra person.",
-      "STAGE_GUARD_OPEN_SECOND": "Gå till steg 2"
+      "STAGE_GUARD_OPEN_SECOND": "Gå till steg 2",
+      "NEED_EMERGENCY_TEXT": "Till {date}. Fråga personen varför hen behövde den, och avsluta den på Security Guard-skärmen om den inte behövs längre.",
+      "NEED_TEMP_OPERATORS": "Tillfälliga operatörer nu: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "De kan göra riskfyllda ändringar i Skydd till {date}; det upphör av sig självt.",
+      "STATE_TITLE": "Säkerhetspoäng"
     },
     "FIX_PLAN": {
       "WHAT": "Uppdatera",

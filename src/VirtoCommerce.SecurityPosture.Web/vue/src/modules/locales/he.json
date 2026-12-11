@@ -954,7 +954,11 @@
       "TASK_PROTECT": "הפעלת הגנה",
       "OPEN_GUARD": "פתיחת Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "קודם מנו מאשר (שלב 2): במצב הגנה, גישה ויציאה ממצב הגנה צריכות אדם שני.",
-      "STAGE_GUARD_OPEN_SECOND": "לשלב 2"
+      "STAGE_GUARD_OPEN_SECOND": "לשלב 2",
+      "NEED_EMERGENCY_TEXT": "עד {date}. בררו עם האדם למה הוא היה צריך אותה, וסיימו אותה במסך Security Guard אם היא כבר לא נחוצה.",
+      "NEED_TEMP_OPERATORS": "מפעילים זמניים כרגע: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "הם יכולים לבצע שינויים מסוכנים במצב הגנה עד {date}; זה מסתיים מעצמו.",
+      "STATE_TITLE": "ציון אבטחה"
     },
     "FIX_PLAN": {
       "WHAT": "עדכון",

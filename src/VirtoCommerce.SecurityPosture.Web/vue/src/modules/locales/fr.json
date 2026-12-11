@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "Vous ne pouvez pas vous désigner vous-même approbateur temporaire.",
       "GRANT_ERROR_USER": "{user} n'est pas un utilisateur du Backoffice ici.",
       "CANCEL": "Annuler",
-      "STATE_TARGET": "objectif {target}",
+      "STATE_TARGET": "Objectif {target}",
       "SETUP_TASKS": "{done} étapes sur {total} terminées",
       "CATEGORIES": "Catégories avec des constats ouverts",
       "CAT_OPEN": "{count} ouverts",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Activer Protection",
       "OPEN_GUARD": "Ouvrir Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Désignez d'abord un approbateur (étape 2) : en Protection, l'accès et la sortie de Protection demandent une deuxième personne.",
-      "STAGE_GUARD_OPEN_SECOND": "Aller à l'étape 2"
+      "STAGE_GUARD_OPEN_SECOND": "Aller à l'étape 2",
+      "NEED_EMERGENCY_TEXT": "Jusqu'au {date}. Demandez à la personne pourquoi elle en a eu besoin, et mettez-y fin sur l'écran Security Guard s'il n'est plus nécessaire.",
+      "NEED_TEMP_OPERATORS": "Opérateurs temporaires en ce moment : {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Ils peuvent faire des modifications risquées en Protection jusqu'au {date} ; cela prend fin automatiquement.",
+      "STATE_TITLE": "Score de sécurité"
     },
     "FIX_PLAN": {
       "WHAT": "Mettre à jour",

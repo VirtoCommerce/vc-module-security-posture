@@ -917,7 +917,7 @@
       "GRANT_ERROR_SELF": "No puede designarse a sí mismo como aprobador temporal.",
       "GRANT_ERROR_USER": "{user} no es un usuario del backoffice aquí.",
       "CANCEL": "Cancelar",
-      "STATE_TARGET": "objetivo {target}",
+      "STATE_TARGET": "Objetivo {target}",
       "SETUP_TASKS": "{done} de {total} pasos completados",
       "CATEGORIES": "Categorías con hallazgos abiertos",
       "CAT_OPEN": "{count} abiertos",
@@ -954,7 +954,11 @@
       "TASK_PROTECT": "Activar Proteger",
       "OPEN_GUARD": "Abrir Security Guard",
       "STAGE_GUARD_NEEDS_SECOND": "Nombre primero a un aprobador (etapa 2): en Proteger, el acceso y salir de Proteger necesitan una segunda persona.",
-      "STAGE_GUARD_OPEN_SECOND": "Ir a la etapa 2"
+      "STAGE_GUARD_OPEN_SECOND": "Ir a la etapa 2",
+      "NEED_EMERGENCY_TEXT": "Hasta {date}. Pregunte a la persona por qué lo necesitó y termínelo en la pantalla de Security Guard si ya no hace falta.",
+      "NEED_TEMP_OPERATORS": "Operadores temporales ahora: {users}",
+      "NEED_TEMP_OPERATORS_TEXT": "Pueden hacer cambios de riesgo en Proteger hasta {date}; termina por sí solo.",
+      "STATE_TITLE": "Puntuación de seguridad"
     },
     "FIX_PLAN": {
       "WHAT": "Actualizar",
