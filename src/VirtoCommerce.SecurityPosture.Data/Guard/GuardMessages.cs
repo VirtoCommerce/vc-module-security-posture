@@ -18,9 +18,13 @@ internal static class GuardMessages
         return string.IsNullOrEmpty(target) ? context.Operation : $"{context.Operation} on {target}";
     }
 
-    public static string NeedsAccess(GuardContext context, string group, string number) =>
-        $"{What(context)}: Security Guard is in Protect mode and you have no access to {GroupName(group)}. "
-        + $"Request {number} for access is waiting in Security › Approvals; repeat the change after another person approves it.";
+    public const string ApprovalsPath = "/apps/admin-shell/#/security-approvals";
+    public const string GuardPath = "/apps/admin-shell/#/security-guard";
+
+    public static string NeedsAccess(GuardContext context, string number) =>
+        $"{What(context)}: Security Guard is in Protect mode and you have no access now. "
+        + $"Request {number} for access waits for another person in Admin Shell › Security › Approvals ({ApprovalsPath}); repeat the change after it is approved. "
+        + $"In an emergency, open access for yourself for an hour in Admin Shell › Security › Security Guard ({GuardPath}).";
 
     public static string OnlyOperators(GuardContext context) =>
         $"{What(context)}: Security Guard is in Protect mode and only its operators can make this change. Ask a security officer.";
@@ -35,21 +39,8 @@ internal static class GuardMessages
     public static string TrustedClient(string client) =>
         $"Allowed for the trusted integration {client}; the use is recorded.";
 
-    public static string GroupName(string group) => group switch
-    {
-        GuardAccessGroups.All => "all risky changes",
-        GuardAccessGroups.Users => "users and roles",
-        GuardAccessGroups.Keys => "API keys and OAuth applications",
-        GuardAccessGroups.Modules => "modules",
-        GuardAccessGroups.Settings => "security settings",
-        GuardAccessGroups.Impersonation => "signing in as another user",
-        _ => group,
-    };
-
-    public static string GroupNames(IEnumerable<string> groups) => string.Join(", ", System.Linq.Enumerable.Select(groups, GroupName));
-
-    public static string Access(IEnumerable<string> users, IEnumerable<string> groups, int hours) =>
-        $"Access for {string.Join(", ", users)} to {GroupNames(groups)} for {hours} h";
+    public static string Access(IEnumerable<string> users, int hours) =>
+        $"Access for {string.Join(", ", users)} for {hours} h";
 
     public static string Format(DateTime utc) => utc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC";
 }

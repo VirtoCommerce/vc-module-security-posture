@@ -101,7 +101,8 @@ onMounted(async () => {
   try {
     const [s, guard] = await Promise.all([api.summary(), api.guardStatus().catch(() => undefined)]);
     summary.value = s;
-    guardWaiting.value = guard?.pendingRequests ?? 0;
+    // the user's own Guard requests wait for someone else; they aren't waiting for this user
+    guardWaiting.value = Math.max(0, (guard?.pendingRequests ?? 0) - (guard?.pendingMine ?? 0));
   } finally {
     loading.value = false;
   }

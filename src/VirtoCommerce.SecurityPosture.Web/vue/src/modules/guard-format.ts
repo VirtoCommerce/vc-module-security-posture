@@ -1,6 +1,5 @@
-// Labels and colors of Security Guard modes, actions, operations and access groups, shared by the Guard, Approvals and
-// Overview screens.
-import { GUARD_ACCESS_GROUPS, GUARD_MODE_REQUEST, guardModeOf, type GuardAccessGroup, type GuardAction, type GuardEvent, type GuardMode, type GuardRequest, type GuardRule } from "./api";
+// Labels and colors of Security Guard modes, actions and operations, shared by the Guard, Approvals and Overview screens.
+import { GUARD_MODE_REQUEST, guardModeOf, type GuardAction, type GuardEvent, type GuardMode, type GuardRequest, type GuardRule } from "./api";
 import { t } from "./i18n";
 
 type StatusVariant = "info" | "warning" | "danger" | "success" | "light-danger" | "info-dark" | "primary";
@@ -25,66 +24,6 @@ export const ruleKey = (id: string | undefined) => (id ?? "").toUpperCase();
 
 /** What a rule does in Protect: "Access" (the change needs access, the default) or "Notify" (only recorded). */
 export const ruleNeedsAccess = (rule: Pick<GuardRule, "protect">) => String(rule.protect ?? "Access").toLowerCase() !== "notify";
-
-// ---- Access groups -----------------------------------------------------------------------------------------------
-
-const GROUP_KEYS: Record<GuardAccessGroup, string> = {
-  all: "SECURITY_POSTURE.GUARD.GROUP_ALL",
-  users: "SECURITY_POSTURE.GUARD.GROUP_USERS",
-  keys: "SECURITY_POSTURE.GUARD.GROUP_KEYS",
-  modules: "SECURITY_POSTURE.GUARD.GROUP_MODULES",
-  settings: "SECURITY_POSTURE.GUARD.GROUP_SETTINGS",
-  impersonation: "SECURITY_POSTURE.GUARD.GROUP_IMPERSONATION",
-};
-
-const GROUP_HINT_KEYS: Record<GuardAccessGroup, string> = {
-  all: "SECURITY_POSTURE.GUARD.GROUP_ALL_HINT",
-  users: "SECURITY_POSTURE.GUARD.GROUP_USERS_HINT",
-  keys: "SECURITY_POSTURE.GUARD.GROUP_KEYS_HINT",
-  modules: "SECURITY_POSTURE.GUARD.GROUP_MODULES_HINT",
-  settings: "SECURITY_POSTURE.GUARD.GROUP_SETTINGS_HINT",
-  impersonation: "SECURITY_POSTURE.GUARD.GROUP_IMPERSONATION_HINT",
-};
-
-const groupOfName = (group: string) => (["all", ...GUARD_ACCESS_GROUPS] as GuardAccessGroup[]).find((g) => g === group.toLowerCase());
-
-/** "Users and roles", "API keys and apps"; an unknown group as it is. */
-export function groupLabel(group: string): string {
-  const known = groupOfName(group);
-  return known ? t(GROUP_KEYS[known]) : group;
-}
-
-export function groupHint(group: GuardAccessGroup): string {
-  return t(GROUP_HINT_KEYS[group]);
-}
-
-/** The groups of an access in words: "Everything", or "Users and roles, Modules". */
-export function groupsLabel(groups: string[] | undefined): string {
-  const list = groups ?? [];
-  if (list.some((g) => g.toLowerCase() === "all")) return groupLabel("all");
-  return list.map(groupLabel).join(", ") || "—";
-}
-
-/** The access group an operation belongs to; undefined for operations access does not cover (sign-in). */
-export function groupOf(operation: string | undefined): GuardAccessGroup | undefined {
-  switch (operation) {
-    case "user.changing":
-    case "user.password":
-    case "role.changing":
-      return "users";
-    case "apikey.saving":
-    case "oauthapp.saving":
-      return "keys";
-    case "module.changing":
-      return "modules";
-    case "setting.saving":
-      return "settings";
-    case "user.impersonating":
-      return "impersonation";
-    default:
-      return undefined;
-  }
-}
 
 // ---- Actions and events ------------------------------------------------------------------------------------------
 
@@ -156,11 +95,10 @@ export function requestValue(request: GuardRequest, key: string): unknown {
   return found === undefined ? undefined : map[found];
 }
 
-/** What an access request is for: its operators, groups, hours and whether it is emergency access. */
+/** What an access request is for: its operators, hours and whether it is emergency access. */
 export function accessOf(request: GuardRequest) {
   return {
     users: strings(requestValue(request, "users")),
-    groups: strings(requestValue(request, "groups")),
     hours: Number(requestValue(request, "hours")) || undefined,
     emergency: requestValue(request, "emergency") === true || String(requestValue(request, "emergency")).toLowerCase() === "true",
   };
@@ -177,7 +115,7 @@ export function requestSummary(request: GuardRequest): string {
       return t("SECURITY_POSTURE.GUARD.REQUEST_ADD_OPERATORS", { users: operatorsAdded(request).join(", ") || "—" });
     case "access": {
       const access = accessOf(request);
-      const values = { users: access.users.join(", ") || request.requestedBy, groups: groupsLabel(access.groups), hours: access.hours ?? 1 };
+      const values = { users: access.users.join(", ") || request.requestedBy, hours: access.hours ?? 1 };
       return access.emergency ? t("SECURITY_POSTURE.GUARD.REQUEST_EMERGENCY_ACCESS", values) : t("SECURITY_POSTURE.GUARD.REQUEST_ACCESS", values);
     }
     default:

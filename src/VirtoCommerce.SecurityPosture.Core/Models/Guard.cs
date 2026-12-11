@@ -51,38 +51,6 @@ public static class GuardOperations
     public const string AccessChanging = "guard.access";         // access given, revoked; emergency stop (audit trail only)
 }
 
-/// <summary>Groups of guarded operations access is given for.</summary>
-public static class GuardAccessGroups
-{
-    public const string All = "all";
-    public const string Users = "users";
-    public const string Keys = "keys";
-    public const string Modules = "modules";
-    public const string Settings = "settings";
-    public const string Impersonation = "impersonation";
-
-    public static readonly IReadOnlyList<string> Groups = [Users, Keys, Modules, Settings, Impersonation];
-
-    /// <summary>The group of an operation; null for operations access does not cover.</summary>
-    public static string Of(string operation) => operation switch
-    {
-        GuardOperations.UserChanging or GuardOperations.UserPassword or GuardOperations.RoleChanging => Users,
-        GuardOperations.ApiKeySaving or GuardOperations.OAuthAppSaving => Keys,
-        GuardOperations.ModuleChanging => Modules,
-        GuardOperations.SettingSaving => Settings,
-        GuardOperations.Impersonation => Impersonation,
-        _ => null,
-    };
-
-    public static bool IsKnown(string group) =>
-        string.Equals(group, All, StringComparison.OrdinalIgnoreCase) || Groups.Contains(group, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>True when the groups given include the group (or all).</summary>
-    public static bool Covers(IEnumerable<string> given, string group) =>
-        group is not null && given is not null
-        && given.Any(g => string.Equals(g, All, StringComparison.OrdinalIgnoreCase) || string.Equals(g, group, StringComparison.OrdinalIgnoreCase));
-}
-
 /// <summary>A guard rule from a rule pack (`guards:` section): CEL over the operation context and what a match does in Protect mode.</summary>
 public class GuardRule
 {
@@ -162,7 +130,6 @@ public static class GuardRequestKinds
 public static class GuardRequestKeys
 {
     public const string Users = "users";
-    public const string Groups = "groups";
     public const string Hours = "hours";
     public const string Emergency = "emergency";
     public const string Add = "add";
@@ -230,6 +197,8 @@ public class GuardStatus
     public IList<GuardAccess> ActiveAccess { get; set; } = [];
     public IList<GuardRule> Rules { get; set; } = [];
     public int PendingRequests { get; set; }
+    /// <summary>Of the pending requests, those the signed-in user made: they can't decide them, only wait or withdraw.</summary>
+    public int PendingMine { get; set; }
     /// <summary>Counts of the last 7 days by action (Notify, RequireApproval, Block).</summary>
     public IDictionary<string, int> LastWeek { get; set; } = new Dictionary<string, int>();
     /// <summary>Leaving Protect, waiting for a second person.</summary>
@@ -238,15 +207,24 @@ public class GuardStatus
     public GuardRequest PendingOperatorRequest { get; set; }
     /// <summary>Guard events of the last 7 days per rule.</summary>
     public IList<GuardRuleCount> LastWeekByRule { get; set; } = [];
+    /// <summary>Outside Protect: changes of the last 7 days that Protect would have stopped (people who aren't operators).</summary>
+    public int WouldStopLastWeek { get; set; }
+    /// <summary>Who made those changes, most first: the people to make operators before turning Protect on.</summary>
+    public IList<GuardActorCount> WouldStopBy { get; set; } = [];
 }
 
-/// <summary>Access of operators to groups of risky operations, until it ends.</summary>
+public class GuardActorCount
+{
+    public string Actor { get; set; }
+    public int Count { get; set; }
+}
+
+/// <summary>Access of operators to every risky change, until it ends.</summary>
 public class GuardAccess
 {
     public string Id { get; set; }
     public string Number { get; set; }
     public IList<string> Users { get; set; } = [];
-    public IList<string> Groups { get; set; } = [];
     public int Hours { get; set; }
     public GuardRequestState State { get; set; }
     public bool Emergency { get; set; }
@@ -304,11 +282,10 @@ public class GuardOperatorsRequest
     public string Comment { get; set; }
 }
 
-/// <summary>Access for operators to groups of risky operations.</summary>
+/// <summary>Access for operators to every risky change, for a while.</summary>
 public class GuardAccessRequest
 {
     public IList<string> Users { get; set; } = [];
-    public IList<string> Groups { get; set; } = [];
     /// <summary>1 to 24; emergency access lasts at most 1.</summary>
     public int Hours { get; set; } = 1;
     public string Reason { get; set; }

@@ -17,7 +17,7 @@ namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
 [Authorize]
 [Route("api/security-posture/guard")]
 public class SecurityGuardController(IGuardService guardService, UserManager<ApplicationUser> userManager,
-    IAuthorizationService authorizationService) : Controller
+    IAuthorizationService authorizationService, ISetupStatusService setupStatus) : Controller
 {
     private const string CustomerUserType = "Customer";
     private const int MaxSearchTake = 200;
@@ -30,7 +30,16 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
 
     [HttpGet("status")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<GuardStatus>> GetStatus() => Ok(await guardService.GetStatusAsync());
+    public async Task<ActionResult<GuardStatus>> GetStatus()
+    {
+        var status = await guardService.GetStatusAsync();
+        var mine = await guardService.SearchRequestsAsync(new GuardRequestSearchCriteria
+        {
+            States = [GuardRequestState.Pending], RequestedBy = UserName, Take = 0,
+        });
+        status.PendingMine = mine.TotalCount;
+        return Ok(status);
+    }
 
     /// <summary>Raises the mode at once; leaving Protect asks another person to approve.</summary>
     [HttpPut("mode")]
@@ -40,6 +49,10 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
         if (request is null)
         {
             return BadRequest(new { message = "Give the mode." });
+        }
+        if (request.Mode == GuardMode.Protect && (await guardService.GetStatusAsync()).Mode != GuardMode.Protect && !await HasSecondPersonAsync())
+        {
+            return BadRequest(new { message = NoSecondPerson });
         }
         try { return Ok(await guardService.SetModeAsync(request, UserName)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
@@ -177,6 +190,36 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
             return NotFound();
         }
         try { return Ok(await guardService.RejectAsync(id, UserName, request.Comment)); }
+        catch (InvalidOperationException ex) { return Problem(ex); }
+    }
+
+    public const string NoSecondPerson =
+        "Name an approver first: in Protect, access, new operators and leaving Protect need another person's approval, and nobody else can approve now. "
+        + "Give a role with security-posture:approve to someone else (Security posture › Set up › Second person).";
+
+    /// <summary>
+    /// Someone other than the caller can approve: an approver (a role with security-posture:approve) or another
+    /// administrator, active and not locked out.
+    /// </summary>
+    private async Task<bool> HasSecondPersonAsync()
+    {
+        var roles = await setupStatus.GetRoleCountsAsync();
+        var me = await userManager.FindByNameAsync(UserName);
+        var meCounted = me is not null && !me.IsAdministrator && await HasAsync(Permissions.Approve) ? 1 : 0;
+        if (roles.Approvers - meCounted > 0)
+        {
+            return true;
+        }
+        var now = DateTimeOffset.UtcNow;
+        return await userManager.Users.AnyAsync(u => u.IsAdministrator && u.UserName != UserName && (u.LockoutEnd == null || u.LockoutEnd < now));
+    }
+
+    /// <summary>The requester takes back a pending request of their own.</summary>
+    [HttpPost("requests/{id}/withdraw")]
+    [Authorize(Permissions.Read)]
+    public async Task<ActionResult<GuardRequest>> Withdraw(string id, [FromBody] GuardDecisionRequest request)
+    {
+        try { return Ok(await guardService.WithdrawAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 

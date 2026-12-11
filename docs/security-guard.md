@@ -13,9 +13,10 @@ Design: [specs/security-guard-modes.md](specs/security-guard-modes.md).
 |---|---|---|
 | Off | Nothing is checked or recorded. | local development, troubleshooting |
 | Observe (default) | Every risky operation is recorded; nothing is stopped. A new installation starts here, so the integrator can set it up. | Development, the first week on Production |
-| Protect | A risky operation goes through only for an operator with active access to its group; sign-in and the security API are rate limited. | Production |
+| Protect | A risky operation goes through only for an operator with active access; sign-in and the security API are rate limited. | Production |
 
-- Raising the mode (Off → Observe → Protect) applies at once; Observe → Off too.
+- Raising the mode (Off → Observe → Protect) applies at once; Observe → Off too. Protect is refused while nobody but the caller can approve (no approver role holder and no other administrator).
+- Outside Protect the status shows who made the changes of the last 7 days that Protect would have stopped (`wouldStopLastWeek`, `wouldStopBy`), so the right people become operators first.
 - Leaving Protect is a request (kind `level`) that another person with `security-posture:approve` approves.
 - The mode and the operators change only through the Guard API; the platform settings API refuses them, so the four-eyes rule holds.
 - The other guard settings (trusted clients, limits) can be changed in Settings; in Protect each change needs access to `settings` (VC-GUARD-014).
@@ -25,25 +26,16 @@ Design: [specs/security-guard-modes.md](specs/security-guard-modes.md).
 **Operators** (`SecurityPosture.Guard.Operators`) are the people who may make risky changes at all. Only an operator can get
 access; anyone else gets **Block**.
 
-- The first operators (while the list is empty) are added at once. Adding more is a request (kind `operators`) another person approves; the people being added can't approve it.
+- Outside Protect, operators are added at once. In Protect adding is always a request (kind `operators`) another person approves, even when the list is empty; the people being added can't approve it.
 - Removing an operator applies at once and takes them out of every access (access left with nobody is revoked).
 
-**Access** lets operators make the risky changes of chosen groups until it ends (1–24 hours):
-
-| Group | Operations |
-|---|---|
-| `users` | `user.changing`, `user.password`, `role.changing` |
-| `keys` | `apikey.saving`, `oauthapp.saving` |
-| `modules` | `module.changing` |
-| `settings` | `setting.saving` |
-| `impersonation` | `user.impersonating` |
-| `all` | every group |
+**Access** lets operators make every risky change until it ends (1, 4 or 24 hours on the screen; 1–24 through the API).
 
 - A security officer (`security-posture:manage` or `:approve`) gives access to other operators: active at once.
 - An operator asks for access for themself: a request (kind `access`) another person approves; the people in it can't approve it. Access starts at the approval and lasts its hours.
-- An operator without access who tries a guarded change gets **RequireApproval** with the number of an access request for that group (1 hour, reused while it waits).
+- An operator without access who tries a guarded change gets **RequireApproval** with the number of an access request (1 hour, one per person, reused while it waits).
 - **Emergency access**: an operator opens access for themself alone, for at most 1 hour, without a second person. It is recorded with severity high.
-- **Revoke** ends an access early. **Emergency stop** revokes every access, rejects every access request and signs out every backoffice user but the caller.
+- **Revoke** ends an access early. A requester can **withdraw** a pending request of their own. Asking for access for yourself replaces your own pending requests it covers. **Emergency stop** revokes every access, rejects every access request and signs out every backoffice user but the caller.
 - A change made under access is recorded as Allow with reason `access GR-0012` (or `emergency access GR-0013`).
 
 **Trusted clients** (`SecurityPosture.Guard.TrustedClients`, OAuth client ids of integrations such as an ERP sync) are let
@@ -114,7 +106,7 @@ A guarded operation that waits for access or is blocked returns **403** with `ap
   "type": "https://docs.virtocommerce.org/security-posture/guard",
   "title": "Stopped by Security Guard",
   "status": 403,
-  "detail": "Make elena.novak an Administrator: Security Guard is in Protect mode and you have no access to users and roles. Request GR-0007 for access is waiting in Security › Approvals; repeat the change after another person approves it.",
+  "detail": "Make elena.novak an Administrator: Security Guard is in Protect mode and you have no access to users and roles. Request GR-0007 for access waits for another person in Admin Shell › Security › Approvals (/apps/admin-shell/#/security-approvals); repeat the change after it is approved. In an emergency, open access for yourself for an hour in Admin Shell › Security › Security Guard (/apps/admin-shell/#/security-guard).",
   "message": "(same as detail, for clients that read `message`)",
   "action": "RequireApproval",
   "rule": "VC-GUARD-002",
@@ -141,6 +133,7 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 | GET | `requests/{id}` | read | one request |
 | POST | `requests/{id}/approve` | approve | another person approves (`GuardDecisionRequest`) |
 | POST | `requests/{id}/reject` | approve | reject |
+| POST | `requests/{id}/withdraw` | read (the requester) | take back your own pending request |
 | GET | `rules` | read | active guard rules |
 
 ## Settings (`Security Posture|Guard`)

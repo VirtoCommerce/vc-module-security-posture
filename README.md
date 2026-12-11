@@ -19,7 +19,7 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Compliance evidence** — framework coverage (PCI DSS 4.0.1, OWASP ASVS 5.0, ...) and hash-chained evidence packs exported as JSON, OSCAL or SARIF
 * **AI agents** — MCP tools and prompts on `/admin/mcp` when the MCP module is installed; changes always wait for a person
 * **Security Guard** — risky security operations (a customer made an administrator, privileged roles and permissions, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation) are checked before they run. Three modes: Off, Observe (only recorded) and Protect (only named operators with time-limited access another person gave them, plus rate limits). See [Security Guard](docs/security-guard.md)
-* **Emulator and demo tour** — emulated scenarios for tests and partner demos (API only), and a 20-step guided tour over the live screens
+* **Emulator and demo tour** — emulated scenarios for tests and partner demos (API only), and a 19-step guided tour over the live screens
 * **Multi-database support** — SQL Server, MySQL and PostgreSQL via dedicated EF Core provider assemblies
 
 ## Configuration

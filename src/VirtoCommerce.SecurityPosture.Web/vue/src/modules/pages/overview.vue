@@ -119,6 +119,24 @@
           </ol>
           <div class="sp-hn-stage-body">
             <p class="sp-hn-stage-body__what">{{ stages[shownStage].what }}</p>
+            <!-- Protect refuses to start while nobody else could approve: say so before the person gets there -->
+            <p
+              v-if="stages[shownStage].id === 'guard' && secondPersonMissing"
+              class="sp-hn-stage-body__warn"
+            >
+              <VcIcon
+                icon="lucide-triangle-alert"
+                size="s"
+              />
+              <span>{{ t("SECURITY_POSTURE.HOME.STAGE_GUARD_NEEDS_SECOND") }}</span>
+              <button
+                type="button"
+                class="sp-link"
+                @click="pickedStage = stages.findIndex((x) => x.id === 'second')"
+              >
+                {{ t("SECURITY_POSTURE.HOME.STAGE_GUARD_OPEN_SECOND") }}
+              </button>
+            </p>
             <ul class="sp-hn-tasks">
               <li
                 v-for="task in stages[shownStage].tasks"
@@ -691,6 +709,9 @@ const stages = computed<Stage[]>(() => {
   ];
   return list.map((s) => ({ ...s, done: s.tasks.every((x) => x.done || x.optional) }));
 });
+
+/** stage 2 (a separate approver) isn't done: in Protect, access and leaving Protect would have nobody to approve them */
+const secondPersonMissing = computed(() => stages.value.some((s) => s.id === "second" && !s.done));
 
 const currentStage = computed(() => {
   const i = stages.value.findIndex((s) => !s.done);
@@ -1276,6 +1297,25 @@ useRefreshOnReturn(load);
   font-size: 13px;
   line-height: 1.5;
   color: var(--hn-text-2);
+}
+
+.sp-hn-stage-body__warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-warning-50, #fef7ec);
+  color: var(--color-warning-700, #b5751a);
+  font-size: 13px;
+  line-height: 1.45;
+
+  > span {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
 }
 
 .sp-hn-help {

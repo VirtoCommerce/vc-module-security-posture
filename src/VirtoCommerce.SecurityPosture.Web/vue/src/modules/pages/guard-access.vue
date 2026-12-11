@@ -39,46 +39,48 @@
             </label>
           </fieldset>
 
-          <!-- What for -->
+          <!-- How long: three choices; emergency access lasts an hour -->
           <fieldset class="sp-ga__group">
-            <legend>{{ t("SECURITY_POSTURE.GUARD.ACCESS_WHAT") }}</legend>
-            <label
-              v-for="g in groupChoices"
-              :key="g"
-              class="sp-ga__check"
+            <legend>{{ t("SECURITY_POSTURE.GUARD.ACCESS_HOURS") }}</legend>
+            <div
+              class="sp-ga__durations"
+              role="radiogroup"
+              :aria-label="t('SECURITY_POSTURE.GUARD.ACCESS_HOURS')"
             >
-              <input
-                type="checkbox"
-                :checked="groups.includes(g)"
-                :disabled="!!busy || (g !== 'all' && groups.includes('all'))"
-                @change="toggleGroup(g)"
-              />
-              <span class="sp-ga__choice">
-                <b>{{ groupLabel(g) }}</b>
-                <span class="sp-note">{{ groupHint(g) }}</span>
-              </span>
-            </label>
+              <label
+                v-for="h in GUARD_ACCESS_HOURS"
+                :key="h"
+                class="sp-ga__duration"
+                :class="{ 'sp-ga__duration--on': hoursValue === h, 'sp-ga__duration--off': !!busy || (emergency && h !== 1) }"
+              >
+                <input
+                  type="radio"
+                  name="sp-ga-hours"
+                  :value="h"
+                  :checked="hoursValue === h"
+                  :disabled="!!busy || (emergency && h !== 1)"
+                  @change="pickHours(h)"
+                />
+                <span>{{ durationLabel(h) }}</span>
+              </label>
+            </div>
+            <span
+              v-if="emergency"
+              class="sp-note"
+              >{{ t("SECURITY_POSTURE.GUARD.ACCESS_HOURS_EMERGENCY") }}</span
+            >
           </fieldset>
 
-          <!-- How long and why -->
-          <div class="sp-ga__fields">
-            <VcInput
-              v-model="hours"
-              type="number"
-              :label="t('SECURITY_POSTURE.GUARD.ACCESS_HOURS')"
-              :hint="emergency ? t('SECURITY_POSTURE.GUARD.ACCESS_HOURS_EMERGENCY') : t('SECURITY_POSTURE.GUARD.ACCESS_HOURS_HINT', { max: GUARD_MAX_ACCESS_HOURS })"
-              :disabled="!!busy || emergency"
-            />
-            <VcInput
-              v-model="reason"
-              :label="t('SECURITY_POSTURE.GUARD.ACCESS_REASON_LABEL')"
-              :placeholder="t('SECURITY_POSTURE.GUARD.ACCESS_REASON_PLACEHOLDER')"
-              :disabled="!!busy"
-              required
-            />
-          </div>
+          <!-- Why -->
+          <VcInput
+            v-model="reason"
+            :label="t('SECURITY_POSTURE.GUARD.ACCESS_REASON_LABEL')"
+            :placeholder="t('SECURITY_POSTURE.GUARD.ACCESS_REASON_PLACEHOLDER')"
+            :disabled="!!busy"
+            required
+          />
 
-          <!-- Emergency: an operator, alone, for an hour, at once -->
+          <!-- Emergency: one tick; it makes the access yours alone, for an hour, at once -->
           <label
             v-if="isOperator"
             class="sp-ga__check sp-ga__emergency"
@@ -145,14 +147,15 @@
 </template>
 
 <script setup lang="ts">
-// Give access: operators, the groups of risky changes, how long and why. A security officer gives it to other
-// operators at once; an operator asks for themself (another person approves) or opens emergency access for an hour.
+// Give access: who, how long (1 hour, 4 hours or a day) and why. Access covers every risky change. A security officer
+// gives it to other operators at once; an operator asks for themself (another person approves) or ticks emergency
+// access: for themself alone, for an hour, at once.
 import { notification, useBlade, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
-import { api, GUARD_ACCESS_GROUPS, GUARD_MAX_ACCESS_HOURS, type GuardAccessGroup, type GuardStatus } from "../api";
+import { api, GUARD_ACCESS_HOURS, type GuardStatus } from "../api";
 import { formatDateTime } from "../format";
-import { groupHint, groupLabel, sameUser } from "../guard-format";
+import { sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -171,10 +174,8 @@ const canGive = computed(() => hasAccess("security-posture:manage") || hasAccess
 const me = computed(() => user.value?.userName);
 const isOperator = computed(() => !!status.value?.operators.some((o) => sameUser(o, me.value)));
 
-const groupChoices: GuardAccessGroup[] = ["all", ...GUARD_ACCESS_GROUPS];
 const users = ref<string[]>([]);
-const groups = ref<GuardAccessGroup[]>([]);
-const hours = ref<string | number | Date | null | undefined>(1);
+const hours = ref<number>(GUARD_ACCESS_HOURS[0]);
 const reason = ref<string | number | Date | null | undefined>("");
 const emergency = ref(false);
 const outcome = ref<{ tone: "success" | "info" | "danger"; text: string; approvals?: boolean }>();
@@ -203,10 +204,14 @@ function toggleUser(name: string) {
   outcome.value = undefined;
 }
 
-function toggleGroup(group: GuardAccessGroup) {
-  groups.value = groups.value.includes(group) ? groups.value.filter((x) => x !== group) : group === "all" ? ["all"] : [...groups.value, group];
+function pickHours(value: number) {
+  hours.value = value;
   outcome.value = undefined;
 }
+
+/** "1 hour", "4 hours", "1 day" */
+const durationLabel = (h: number) =>
+  h === 24 ? t("SECURITY_POSTURE.GUARD.DURATION_DAY") : h === 1 ? t("SECURITY_POSTURE.GUARD.DURATION_HOUR") : t("SECURITY_POSTURE.GUARD.DURATION_HOURS", { hours: h });
 
 function onEmergency() {
   outcome.value = undefined;
@@ -216,13 +221,12 @@ function onEmergency() {
   }
 }
 
-const hoursValue = computed(() => (emergency.value ? 1 : Number(hours.value)));
-const validHours = computed(() => Number.isInteger(hoursValue.value) && hoursValue.value >= 1 && hoursValue.value <= GUARD_MAX_ACCESS_HOURS);
+const hoursValue = computed(() => (emergency.value ? 1 : hours.value));
 const reasonText = computed(() => String(reason.value ?? "").trim());
-const valid = computed(() => users.value.length > 0 && groups.value.length > 0 && validHours.value && !!reasonText.value);
+const valid = computed(() => users.value.length > 0 && !!reasonText.value);
 /** access that includes yourself waits for another person, unless it is emergency access */
 const waitsForApproval = computed(() => !emergency.value && users.value.some((u) => sameUser(u, me.value)));
-const endPreview = computed(() => (validHours.value ? formatDateTime(new Date(Date.now() + hoursValue.value * 3_600_000).toISOString()) : "—"));
+const endPreview = computed(() => formatDateTime(new Date(Date.now() + hoursValue.value * 3_600_000).toISOString()));
 const submitLabel = computed(() => {
   if (emergency.value) return t("SECURITY_POSTURE.GUARD.OPEN_EMERGENCY_ACCESS");
   return waitsForApproval.value ? t("SECURITY_POSTURE.GUARD.ASK_ACCESS") : t("SECURITY_POSTURE.GUARD.GIVE_ACCESS");
@@ -235,7 +239,6 @@ async function submit() {
   try {
     const result = await api.giveGuardAccess({
       users: users.value,
-      groups: groups.value,
       hours: hoursValue.value,
       reason: reasonText.value,
       emergency: emergency.value || undefined,
@@ -267,7 +270,7 @@ useRefreshOnReturn(load);
 </script>
 
 <style lang="scss">
-// the access form: who, what for, how long and why
+// the access form: who, how long and why; emergency is one tick
 .sp-ga {
   &__group {
     display: flex;
@@ -309,13 +312,44 @@ useRefreshOnReturn(load);
     min-width: 0;
   }
 
-  &__fields {
-    display: grid;
-    grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
-    gap: 10px;
+  &__durations {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 
-    @container (max-width: 520px) {
-      grid-template-columns: minmax(0, 1fr);
+  &__duration {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border: 1px solid var(--border-default, #ebebeb);
+    border-radius: 999px;
+    background: var(--bg-surface, #fff);
+    color: var(--fg-1, #404040);
+    font-size: 13px;
+    cursor: pointer;
+
+    input {
+      margin: 0;
+    }
+
+    &--on {
+      border-color: var(--color-primary-500, #319ed4);
+      box-shadow: 0 0 0 1px var(--color-primary-500, #319ed4);
+      background: var(--color-primary-50, #eef7fc);
+      font-weight: 600;
+    }
+
+    &--off {
+      cursor: default;
+      opacity: 0.55;
+    }
+
+    &:focus-within {
+      outline: 2px solid var(--color-primary-500, #319ed4);
+      outline-offset: 2px;
     }
   }
 

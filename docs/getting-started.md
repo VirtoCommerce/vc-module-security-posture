@@ -48,10 +48,10 @@ Notes:
 
 Security Guard checks risky security operations before they run: making someone an administrator, privileged roles, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation. A new installation starts in **Observe**, so setting the installation up isn't blocked. Do the following in **Security › Guard**, in this order, then turn Protect on:
 
-1. **Name the operators**: the people who make security changes (usually one or two administrators and the integrator). The first operators are saved at once; adding more later waits for a second person. In Protect nobody else can make a risky change.
+1. **Name the operators**: the people who make security changes (usually one or two administrators and the integrator). Before Protect, operators are saved at once; in Protect adding one waits for a second person. The Guard screen shows who made the changes of the last week that Protect would stop: make those people operators. In Protect nobody else can make a risky change.
 2. **Give the roles from step 2 to two different people.** In Protect, an operator gets access for a few hours from a security officer, or asks for it and another person with `security-posture:approve` approves it in **Approvals**. With one person, nobody could approve.
 3. **Name the trusted clients**: the OAuth client ids of integrations that change users, roles or settings (for example an ERP sync or a deployment through the API). They are let through and recorded. `vc-build install` doesn't go through the API and isn't checked.
-4. **Turn Protect on.** It applies at once; leaving it later needs a second person.
+4. **Turn Protect on.** It applies at once, but only after step 2: without a second person who can approve, Protect is refused. Leaving it later needs a second person.
 
 From then on, a risky change answers 403 unless the operator has access: an operator without access gets a request number for access, anyone else is refused. In an emergency an operator can open access for themself for an hour (recorded), and a security officer can stop everything: revoke all access and sign out the Backoffice. See [Security Guard](security-guard.md).
 
@@ -115,7 +115,7 @@ Walk the security officer through the weekly routine:
 4. **Compliance**: coverage per framework and evidence packs for auditors.
 5. **Rules**: review staged rule updates before activating them.
 
-The built-in **Demo tour** (the **Take the tour** step on the Security posture home) shows the same path in 20 steps. See [Lab and demo](lab-and-demo.md).
+The built-in **Demo tour** (the **Take the tour** step on the Security posture home) shows the same path in 19 steps. See [Lab and demo](lab-and-demo.md).
 
 ## Hosting notes
 

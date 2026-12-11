@@ -600,6 +600,7 @@ public class GuardEnforcementTests
         public Task<GuardRequest> GiveAccessAsync(GuardAccessRequest request, string actor, bool canGive) => throw new NotSupportedException();
         public Task<GuardRequest> RevokeAccessAsync(string id, string actor, string comment) => throw new NotSupportedException();
         public Task<GuardEmergencyResult> EmergencyStopAsync(string actor, string comment) => throw new NotSupportedException();
+        public Task<GuardRequest> WithdrawAsync(string requestId, string actor, string comment) => throw new NotSupportedException();
         public Task<GuardEventSearchResult> SearchEventsAsync(GuardEventSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequest> GetRequestAsync(string id) => throw new NotSupportedException();

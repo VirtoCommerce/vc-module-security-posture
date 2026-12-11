@@ -90,9 +90,9 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
 | `GET` | `/guard/status` | `read` | Mode, operators, access running now, trusted clients, active guard rules, pending requests, the waiting request to leave Protect, the waiting request to add operators, counts of the last 7 days by action and by rule |
-| `PUT` | `/guard/mode` | `manage` | Change the mode (`mode`: `Off`, `Observe`, `Protect`; `comment`). Raising and Observe → Off apply at once; leaving Protect waits for another person's approval |
-| `PUT` | `/guard/operators` | `manage` | Add or remove operators (`add`, `remove`: backoffice user names; `comment`). Removing applies at once and takes them out of their access; adding waits for another person, except the first operators |
-| `POST` | `/guard/access` | `read`; `manage` or `approve` to give access to other people | Access for operators (`users`, `groups`: `all`, `users`, `keys`, `modules`, `settings`, `impersonation`; `hours` 1 to 24; `reason`; `emergency`). For other people: active at once. For yourself: waits for another person. Emergency: yourself alone, 1 hour, at once |
+| `PUT` | `/guard/mode` | `manage` | Change the mode (`mode`: `Off`, `Observe`, `Protect`; `comment`). Raising and Observe → Off apply at once; leaving Protect waits for another person's approval. Protect is refused (400) while nobody but the caller can approve |
+| `PUT` | `/guard/operators` | `manage` | Add or remove operators (`add`, `remove`: backoffice user names; `comment`). Removing applies at once and takes them out of their access; adding applies at once outside Protect and waits for another person in Protect |
+| `POST` | `/guard/access` | `read`; `manage` or `approve` to give access to other people | Access for operators to every risky change (`users`; `hours` 1 to 24; `reason`; `emergency`). For other people: active at once. For yourself: waits for another person. Emergency: yourself alone, 1 hour, at once |
 | `POST` | `/guard/access/{id}/revoke` | `manage` | End an access (or withdraw an access request) early (`comment`) |
 | `POST` | `/guard/emergency` | `manage` | Revoke every access, reject every access request and sign out every backoffice user but the caller (new security stamp); returns `{ accessRevoked, requestsRejected, signedOut }` |
 | `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
@@ -100,6 +100,7 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 | `GET` | `/guard/requests/{id}` | `read` | One guard request |
 | `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester, nor by the people the request gives access to or makes operators. Access starts for its hours; a mode request applies the mode; an operator request adds the operators |
 | `POST` | `/guard/requests/{id}/reject` | `approve` | Reject (`comment`). Not by the requester |
+| `POST` | `/guard/requests/{id}/withdraw` | `read` | The requester takes back their own pending request (`comment`); it becomes `Revoked` |
 | `GET` | `/guard/rules` | `read` | Active guard rules: the built-in `vc-guard` pack plus the `guards:` of active rule packs |
 
 Request numbers (`GR-0001`) continue from the highest one given. Kinds: `access`, `level` (leaving Protect), `operators`. States: `Pending` (expires after 7 days), `Approved` (access: until it ends), `Rejected`, `Used`, `Expired`, `Revoked`.

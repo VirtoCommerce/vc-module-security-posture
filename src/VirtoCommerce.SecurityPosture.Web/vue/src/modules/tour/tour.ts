@@ -87,6 +87,7 @@ export const STEPS: TourStep[] = [
     fallback: "approvals-page",
     id: "GUARD_REQUESTS",
   },
+  // Security Guard: the mode, the operators with their access, what needs you
   {
     view: "guard",
     target: "guard-modes",
@@ -101,16 +102,6 @@ export const STEPS: TourStep[] = [
     view: "guard",
     target: "guard-needs",
     id: "GUARD_NEEDS",
-  },
-  {
-    view: "guard",
-    target: "guard-events",
-    id: "GUARD_EVENTS",
-  },
-  {
-    view: "guard",
-    target: "guard-rules-widget",
-    id: "GUARD_RULES",
   },
   {
     view: "compliance",
@@ -178,7 +169,6 @@ async function open(view: View) {
 
 // Blade widgets are rendered by the shell, which doesn't pass data-tour through; they are found by their widget id.
 const WIDGET_ANCHORS: Record<string, string> = {
-  "guard-rules-widget": "SecurityPostureGuardRulesWidget",
   "finding-history": "SecurityPostureFindingHistoryWidget",
 };
 

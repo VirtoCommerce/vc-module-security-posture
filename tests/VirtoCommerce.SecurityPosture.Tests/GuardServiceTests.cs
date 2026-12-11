@@ -200,17 +200,17 @@ public class GuardServiceTests
 
         var first = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
         var again = await harness.Service.EvaluateAsync(Example("privileged-role"), Ct);
-        var otherGroup = await harness.Service.EvaluateAsync(Example("module-install"), Ct);
+        var other = await harness.Service.EvaluateAsync(Example("module-install"), Ct);
 
+        // one request per person, whatever the change: the approver decides once
         Assert.Equal(GuardAction.RequireApproval, first.Action);
         Assert.Equal(first.RequestId, again.RequestId);
-        Assert.NotEqual(first.RequestId, otherGroup.RequestId);
+        Assert.Equal(first.RequestId, other.RequestId);
         var request = await harness.Service.GetRequestAsync(first.RequestId);
         Assert.Equal(GuardRequestKinds.Access, request.Kind);
         Assert.Equal(GuardRequestState.Pending, request.State);
         var access = GuardService.ToAccess(request);
         Assert.Equal(["alice"], access.Users);
-        Assert.Equal([GuardAccessGroups.Users], access.Groups);
         Assert.Equal(GuardService.DefaultAccessHours, access.Hours);
     }
 
@@ -255,11 +255,11 @@ public class GuardServiceTests
     // ---------- access ----------
 
     [Fact]
-    public async Task Access_GivenByAnotherPerson_WorksAtOnce_OnlyForItsOperatorsAndGroups()
+    public async Task Access_GivenByAnotherPerson_WorksAtOnce_ForEveryRiskyChange_OfItsOperatorsOnly()
     {
         using var harness = new GuardHarness();
 
-        var given = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 4), "olga", canGive: true);
+        var given = await harness.Service.GiveAccessAsync(Access(["alice"], 4), "olga", canGive: true);
 
         Assert.Equal(GuardRequestState.Approved, given.State);
         Assert.Equal("olga", given.DecidedBy);
@@ -267,8 +267,11 @@ public class GuardServiceTests
         Assert.Equal(GuardAction.Allow, allowed.Action);
         Assert.Equal(given.Id, allowed.PermitId);
         Assert.Equal($"{GuardService.ReasonAccess} {given.Number}", (await harness.Db.GuardEvents.SingleAsync(e => e.Id == allowed.EventId, Ct)).Reason);
-        // the access covers users, not modules; and alice's access isn't olga's
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
+        // the access covers every risky change, but it is alice's, not olga's
+        foreach (var example in new[] { "module-install", "client-credentials", "guard-setting" })
+        {
+            Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example(example), Ct)).Action);
+        }
         Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
 
         var status = await harness.Service.GetStatusAsync();
@@ -278,23 +281,11 @@ public class GuardServiceTests
     }
 
     [Fact]
-    public async Task Access_ToAll_CoversEveryGroup()
-    {
-        using var harness = new GuardHarness();
-        await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users, GuardAccessGroups.All], 1), "olga", canGive: true);
-
-        foreach (var example in new[] { "admin-flag", "module-install", "client-credentials", "guard-setting" })
-        {
-            Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example(example), Ct)).Action);
-        }
-    }
-
-    [Fact]
     public async Task Access_ForYourself_WaitsForAnotherPerson_WhoIsNotInIt()
     {
         using var harness = new GuardHarness();
 
-        var asked = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], [GuardAccessGroups.Modules], 2), "alice", canGive: true);
+        var asked = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], 2), "alice", canGive: true);
 
         Assert.Equal(GuardRequestState.Pending, asked.State);
         Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
@@ -312,8 +303,8 @@ public class GuardServiceTests
     public async Task Access_ThatEnded_OrWasRevoked_StopsWorking()
     {
         using var harness = new GuardHarness();
-        var ending = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 1), "olga", canGive: true);
-        var revoked = await harness.Service.GiveAccessAsync(Access(["olga"], [GuardAccessGroups.Users], 8), "bob", canGive: true);
+        var ending = await harness.Service.GiveAccessAsync(Access(["alice"], 1), "olga", canGive: true);
+        var revoked = await harness.Service.GiveAccessAsync(Access(["olga"], 8), "bob", canGive: true);
 
         await harness.Service.RevokeAccessAsync(revoked.Id, "bob", "done");
         Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
@@ -332,7 +323,7 @@ public class GuardServiceTests
     {
         using var harness = new GuardHarness();
 
-        var emergency = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.All], 24, emergency: true), "alice", canGive: false);
+        var emergency = await harness.Service.GiveAccessAsync(Access(["alice"], 24, emergency: true), "alice", canGive: false);
 
         Assert.Equal(GuardRequestState.Approved, emergency.State);
         Assert.True(emergency.ExpiresDate <= harness.Clock.Peek.AddHours(1));
@@ -341,8 +332,8 @@ public class GuardServiceTests
         Assert.StartsWith(GuardService.ReasonEmergencyAccess, (await harness.Db.GuardEvents.SingleAsync(e => e.Id == decision.EventId, Ct)).Reason);
         Assert.Contains(await harness.Db.GuardEvents.ToListAsync(Ct), e => e.Operation == GuardOperations.AccessChanging && e.Severity == "high");
         // not for other people, not for someone who isn't an operator
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["olga"], [GuardAccessGroups.All], 1, emergency: true), "alice", canGive: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], [GuardAccessGroups.All], 1, emergency: true), "mallory", canGive: false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["olga"], 1, emergency: true), "alice", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], 1, emergency: true), "mallory", canGive: false));
     }
 
     [Fact]
@@ -350,14 +341,13 @@ public class GuardServiceTests
     {
         using var harness = new GuardHarness();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], [GuardAccessGroups.Users], 1), "olga", canGive: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], ["everything"], 1), "olga", canGive: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 25), "olga", canGive: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 0), "olga", canGive: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [], 1), "olga", canGive: true));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(new GuardAccessRequest { Users = ["alice"], Groups = [GuardAccessGroups.Users], Hours = 1 }, "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], 1), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], 25), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], 0), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access([], 1), "olga", canGive: true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(new GuardAccessRequest { Users = ["alice"], Hours = 1 }, "olga", canGive: true));
         // an operator who isn't a security officer asks for themself, never for someone else
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Users], 1), "olga", canGive: false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], 1), "olga", canGive: false));
         Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
     }
 
@@ -365,8 +355,8 @@ public class GuardServiceTests
     public async Task EmergencyStop_RevokesEveryAccess_AndRejectsEveryAccessRequest()
     {
         using var harness = new GuardHarness();
-        var given = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.All], 8), "olga", canGive: true);
-        var asked = await harness.Service.GiveAccessAsync(Access(["olga"], [GuardAccessGroups.Users], 1), "olga", canGive: true);
+        var given = await harness.Service.GiveAccessAsync(Access(["alice"], 8), "olga", canGive: true);
+        var asked = await harness.Service.GiveAccessAsync(Access(["olga"], 1), "olga", canGive: true);
 
         var result = await harness.Service.EmergencyStopAsync("bob", "incident");
 
@@ -432,16 +422,31 @@ public class GuardServiceTests
     // ---------- operators ----------
 
     [Fact]
-    public async Task FirstOperators_AreAddedAtOnce_LaterOnesWaitForAnotherPerson()
+    public async Task Operators_OutsideProtect_AreAddedAtOnce_AndCloseRequestsTheyCover()
     {
         using var harness = new GuardHarness();
-        harness.Settings.Set(GuardSettings.Operators, "");
+        var waiting = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "alice");
+        Assert.NotNull(waiting.PendingOperatorRequest);
+        harness.Mode(GuardMode.Observe);
 
-        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["alice", "olga"] }, "alice");
-        Assert.Equal(["alice", "olga"], status.Operators);
+        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve", "mallory"] }, "alice");
 
-        status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["mallory"] }, "mallory");
-        Assert.Equal(["alice", "olga"], status.Operators);
+        Assert.Equal(["alice", "olga", "bob", "eve", "mallory"], status.Operators);
+        Assert.Null(status.PendingOperatorRequest);
+        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(waiting.PendingOperatorRequest.Id)).State);
+    }
+
+    [Fact]
+    public async Task Operators_InProtect_AlwaysWaitForAnotherPerson_EvenAfterRemovingEveryone()
+    {
+        using var harness = new GuardHarness();
+
+        // removing everyone applies at once, but it must not turn the next additions into "first operators"
+        var emptied = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Remove = ["alice", "olga", "bob"] }, "alice");
+        Assert.Empty(emptied.Operators);
+        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["alice", "mallory"] }, "alice");
+
+        Assert.Empty(status.Operators);
         var request = status.PendingOperatorRequest;
         Assert.NotNull(request);
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "olga"));
@@ -449,7 +454,62 @@ public class GuardServiceTests
 
         await harness.Service.ApproveAsync(request.Id, "olga", null);
 
-        Assert.Equal(["alice", "olga", "mallory"], (await harness.Service.GetStatusAsync()).Operators);
+        Assert.Equal(["alice", "mallory"], (await harness.Service.GetStatusAsync()).Operators);
+    }
+
+    [Fact]
+    public async Task Requests_CanBeWithdrawnByTheirRequesterOnly()
+    {
+        using var harness = new GuardHarness();
+        var mode = (await harness.Service.SetModeAsync(new GuardModeRequest { Mode = GuardMode.Observe }, "alice")).PendingModeRequest;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.WithdrawAsync(mode.Id, "olga", null));
+        var withdrawn = await harness.Service.WithdrawAsync(mode.Id, "alice", null);
+
+        Assert.Equal(GuardRequestState.Revoked, withdrawn.State);
+        Assert.Null((await harness.Service.GetStatusAsync()).PendingModeRequest);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(mode.Id, "bob", null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.WithdrawAsync(mode.Id, "alice", null));
+    }
+
+    [Fact]
+    public async Task AskingForAccess_ReplacesYourEarlierRequest()
+    {
+        using var harness = new GuardHarness();
+        var stopped = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+        var others = await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct);
+
+        var asked = await harness.Service.GiveAccessAsync(Access(["alice"], 4), "alice", canGive: false);
+
+        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(stopped.RequestId)).State);
+        Assert.Contains(asked.Number, (await harness.Service.GetRequestAsync(stopped.RequestId)).Comment);
+        Assert.Equal(GuardRequestState.Pending, (await harness.Service.GetRequestAsync(others.RequestId)).State);
+        // the next stopped change reuses the new request
+        Assert.Equal(asked.Id, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).RequestId);
+    }
+
+    [Fact]
+    public async Task Status_OutsideProtect_ShowsWhoProtectWouldHaveStopped()
+    {
+        using var harness = new GuardHarness();
+        harness.Mode(GuardMode.Observe);
+        harness.Settings.Set(GuardSettings.TrustedClients, "erp-sync");
+        await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "mallory"), Ct);
+        await harness.Service.EvaluateAsync(Actor(Example("module-install"), "mallory"), Ct);
+        await harness.Service.EvaluateAsync(Actor(Example("privileged-role"), "eve"), Ct);
+        await harness.Service.EvaluateAsync(Actor(Example("password-of-other"), "eve"), Ct); // only recorded in Protect
+        await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);                       // alice is an operator
+        var integration = Actor(Example("admin-flag"), "integration");
+        integration.Client = "erp-sync";
+        await harness.Service.EvaluateAsync(integration, Ct);                                 // a trusted client
+
+        var status = await harness.Service.GetStatusAsync();
+
+        Assert.Equal(3, status.WouldStopLastWeek);
+        Assert.Equal(["mallory", "eve"], status.WouldStopBy.Select(x => x.Actor));
+        Assert.Equal([2, 1], status.WouldStopBy.Select(x => x.Count));
+        harness.Mode(GuardMode.Protect);
+        Assert.Equal(0, (await harness.Service.GetStatusAsync()).WouldStopLastWeek);
     }
 
     [Fact]
@@ -466,8 +526,8 @@ public class GuardServiceTests
     public async Task RemovingAnOperator_AppliesAtOnce_AndTakesThemOutOfTheirAccess()
     {
         using var harness = new GuardHarness();
-        var shared = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], [GuardAccessGroups.Users], 4), "bob", canGive: true);
-        var own = await harness.Service.GiveAccessAsync(Access(["alice"], [GuardAccessGroups.Modules], 4), "bob", canGive: true);
+        var shared = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], 4), "bob", canGive: true);
+        var own = await harness.Service.GiveAccessAsync(Access(["alice"], 4), "bob", canGive: true);
 
         var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Remove = ["alice"] }, "bob");
 
@@ -553,9 +613,9 @@ public class GuardServiceTests
 
     // ---------- examples ----------
 
-    private static GuardAccessRequest Access(IList<string> users, IList<string> groups, int hours, bool emergency = false) => new()
+    private static GuardAccessRequest Access(IList<string> users, int hours, bool emergency = false) => new()
     {
-        Users = users, Groups = groups, Hours = hours, Reason = "release", Emergency = emergency,
+        Users = users, Hours = hours, Reason = "release", Emergency = emergency,
     };
 
     private static GuardContext GuardSettingChange() => Op(GuardOperations.SettingSaving, "settings",

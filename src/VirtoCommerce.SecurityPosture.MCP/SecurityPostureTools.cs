@@ -525,7 +525,7 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
             trusted_clients = status.TrustedClients,
             active_access = status.ActiveAccess.Select(a => new
             {
-                a.Number, users = a.Users, groups = a.Groups, until = a.Until, given_by = a.GivenBy, a.Emergency, reason = a.Reason,
+                a.Number, users = a.Users, until = a.Until, given_by = a.GivenBy, a.Emergency, reason = a.Reason,
             }),
             active_rules = status.Rules.Count,
             pending_requests = status.PendingRequests,

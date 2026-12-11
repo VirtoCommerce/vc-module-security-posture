@@ -79,6 +79,7 @@
           <!-- Switching: at once when raising, through a second person when leaving Protect -->
           <div
             v-if="canManage && selected && selected !== mode"
+            ref="confirmArea"
             class="sp-gp"
             aria-live="polite"
           >
@@ -89,6 +90,21 @@
             >
               {{ t("SECURITY_POSTURE.GUARD.PROTECT_NO_OPERATORS") }}
             </VcBanner>
+            <div
+              v-if="selected === 'Protect' && impact"
+              class="sp-gimpact"
+            >
+              <span class="sp-gimpact__text">{{ impact.text }}</span>
+              <VcButton
+                variant="outline"
+                size="sm"
+                icon="lucide-user-plus"
+                :loading="busy === 'impact'"
+                :disabled="!!busy"
+                @click="makeOperators"
+                >{{ t("SECURITY_POSTURE.GUARD.MAKE_OPERATORS") }}</VcButton
+              >
+            </div>
             <template v-if="leavingProtect">
               <p class="sp-gp__second">
                 <VcIcon
@@ -159,233 +175,10 @@
           </p>
         </section>
 
-        <!-- 2. Who has access now, with the way to give it and the emergency stop -->
+        <!-- 2. The last week in three counts; each opens the events with that outcome -->
         <section
           v-if="status"
           class="sp-panel"
-          data-tour="guard-access"
-        >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.GUARD.ACCESS_TITLE") }}</h3>
-          </header>
-          <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.ACCESS_NOTE") }}</p>
-          <ul
-            v-if="status.activeAccess.length"
-            class="sp-guard-access"
-          >
-            <li
-              v-for="a in status.activeAccess"
-              :key="a.id"
-              class="sp-guard-access__item"
-              :class="{ 'sp-guard-access__item--emergency': a.emergency }"
-            >
-              <span class="sp-guard-access__main">
-                <span class="sp-guard-access__who">
-                  <b>{{ a.users.join(", ") }}</b>
-                  <span
-                    v-if="a.emergency"
-                    class="sp-tag sp-tag--danger"
-                    >{{ t("SECURITY_POSTURE.GUARD.EMERGENCY_TAG") }}</span
-                  >
-                </span>
-                <span>{{ groupsLabel(a.groups) }}</span>
-                <span class="sp-note">
-                  {{ t("SECURITY_POSTURE.GUARD.ACCESS_UNTIL", { date: formatDateTime(a.until) }) }} ·
-                  {{ t("SECURITY_POSTURE.GUARD.ACCESS_GIVEN_BY", { user: a.givenBy ?? "—" }) }} · {{ a.number }}
-                </span>
-                <span
-                  v-if="a.reason"
-                  class="sp-note"
-                  >{{ t("SECURITY_POSTURE.GUARD.ACCESS_REASON", { reason: a.reason }) }}</span
-                >
-              </span>
-              <VcButton
-                v-if="canManage"
-                class="sp-guard-access__revoke"
-                variant="outline"
-                icon="lucide-x"
-                :loading="busy === a.id"
-                :disabled="!!busy"
-                @click="revoke(a)"
-                >{{ t("SECURITY_POSTURE.GUARD.REVOKE") }}</VcButton
-              >
-            </li>
-          </ul>
-          <p
-            v-else
-            class="sp-empty"
-          >
-            {{ mode === "Protect" ? t("SECURITY_POSTURE.GUARD.ACCESS_NONE_PROTECT") : t("SECURITY_POSTURE.GUARD.ACCESS_NONE") }}
-          </p>
-          <div
-            v-if="canAskAccess || canManage"
-            class="sp-actions"
-          >
-            <VcButton
-              v-if="canAskAccess"
-              icon="lucide-key-round"
-              @click="openAccess"
-              >{{ canGive ? t("SECURITY_POSTURE.GUARD.GIVE_ACCESS") : t("SECURITY_POSTURE.GUARD.ASK_ACCESS") }}</VcButton
-            >
-            <VcButton
-              v-if="canManage"
-              variant="danger"
-              icon="lucide-octagon-alert"
-              :loading="busy === 'stop'"
-              :disabled="!!busy"
-              @click="emergencyStop"
-              >{{ t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP") }}</VcButton
-            >
-          </div>
-          <p
-            v-if="canManage"
-            class="sp-note"
-          >
-            {{ t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP_NOTE") }}
-          </p>
-        </section>
-
-        <!-- 3. Operators (who may get access) and trusted integrations -->
-        <section
-          v-if="status"
-          ref="operatorsPanel"
-          class="sp-panel sp-guard-operators"
-          data-tour="guard-operators"
-        >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.GUARD.OPERATORS_TITLE") }}</h3>
-          </header>
-          <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.OPERATORS_NOTE") }}</p>
-          <div class="sp-gl">
-            <div
-              v-for="l in lists"
-              :key="l.id"
-              class="sp-gl__list"
-            >
-              <h5>{{ l.title }}</h5>
-              <div class="sp-guard-names">
-                <span
-                  v-for="name in l.values"
-                  :key="name"
-                  class="sp-guard-name"
-                >
-                  {{ name }}
-                  <button
-                    v-if="canManage"
-                    type="button"
-                    class="sp-guard-name__remove"
-                    :disabled="!!busy"
-                    :aria-label="t('SECURITY_POSTURE.GUARD.REMOVE_ITEM', { name })"
-                    :title="t('SECURITY_POSTURE.GUARD.REMOVE_ITEM', { name })"
-                    @click="removeFrom(l.id, name)"
-                  >
-                    ×
-                  </button>
-                </span>
-                <span
-                  v-if="!l.values.length"
-                  :class="l.id === 'operators' && mode === 'Protect' ? 'sp-guard-missing' : 'sp-note'"
-                  >{{ t("SECURITY_POSTURE.GUARD.NONE") }}</span
-                >
-              </div>
-              <div
-                v-if="l.id === 'operators' && pendingOperators"
-                class="sp-gp__pending"
-              >
-                <VcIcon
-                  icon="lucide-hourglass"
-                  size="s"
-                />
-                <span>{{ pendingLine(pendingOperators) }}</span>
-                <button
-                  type="button"
-                  class="sp-link"
-                  @click="openApprovals"
-                >
-                  {{ t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS") }}
-                </button>
-              </div>
-              <div
-                v-if="canManage"
-                class="sp-gl__add"
-              >
-                <VcInput
-                  v-model="adding[l.id]"
-                  :placeholder="l.placeholder"
-                  :aria-label="l.addLabel"
-                  :disabled="!!busy"
-                  @keydown.enter.prevent="addTo(l.id)"
-                />
-                <VcButton
-                  variant="outline"
-                  icon="lucide-plus"
-                  :loading="busy === l.id"
-                  :disabled="!!busy || !String(adding[l.id] ?? '').trim()"
-                  @click="addTo(l.id)"
-                  >{{ t("SECURITY_POSTURE.GUARD.ADD") }}</VcButton
-                >
-              </div>
-              <p
-                v-if="listOutcome[l.id]"
-                class="sp-gl__result"
-                :class="`sp-gl__result--${listOutcome[l.id]!.tone}`"
-                role="status"
-              >
-                {{ listOutcome[l.id]!.text }}
-                <button
-                  v-if="listOutcome[l.id]!.approvals"
-                  type="button"
-                  class="sp-link"
-                  @click="openApprovals"
-                >
-                  {{ t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS") }}
-                </button>
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <!-- 4. What needs a person now, most urgent first, each with the step that settles it -->
-        <section
-          v-if="status"
-          class="sp-panel"
-          data-tour="guard-needs"
-        >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.GUARD.STEPS_TITLE") }}</h3>
-          </header>
-          <ul class="sp-gsteps">
-            <li
-              v-for="(s, i) in steps"
-              :key="s.id"
-              class="sp-gsteps__item"
-              :class="`sp-gsteps__item--${s.tone}`"
-            >
-              <VcIcon
-                class="sp-gsteps__icon"
-                :icon="s.icon"
-                size="m"
-              />
-              <span class="sp-gsteps__text">
-                <b>{{ s.title }}</b>
-                <span>{{ s.text }}</span>
-              </span>
-              <VcButton
-                v-if="s.action"
-                class="sp-gsteps__action"
-                :variant="i === 0 && s.tone !== 'ok' ? 'primary' : 'outline'"
-                @click="s.action.run"
-                >{{ s.action.label }}</VcButton
-              >
-            </li>
-          </ul>
-        </section>
-
-        <!-- 5. The last week in three counts; each opens the events with that outcome -->
-        <section
-          v-if="status"
-          class="sp-panel"
-          data-tour="guard-events"
         >
           <header class="sp-panel__header">
             <h3>{{ t("SECURITY_POSTURE.GUARD.LAST_WEEK") }}</h3>
@@ -415,20 +208,348 @@
             </button>
           </div>
         </section>
+        <!-- 3. What needs a person now, most urgent first, each with the step that settles it -->
+        <section
+          v-if="status"
+          class="sp-panel"
+          data-tour="guard-needs"
+        >
+          <header class="sp-panel__header">
+            <h3>{{ t("SECURITY_POSTURE.GUARD.STEPS_TITLE") }}</h3>
+          </header>
+          <ul class="sp-gsteps">
+            <li
+              v-for="(s, i) in steps"
+              :key="s.id"
+              class="sp-gsteps__item"
+              :class="`sp-gsteps__item--${s.tone}`"
+            >
+              <VcIcon
+                class="sp-gsteps__icon"
+                :icon="s.icon"
+                size="m"
+              />
+              <span class="sp-gsteps__text">
+                <b>{{ s.title }}</b>
+                <span>{{ s.text }}</span>
+                <button
+                  v-if="s.link"
+                  type="button"
+                  class="sp-link sp-gsteps__link"
+                  @click="s.link.run"
+                >
+                  {{ s.link.label }}
+                </button>
+              </span>
+              <VcButton
+                v-if="s.action"
+                class="sp-gsteps__action"
+                :variant="i === 0 && s.tone !== 'ok' ? 'primary' : 'outline'"
+                @click="s.action.run"
+                >{{ s.action.label }}</VcButton
+              >
+              <!-- what Protect would have stopped last week, and the people to make operators first -->
+              <div
+                v-if="s.id === 'protect' && impact"
+                class="sp-gimpact"
+              >
+                <span class="sp-gimpact__text">{{ impact.text }}</span>
+                <VcButton
+                  v-if="canManage"
+                  variant="outline"
+                  size="sm"
+                  icon="lucide-user-plus"
+                  :loading="busy === 'impact'"
+                  :disabled="!!busy"
+                  @click="makeOperators"
+                  >{{ t("SECURITY_POSTURE.GUARD.MAKE_OPERATORS") }}</VcButton
+                >
+              </div>
+            </li>
+          </ul>
+          <p
+            v-if="impactOutcome"
+            class="sp-gl__result"
+            :class="`sp-gl__result--${impactOutcome.tone}`"
+            role="status"
+          >
+            {{ impactOutcome.text }}
+          </p>
+        </section>
+
+        <!-- The people: who has access now and the operators who may get it (one stop of the tour) -->
+        <div
+          v-if="status"
+          class="sp-guard-people"
+          data-tour="guard-access"
+        >
+          <!-- 4. Who has access now, with the way to give it and the emergency stop -->
+          <section class="sp-panel">
+            <header class="sp-panel__header">
+              <h3>{{ t("SECURITY_POSTURE.GUARD.ACCESS_TITLE") }}</h3>
+            </header>
+            <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.ACCESS_NOTE") }}</p>
+            <ul
+              v-if="status.activeAccess.length"
+              class="sp-guard-access"
+            >
+              <li
+                v-for="a in status.activeAccess"
+                :key="a.id"
+                class="sp-guard-access__item"
+                :class="{ 'sp-guard-access__item--emergency': a.emergency }"
+              >
+                <span class="sp-guard-access__main">
+                  <span class="sp-guard-access__who">
+                    <b>{{ a.users.join(", ") }}</b>
+                    <span
+                      v-if="a.emergency"
+                      class="sp-tag sp-tag--danger"
+                      >{{ t("SECURITY_POSTURE.GUARD.EMERGENCY_TAG") }}</span
+                    >
+                  </span>
+                  <span class="sp-note">
+                    {{ t("SECURITY_POSTURE.GUARD.ACCESS_UNTIL", { date: formatDateTime(a.until) }) }} ·
+                    {{ t("SECURITY_POSTURE.GUARD.ACCESS_GIVEN_BY", { user: a.givenBy ?? "—" }) }} · {{ a.number }}
+                  </span>
+                  <span
+                    v-if="a.reason"
+                    class="sp-note"
+                    >{{ t("SECURITY_POSTURE.GUARD.ACCESS_REASON", { reason: a.reason }) }}</span
+                  >
+                </span>
+                <VcButton
+                  v-if="canManage"
+                  class="sp-guard-access__revoke"
+                  variant="outline"
+                  icon="lucide-x"
+                  :loading="busy === a.id"
+                  :disabled="!!busy"
+                  @click="revoke(a)"
+                  >{{ t("SECURITY_POSTURE.GUARD.REVOKE") }}</VcButton
+                >
+              </li>
+            </ul>
+            <p
+              v-else
+              class="sp-empty"
+            >
+              {{ mode === "Protect" ? t("SECURITY_POSTURE.GUARD.ACCESS_NONE_PROTECT") : t("SECURITY_POSTURE.GUARD.ACCESS_NONE") }}
+            </p>
+            <div
+              v-if="canAskAccess || canStop"
+              class="sp-actions"
+            >
+              <VcButton
+                v-if="canAskAccess"
+                icon="lucide-key-round"
+                @click="openAccess"
+                >{{ canGive ? t("SECURITY_POSTURE.GUARD.GIVE_ACCESS") : t("SECURITY_POSTURE.GUARD.ASK_ACCESS") }}</VcButton
+              >
+              <!-- only Protect has access to end and work to stop -->
+              <VcButton
+                v-if="canStop"
+                variant="danger"
+                icon="lucide-octagon-alert"
+                :loading="busy === 'stop'"
+                :disabled="!!busy"
+                @click="emergencyStop"
+                >{{ t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP") }}</VcButton
+              >
+            </div>
+            <p
+              v-if="canStop"
+              class="sp-note"
+            >
+              {{ t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP_NOTE") }}
+            </p>
+          </section>
+
+          <!-- 5. Operators (who may get access), picked from the Backoffice accounts; trusted integrations live in Settings -->
+          <section
+            ref="operatorsPanel"
+            class="sp-panel sp-guard-operators"
+          >
+            <header class="sp-panel__header">
+              <h3>{{ t("SECURITY_POSTURE.GUARD.OPERATORS_TITLE") }}</h3>
+            </header>
+            <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.OPERATORS_NOTE") }}</p>
+            <div class="sp-guard-names">
+              <span
+                v-for="name in status.operators"
+                :key="name"
+                class="sp-guard-name"
+              >
+                {{ name }}
+                <button
+                  v-if="canManage"
+                  type="button"
+                  class="sp-guard-name__remove"
+                  :disabled="!!busy"
+                  :aria-label="t('SECURITY_POSTURE.GUARD.REMOVE_ITEM', { name })"
+                  :title="t('SECURITY_POSTURE.GUARD.REMOVE_ITEM', { name })"
+                  @click="removeOperator(name)"
+                >
+                  ×
+                </button>
+              </span>
+              <span
+                v-if="!status.operators.length"
+                :class="mode === 'Protect' ? 'sp-guard-missing' : 'sp-note'"
+                >{{ t("SECURITY_POSTURE.GUARD.NONE") }}</span
+              >
+            </div>
+            <div
+              v-if="pendingOperators"
+              class="sp-gp__pending"
+            >
+              <VcIcon
+                icon="lucide-hourglass"
+                size="s"
+              />
+              <span>{{ pendingLine(pendingOperators) }}</span>
+              <button
+                type="button"
+                class="sp-link"
+                @click="openApprovals"
+              >
+                {{ t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS") }}
+              </button>
+            </div>
+            <!-- a Backoffice account from the list; typing a user name only when the list can't be read -->
+            <VcSelect
+              v-if="canManage && userSearch !== false"
+              :key="pickerKey"
+              :model-value="undefined"
+              :options="findUsers"
+              option-value="userName"
+              option-label="label"
+              :label="t('SECURITY_POSTURE.GUARD.ADD_OPERATOR')"
+              :placeholder="t('SECURITY_POSTURE.GUARD.ADD_OPERATOR_PICK')"
+              :disabled="!!busy"
+              searchable
+              @update:model-value="pickUser"
+            />
+            <div
+              v-else-if="canManage"
+              class="sp-gl__add"
+            >
+              <VcInput
+                v-model="typedOperator"
+                :placeholder="t('SECURITY_POSTURE.GUARD.ADD_OPERATOR_PLACEHOLDER')"
+                :aria-label="t('SECURITY_POSTURE.GUARD.ADD_OPERATOR')"
+                :disabled="!!busy"
+                @keydown.enter.prevent="addTyped"
+              />
+              <VcButton
+                variant="outline"
+                icon="lucide-plus"
+                :loading="busy === 'operators'"
+                :disabled="!!busy || !String(typedOperator ?? '').trim()"
+                @click="addTyped"
+                >{{ t("SECURITY_POSTURE.GUARD.ADD") }}</VcButton
+              >
+            </div>
+            <p
+              v-if="operatorsOutcome"
+              class="sp-gl__result"
+              :class="`sp-gl__result--${operatorsOutcome.tone}`"
+              role="status"
+            >
+              {{ operatorsOutcome.text }}
+            </p>
+
+            <!-- trusted integrations: a setting; here only how many there are and where to change them -->
+            <p
+              class="sp-guard-trusted"
+              :title="t('SECURITY_POSTURE.GUARD.TRUSTED_NOTE')"
+            >
+              <VcIcon
+                icon="lucide-plug"
+                size="s"
+              />
+              <span class="sp-guard-trusted__text">
+                {{ t("SECURITY_POSTURE.GUARD.TRUSTED_LINE", { count: status.trustedClients.length }) }}
+                <span
+                  v-if="status.trustedClients.length"
+                  class="sp-guard-trusted__names"
+                  >({{ status.trustedClients.join(", ") }})</span
+                >
+                ·
+                <button
+                  v-if="canOpenSettings"
+                  type="button"
+                  class="sp-link"
+                  @click="openSettings"
+                >
+                  {{ t("SECURITY_POSTURE.GUARD.TRUSTED_CHANGE") }}
+                </button>
+                <span
+                  v-else
+                  class="sp-note"
+                  >{{ t("SECURITY_POSTURE.GUARD.TRUSTED_WHERE") }}</span
+                >
+              </span>
+            </p>
+          </section>
+        </div>
+
+        <!-- 6. What Security Guard watches: each rule and what it does in Protect; those that need access first -->
+        <section
+          v-if="status"
+          class="sp-panel"
+        >
+          <header class="sp-panel__header">
+            <h3>{{ t("SECURITY_POSTURE.GUARD.WATCHES_TITLE") }}</h3>
+          </header>
+          <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.WATCHES_NOTE") }}</p>
+          <ul
+            v-if="shownRules.length"
+            class="sp-gwatch"
+          >
+            <li
+              v-for="r in shownRules"
+              :key="r.id"
+              class="sp-gwatch__item"
+            >
+              <span class="sp-gwatch__title">{{ r.title || ruleKey(r.id) }}</span>
+              <span
+                class="sp-act"
+                :class="ruleNeedsAccess(r) ? 'sp-act--RequireApproval' : 'sp-act--Notify'"
+                >{{ ruleNeedsAccess(r) ? t("SECURITY_POSTURE.GUARD.PROTECT_ACCESS") : t("SECURITY_POSTURE.GUARD.PROTECT_NOTIFY") }}</span
+              >
+            </li>
+          </ul>
+          <p
+            v-else
+            class="sp-empty"
+          >
+            {{ t("SECURITY_POSTURE.GUARD.WATCHES_EMPTY") }}
+          </p>
+          <button
+            v-if="rulesHidden || showAllRules"
+            type="button"
+            class="sp-link sp-gwatch__toggle"
+            :aria-expanded="showAllRules"
+            @click="showAllRules = !showAllRules"
+          >
+            {{ showAllRules ? t("SECURITY_POSTURE.GUARD.WATCHES_SHOW_ACCESS", { count: accessRules.length }) : t("SECURITY_POSTURE.GUARD.WATCHES_SHOW_ALL", { count: sortedRules.length }) }}
+          </button>
+        </section>
       </div>
     </VcContainer>
   </VcBlade>
 </template>
 
 <script setup lang="ts">
-// Security Guard: the mode, who has access now, the operators, what needs a person and the last week. Giving access,
-// the events and the rules each open in their own blade.
+// Security Guard: the mode, the last week, what needs a person, who has access now, the operators and what Security
+// Guard watches. Giving access and the events open in their own blades; trusted integrations are a platform setting.
 import { notification, useBlade, useBladeWidgets, usePermissions, usePopup, useUser, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput } from "@vc-shell/framework/ui";
-import { computed, onMounted, reactive, ref } from "vue";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput, VcSelect } from "@vc-shell/framework/ui";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { api, GUARD_MODES, guardModeOf, type GuardAccess, type GuardAction, type GuardMode, type GuardRequest, type GuardStatus } from "../api";
 import { formatDateTime, relative } from "../format";
-import { groupsLabel, MODE_ICONS, modeName, modeText, requestSummary, sameUser } from "../guard-format";
+import { MODE_ICONS, modeName, modeText, requestSummary, ruleKey, ruleNeedsAccess, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -444,10 +565,17 @@ const loading = ref(false);
 const loadError = ref<string>();
 const busy = ref<string>();
 const operatorsPanel = ref<HTMLElement>();
+const confirmArea = ref<HTMLElement>();
+/** the pending Security Guard requests, to tell the ones this person can decide from their own; undefined when not loaded */
+const pending = ref<GuardRequest[]>();
+/** the platform's user search answers: operators are picked from the list; false: a user name is typed instead */
+const userSearch = ref<boolean>();
 
 const canManage = computed(() => hasAccess("security-posture:manage"));
 /** a security officer gives access to other people at once */
 const canGive = computed(() => canManage.value || hasAccess("security-posture:approve"));
+/** Security Guard requests are decided by people with the approve permission */
+const canApprove = computed(() => hasAccess("security-posture:approve"));
 const me = computed(() => user.value?.userName);
 const isOperator = computed(() => !!status.value?.operators.some((o) => sameUser(o, me.value)));
 /** an operator may ask for access for themself; an officer gives it to operators */
@@ -456,6 +584,8 @@ const mode = computed<GuardMode>(() => guardModeOf(status.value?.mode));
 const pendingMode = computed(() => status.value?.pendingModeRequest ?? undefined);
 const requestedMode = computed(() => (pendingMode.value ? guardModeOf(pendingMode.value.mode) : undefined));
 const pendingOperators = computed(() => status.value?.pendingOperatorRequest ?? undefined);
+/** outside Protect there is no access to end and nothing to stop */
+const canStop = computed(() => canManage.value && mode.value === "Protect");
 
 const subtitle = computed(() => (status.value ? t("SECURITY_POSTURE.GUARD.SUBTITLE", { mode: modeName(mode.value) }) : ""));
 
@@ -466,12 +596,23 @@ async function load() {
   loading.value = true;
   loadError.value = undefined;
   try {
-    status.value = await api.guardStatus();
+    const [s, requests] = await Promise.all([
+      api.guardStatus(),
+      api.guardRequests({ states: ["Pending"], take: 100 }).catch(() => undefined),
+      canManage.value && userSearch.value === undefined ? probeUserSearch() : Promise.resolve(),
+    ]);
+    status.value = s;
+    pending.value = requests?.results;
   } catch (error) {
     loadError.value = (error as Error).message;
   } finally {
     loading.value = false;
   }
+}
+
+/** asked once per visit: without the permission to search users (platform:security:query) the answer won't change */
+async function probeUserSearch() {
+  userSearch.value = (await api.backofficeUsers(undefined, 1)) !== undefined;
 }
 
 function openApprovals() {
@@ -551,105 +692,110 @@ async function emergencyStop() {
   }
 }
 
-// ---- Operators (Guard API) and trusted clients (a platform setting) ----------------------------------------------
+// ---- Operators (Guard API), picked from the Backoffice accounts ----------------------------------------------------
 
-type ListId = "operators" | "trusted";
-const TRUSTED_SETTING = "SecurityPosture.Guard.TrustedClients";
-const adding = reactive<Record<ListId, string | number | Date | null | undefined>>({ operators: "", trusted: "" });
-const listOutcome = reactive<Partial<Record<ListId, { tone: "success" | "info" | "danger"; text: string; approvals?: boolean }>>>({});
+const operatorsOutcome = ref<{ tone: "success" | "info" | "danger"; text: string }>();
+const typedOperator = ref<string | number | Date | null | undefined>("");
+/** a new key empties the picker after a pick */
+const pickerKey = ref(0);
 
-const listValues = (id: ListId) => (id === "operators" ? status.value?.operators : status.value?.trustedClients) ?? [];
-const lists = computed(() => [
-  {
-    id: "operators" as const,
-    title: t("SECURITY_POSTURE.GUARD.OPERATORS"),
-    values: listValues("operators"),
-    placeholder: t("SECURITY_POSTURE.GUARD.ADD_OPERATOR_PLACEHOLDER"),
-    addLabel: t("SECURITY_POSTURE.GUARD.ADD_OPERATOR"),
-  },
-  {
-    id: "trusted" as const,
-    title: t("SECURITY_POSTURE.GUARD.TRUSTED_CLIENTS"),
-    values: listValues("trusted"),
-    placeholder: t("SECURITY_POSTURE.GUARD.ADD_TRUSTED_PLACEHOLDER"),
-    addLabel: t("SECURITY_POSTURE.GUARD.ADD_TRUSTED"),
-  },
-]);
+/** Backoffice accounts matching the keyword, without the operators already named: "alice (alice@example.com)" */
+async function findUsers(keyword?: string, skip?: number, ids?: string[]) {
+  if (ids?.length || (skip ?? 0) > 0) return { results: [], totalCount: 0 };
+  const users = await api.backofficeUsers(keyword);
+  if (users === undefined) {
+    userSearch.value = false;
+    return { results: [], totalCount: 0 };
+  }
+  const results = users
+    .filter((u) => !status.value?.operators.some((o) => sameUser(o, u.userName)))
+    .map((u) => ({ userName: u.userName, label: u.email && !sameUser(u.email, u.userName) ? `${u.userName} (${u.email})` : u.userName }));
+  return { results, totalCount: results.length };
+}
+
+function pickUser(value: unknown) {
+  const name = typeof value === "string" ? value : (value as { userName?: string } | undefined)?.userName;
+  if (!name || busy.value) return;
+  void addOperator(name).then(() => pickerKey.value++);
+}
+
+async function addTyped() {
+  const name = String(typedOperator.value ?? "").trim();
+  if (!name || busy.value) return;
+  if (await addOperator(name)) typedOperator.value = "";
+}
+
+async function addOperator(name: string): Promise<boolean> {
+  if (status.value?.operators.some((o) => sameUser(o, name))) {
+    operatorsOutcome.value = { tone: "info", text: t("SECURITY_POSTURE.GUARD.LIST_ALREADY", { name }) };
+    return true;
+  }
+  return changeOperators([name], []);
+}
 
 async function changeOperators(add: string[], remove: string[]): Promise<boolean> {
   busy.value = "operators";
-  listOutcome.operators = undefined;
+  operatorsOutcome.value = undefined;
   const before = pendingOperators.value?.id;
   try {
     const result = await api.setGuardOperators({ add, remove });
     status.value = result;
     const request = result.pendingOperatorRequest;
-    if (add.length && !add.every((name) => result.operators.some((o) => sameUser(o, name))) && request && request.id !== before) {
-      listOutcome.operators = { tone: "info", text: t("SECURITY_POSTURE.GUARD.SENT_FOR_APPROVAL", { number: request.number }), approvals: true };
-    } else {
-      listOutcome.operators = { tone: "success", text: t("SECURITY_POSTURE.GUARD.LIST_SAVED") };
-    }
+    // in Protect an addition waits: the waiting request already shows under the list, with the way to Approvals
+    const waits = add.length && !add.every((name) => result.operators.some((o) => sameUser(o, name))) && request && request.id !== before;
+    operatorsOutcome.value = waits ? undefined : { tone: "success", text: t("SECURITY_POSTURE.GUARD.LIST_SAVED") };
     return true;
   } catch (error) {
-    listOutcome.operators = { tone: "danger", text: t("SECURITY_POSTURE.GUARD.LIST_FAILED", { error: (error as Error).message }) };
+    operatorsOutcome.value = { tone: "danger", text: t("SECURITY_POSTURE.GUARD.LIST_FAILED", { error: (error as Error).message }) };
     return false;
   } finally {
     busy.value = undefined;
   }
 }
 
-async function saveTrusted(values: string[]): Promise<boolean> {
-  busy.value = "trusted";
-  listOutcome.trusted = undefined;
-  try {
-    const result = await api.saveSettings([{ name: TRUSTED_SETTING, value: values.join(",") }]);
-    if (result.ok) {
-      listOutcome.trusted = { tone: "success", text: t("SECURITY_POSTURE.GUARD.LIST_SAVED") };
-    } else if (result.requestNumber) {
-      listOutcome.trusted = { tone: "info", text: t("SECURITY_POSTURE.GUARD.SENT_FOR_APPROVAL", { number: result.requestNumber }), approvals: true };
-    } else {
-      listOutcome.trusted = { tone: "danger", text: t("SECURITY_POSTURE.GUARD.LIST_FAILED", { error: result.message ?? "" }) };
-      return false;
-    }
-    await load();
-    return true;
-  } finally {
-    busy.value = undefined;
-  }
-}
-
-async function addTo(id: ListId) {
-  const value = String(adding[id] ?? "").trim();
-  if (!value || busy.value) return;
-  const current = listValues(id);
-  if (current.some((x) => sameUser(x, value))) {
-    adding[id] = "";
-    listOutcome[id] = { tone: "info", text: t("SECURITY_POSTURE.GUARD.LIST_ALREADY", { name: value }) };
-    return;
-  }
-  const saved = id === "operators" ? await changeOperators([value], []) : await saveTrusted([...current, value]);
-  if (saved) adding[id] = "";
-}
-
-async function removeFrom(id: ListId, name: string) {
+async function removeOperator(name: string) {
   if (busy.value) return;
-  if (id === "operators") {
-    if (!(await showConfirmation(t("SECURITY_POSTURE.GUARD.REMOVE_OPERATOR_CONFIRM", { name })))) return;
-    await changeOperators([], [name]);
-  } else {
-    await saveTrusted(listValues(id).filter((x) => x !== name));
+  if (!(await showConfirmation(t("SECURITY_POSTURE.GUARD.REMOVE_OPERATOR_CONFIRM", { name })))) return;
+  await changeOperators([], [name]);
+}
+
+// ---- Trusted integrations: a platform setting (Settings › Security Posture › Guard) ---------------------------------
+
+const TRUSTED_SETTING = "SecurityPosture.Guard.TrustedClients";
+const canOpenSettings = computed(() => hasAccess("platform:setting:access"));
+
+/** the Admin Shell's Settings workspace, scrolled to the setting */
+async function openSettings() {
+  try {
+    await openBlade({ name: "PlatformSettings", isWorkspace: true, query: { setting: TRUSTED_SETTING } });
+  } catch {
+    notification(t("SECURITY_POSTURE.GUARD.TRUSTED_WHERE"));
   }
 }
+
+// ---- What Security Guard watches -------------------------------------------------------------------------------------
+
+/** rules that need access in Protect first, then those only recorded; each by title */
+const sortedRules = computed(() =>
+  [...(status.value?.rules ?? [])].sort((a, b) => Number(ruleNeedsAccess(b)) - Number(ruleNeedsAccess(a)) || (a.title ?? "").localeCompare(b.title ?? "")),
+);
+const accessRules = computed(() => sortedRules.value.filter((r) => ruleNeedsAccess(r)));
+/** collapsed: only the rules that need access (all of them when none does) */
+const showAllRules = ref(false);
+const shownRules = computed(() => (showAllRules.value || !accessRules.value.length ? sortedRules.value : accessRules.value));
+const rulesHidden = computed(() => shownRules.value.length < sortedRules.value.length);
 
 // ---- What needs a person -----------------------------------------------------------------------------------------
 
 interface Step {
   id: string;
-  tone: "danger" | "warn" | "ok";
+  tone: "danger" | "warn" | "ok" | "info";
   icon: string;
   title: string;
   text: string;
   action?: { label: string; run: () => void };
+  /** for an item that only informs: a quiet link instead of a button */
+  link?: { label: string; run: () => void };
 }
 
 const steps = computed<Step[]>(() => {
@@ -666,12 +812,14 @@ const steps = computed<Step[]>(() => {
       text: t("SECURITY_POSTURE.GUARD.STEP_EMERGENCY_TEXT"),
     });
   }
-  if (s.pendingRequests) {
+  // only requests of other people can be decided here; without the list, the count of all pending requests stands in
+  const forMe = pending.value ? pending.value.filter((r) => !sameUser(r.requestedBy, me.value)).length : s.pendingRequests;
+  if (forMe && canApprove.value) {
     list.push({
       id: "waiting",
       tone: "warn",
       icon: "lucide-hourglass",
-      title: t("SECURITY_POSTURE.GUARD.STEP_WAITING_TITLE", { count: s.pendingRequests }),
+      title: t("SECURITY_POSTURE.GUARD.STEP_WAITING_TITLE", { count: forMe }),
       text: t("SECURITY_POSTURE.GUARD.STEP_WAITING_TEXT"),
       action: { label: t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS"), run: openApprovals },
     });
@@ -693,7 +841,7 @@ const steps = computed<Step[]>(() => {
       icon: mode.value === "Off" ? "lucide-power-off" : "lucide-eye",
       title: mode.value === "Off" ? t("SECURITY_POSTURE.GUARD.STEP_OFF_TITLE") : t("SECURITY_POSTURE.GUARD.STEP_OBSERVE_TITLE"),
       text: t("SECURITY_POSTURE.GUARD.STEP_PROTECT_TEXT"),
-      action: canManage.value && !pendingMode.value ? { label: t("SECURITY_POSTURE.GUARD.STEP_PROTECT_ACTION"), run: () => select("Protect") } : undefined,
+      action: canManage.value && !pendingMode.value ? { label: t("SECURITY_POSTURE.GUARD.STEP_PROTECT_ACTION"), run: () => void chooseProtect() } : undefined,
     });
   }
   const blocked = s.lastWeek.Block ?? 0;
@@ -710,8 +858,70 @@ const steps = computed<Step[]>(() => {
   if (!list.length) {
     list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.GUARD.STEP_QUIET_TITLE"), text: t("SECURITY_POSTURE.GUARD.STEP_QUIET_TEXT") });
   }
+  // what this person asked for waits for someone else: shown for information, last
+  const mine = pending.value?.filter((r) => sameUser(r.requestedBy, me.value)).length ?? 0;
+  if (mine) {
+    list.push({
+      id: "mine",
+      tone: "info",
+      icon: "lucide-send",
+      title: t("SECURITY_POSTURE.GUARD.STEP_MINE_TITLE", { count: mine }),
+      text: t("SECURITY_POSTURE.GUARD.STEP_MINE_TEXT"),
+      link: { label: t("SECURITY_POSTURE.GUARD.OPEN_APPROVALS"), run: openApprovals },
+    });
+  }
   return list;
 });
+
+/** "Turn on Protect" picks the Protect card and brings its confirm into view, with the focus on its button */
+async function chooseProtect() {
+  select("Protect");
+  await nextTick();
+  confirmArea.value?.scrollIntoView({ behavior: "smooth", block: "center" });
+  confirmArea.value?.querySelector<HTMLButtonElement>(".sp-actions button")?.focus({ preventScroll: true });
+}
+
+// ---- What Protect would have stopped ---------------------------------------------------------------------------------
+
+const IMPACT_NAMES = 5;
+const impactOutcome = ref<{ tone: "success" | "danger"; text: string }>();
+/** outside Protect: the changes of the last 7 days Protect would have stopped, by the people who made them */
+const impact = computed(() => {
+  const s = status.value;
+  const count = s?.wouldStopLastWeek ?? 0;
+  if (!s || mode.value === "Protect" || count <= 0) return undefined;
+  const by = (s.wouldStopBy ?? []).filter((x) => !!x.actor && !s.operators.some((o) => sameUser(o, x.actor)));
+  const people = by
+    .slice(0, IMPACT_NAMES)
+    .map((x) => `${x.actor} (${x.count})`)
+    .join(", ");
+  const more = by.length > IMPACT_NAMES ? " " + t("SECURITY_POSTURE.GUARD.WOULD_STOP_MORE", { count: by.length - IMPACT_NAMES }) : "";
+  return {
+    names: by.map((x) => x.actor),
+    text: people ? t("SECURITY_POSTURE.GUARD.WOULD_STOP", { count, people: people + more }) : t("SECURITY_POSTURE.GUARD.WOULD_STOP_COUNT", { count }),
+  };
+});
+
+/** adds the people Protect would have stopped as operators; outside Protect they are added at once */
+async function makeOperators() {
+  const names = impact.value?.names ?? [];
+  if (!names.length || busy.value) return;
+  if (!(await showConfirmation(t("SECURITY_POSTURE.GUARD.MAKE_OPERATORS_CONFIRM", { names: names.join(", ") })))) return;
+  busy.value = "impact";
+  impactOutcome.value = undefined;
+  try {
+    const result = await api.setGuardOperators({ add: names });
+    status.value = result;
+    // outside Protect they are added at once; otherwise the waiting request shows under the operators
+    impactOutcome.value = names.every((name) => result.operators.some((o) => sameUser(o, name)))
+      ? { tone: "success", text: t("SECURITY_POSTURE.GUARD.MADE_OPERATORS", { names: names.join(", ") }) }
+      : undefined;
+  } catch (error) {
+    impactOutcome.value = { tone: "danger", text: t("SECURITY_POSTURE.GUARD.LIST_FAILED", { error: (error as Error).message }) };
+  } finally {
+    busy.value = undefined;
+  }
+}
 
 function showOperators() {
   operatorsPanel.value?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -727,25 +937,14 @@ const stats = computed(() => [
 // ---- Blades ------------------------------------------------------------------------------------------------------
 
 const openEvents = (action?: GuardAction) => openBlade({ name: "SecurityPostureGuardEvents", options: { action } });
-const openRules = () => openBlade({ name: "SecurityPostureGuardRules" });
 
 const weekCount = computed(() => {
   const w = status.value?.lastWeek;
   return w ? (w.Block ?? 0) + (w.RequireApproval ?? 0) + (w.Notify ?? 0) : 0;
 });
 
-// Titles are translation keys: the widget bar translates them. The tour finds the rules widget by its id
-// (tour.ts maps the "guard-rules-widget" anchor to [data-widget-id]).
+// Titles are translation keys: the widget bar translates them.
 useBladeWidgets([
-  {
-    id: "SecurityPostureGuardRulesWidget",
-    icon: "lucide-list-checks",
-    title: "SECURITY_POSTURE.GUARD.RULES_WIDGET",
-    badge: computed(() => status.value?.rules.length ?? 0),
-    loading,
-    onClick: openRules,
-    onRefresh: load,
-  },
   {
     id: "SecurityPostureGuardEventsWidget",
     icon: "lucide-scroll-text",
@@ -769,7 +968,7 @@ useRefreshOnReturn(load);
 <style lang="scss">
 @use "../styles/shared";
 
-// ---- Guard screen: the mode, who has access, operators, what needs a person, the last week ----
+// ---- Guard screen: the mode, the last week, what needs a person, who has access, operators, what it watches ----
 
 // three mode cards in a row; one under the other on a phone
 .sp-guard-modes {
@@ -984,8 +1183,76 @@ useRefreshOnReturn(load);
   }
 }
 
+// who has access now and the operators: two panels, one stop of the tour
+.sp-guard-people {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .sp-guard-operators {
   scroll-margin-top: 8px;
+}
+
+// "Trusted integrations: 2 (erp, store-app) · Change in Settings"
+.sp-guard-trusted {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-default, #ebebeb);
+  font-size: 13px;
+  color: var(--fg-1, #404040);
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__names {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--fg-2, #737373);
+  }
+}
+
+// what Security Guard watches: a rule's title and what it does in Protect
+.sp-gwatch {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--neutrals-100, #f3f4f6);
+    font-size: 13px;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__title {
+    flex: 1 1 220px;
+    min-width: 0;
+    color: var(--fg-1, #404040);
+    overflow-wrap: anywhere;
+  }
+}
+
+// [dir] outranks the shell's `[dir] .sp-link`
+[dir] .sp-panel .sp-gwatch__toggle {
+  align-self: flex-start;
 }
 
 .sp-gsteps {
@@ -1027,6 +1294,15 @@ useRefreshOnReturn(load);
     &--ok .sp-gsteps__icon {
       color: var(--color-success-600, #357a50);
     }
+
+    // for information only (your own requests waiting for someone else)
+    &--info {
+      background: var(--bg-subtle, #fafafa);
+
+      .sp-gsteps__icon {
+        color: var(--fg-2, #737373);
+      }
+    }
   }
 
   &__icon {
@@ -1057,6 +1333,33 @@ useRefreshOnReturn(load);
   }
 }
 
+// a quiet link under an informing item's text; [dir] outranks the shell's `[dir] .sp-link`
+[dir] .sp-gsteps .sp-gsteps__link {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+// what Protect would have stopped last week, with the way to make those people operators
+.sp-gimpact {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-surface, #fff);
+  border: 1px dashed var(--color-warning-300, #f0c674);
+  font-size: 13px;
+  line-height: 1.45;
+
+  &__text {
+    flex: 1 1 220px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 // four tiles in a row; two by two in a narrow blade or on a phone
 .sp-kpis.sp-guard-kpis {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1071,30 +1374,8 @@ useRefreshOnReturn(load);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-// operators and trusted clients: two lists side by side, one under the other when narrow
+// the typed user name (when the user list can't be read) and the outcome of a change of operators
 .sp-gl {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px 20px;
-
-  @container (max-width: 600px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  h5 {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--fg-strong, #171717);
-  }
-
-  &__list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-  }
-
   &__add {
     display: flex;
     gap: 8px;

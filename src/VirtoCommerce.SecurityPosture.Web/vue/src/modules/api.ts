@@ -377,14 +377,11 @@ export type GuardAction = "Allow" | "Notify" | "RequireApproval" | "Block";
 export type GuardRequestState = "Pending" | "Approved" | "Rejected" | "Used" | "Expired" | "Revoked";
 /** what a rule does in Protect: the change needs access, or it is only recorded */
 export type GuardProtect = "Access" | "Notify";
-/** groups of risky changes access is given for; "all" covers every group */
-export type GuardAccessGroup = "all" | "users" | "keys" | "modules" | "settings" | "impersonation";
 
 export const GUARD_MODES: GuardMode[] = ["Off", "Observe", "Protect"];
 export const GUARD_ACTIONS: GuardAction[] = ["Block", "RequireApproval", "Notify", "Allow"];
-export const GUARD_ACCESS_GROUPS: GuardAccessGroup[] = ["users", "keys", "modules", "settings", "impersonation"];
-/** access lasts 1 to 24 hours; emergency access at most 1 */
-export const GUARD_MAX_ACCESS_HOURS = 24;
+/** how long access lasts: the choices the form offers (the server takes 1 to 24 hours); emergency access lasts 1 */
+export const GUARD_ACCESS_HOURS = [1, 4, 24] as const;
 export const GUARD_OPERATIONS = [
   "user.changing",
   "user.password",
@@ -446,7 +443,7 @@ export interface GuardRequest {
   /** mode requests: the mode asked for */
   mode?: GuardMode | number;
   old?: Record<string, unknown>;
-  /** access: users, groups, hours, emergency; operators: add */
+  /** access: users, hours, emergency; operators: add */
   new?: Record<string, unknown>;
   createdDate: string;
   createdBy?: string;
@@ -474,12 +471,11 @@ export interface GuardEvent {
   reason?: string;
 }
 
-/** Access of operators to groups of risky changes, until it ends. */
+/** Access of operators to every risky change, until it ends. */
 export interface GuardAccess {
   id: string;
   number: string;
   users: string[];
-  groups: string[];
   hours: number;
   state: GuardRequestState;
   emergency: boolean;
@@ -500,6 +496,8 @@ export interface GuardStatus {
   activeAccess: GuardAccess[];
   rules: GuardRule[];
   pendingRequests: number;
+  /** of the pending requests, those the signed-in user made (they can only wait or withdraw them) */
+  pendingMine?: number;
   /** last 7 days by action name (Notify, RequireApproval, Block) */
   lastWeek: Partial<Record<GuardAction, number>>;
   /** leaving Protect, waiting for a second person */
@@ -508,25 +506,30 @@ export interface GuardStatus {
   pendingOperatorRequest?: GuardRequest | null;
   /** guard events of the last 7 days per rule; rule ids may come in any case */
   lastWeekByRule?: { ruleId: string; count: number }[];
+  /** outside Protect: changes of the last 7 days Protect would have stopped (made by people who aren't operators) */
+  wouldStopLastWeek?: number;
+  /** who made those changes, most first: the people to make operators before turning Protect on */
+  wouldStopBy?: { actor: string; count: number }[];
 }
 
-/** PUT guard/mode: raising applies at once; leaving Protect waits for a second person. */
+/** PUT guard/mode: raising applies at once; leaving Protect waits for a second person. Protect is refused (400 with a
+ * message) while nobody but the caller could approve. */
 export interface GuardModeChange {
   mode: GuardMode;
   comment?: string;
 }
 
-/** PUT guard/operators: removing applies at once; adding (but the first operators) waits for a second person. */
+/** PUT guard/operators: removing applies at once; adding applies at once in Off and Observe, and waits for a second
+ * person in Protect. */
 export interface GuardOperatorsChange {
   add?: string[];
   remove?: string[];
   comment?: string;
 }
 
-/** POST guard/access: access for operators to groups of risky changes. */
+/** POST guard/access: access for operators to every risky change, for a while. */
 export interface GuardAccessGive {
   users: string[];
-  groups: GuardAccessGroup[];
   hours: number;
   reason: string;
   /** an operator opens access for themself alone, for at most an hour, without a second person */
@@ -538,14 +541,6 @@ export interface GuardEmergencyResult {
   accessRevoked: number;
   requestsRejected: number;
   signedOut: number;
-}
-
-/** The answer of a platform settings save: saved, sent for approval by Security Guard, or refused. */
-export interface SettingsSaveResult {
-  ok: boolean;
-  /** Security Guard stopped the save and created this request (GR-xxxx) */
-  requestNumber?: string;
-  message?: string;
 }
 
 export interface GuardEventSearch {
@@ -611,7 +606,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
       const problem = JSON.parse(text) as { message?: string; detail?: string; requestNumber?: string };
       message = problem.message ?? problem.detail ?? text;
       // Security Guard's 403 already is one sentence written for people ("Request GR-0007 is waiting…"): keep it whole
-      guarded = !!problem.requestNumber;
+      // a 400 with a message is a sentence the module wrote for people (e.g. "Name an approver first: …"): keep it whole too
+      guarded = !!problem.requestNumber || (response.status === 400 && typeof problem.message === "string");
     } catch {
       // not JSON
     }
@@ -636,38 +632,31 @@ function withGuardKeys(status: GuardStatus): GuardStatus {
   return { ...status, lastWeek: pascalKeys(status.lastWeek as Record<string, number>) as GuardStatus["lastWeek"] };
 }
 
-/** Saves platform settings (POST /api/platform/settings). Never throws for a 4xx: Security Guard answers 403 with
- * requestNumber when the change went to a second person, or with a message when it refused it. */
-async function saveSettings(entries: { name: string; value: string }[]): Promise<SettingsSaveResult> {
-  let response: Response;
+/** A Backoffice account as the platform's user search returns it (only the fields the Guard screen uses). */
+export interface BackofficeUser {
+  id: string;
+  userName: string;
+  email?: string;
+}
+
+/** Backoffice accounts by keyword (POST /api/platform/security/users/search), to pick operators from; customers are left
+ * out. Undefined when the list can't be read (no platform:security:query permission): the screen then asks for a typed
+ * user name. */
+async function backofficeUsers(keyword?: string, take = 50): Promise<BackofficeUser[] | undefined> {
   try {
-    response = await fetch("/api/platform/settings", {
+    const response = await fetch("/api/platform/security/users/search", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(entries),
+      body: JSON.stringify({ keyword: keyword?.trim() || undefined, skip: 0, take }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch (error) {
-    return { ok: false, message: (error as Error).name === "TimeoutError" ? "The platform didn't answer in 30 seconds. Try again." : (error as Error).message };
-  }
-  if (response.ok) {
-    changeListeners.notify();
-    return { ok: true };
-  }
-  const text = await response.text().catch(() => "");
-  let problem: { message?: string; detail?: string; title?: string; requestNumber?: string } = {};
-  try {
-    problem = JSON.parse(text);
+    if (!response.ok) return undefined;
+    const result = (await response.json()) as { results?: (BackofficeUser & { userType?: string })[]; users?: (BackofficeUser & { userType?: string })[] };
+    return (result.results ?? result.users ?? []).filter((u) => !!u?.userName && String(u.userType ?? "").toLowerCase() !== "customer");
   } catch {
-    // not JSON
+    return undefined;
   }
-  if (problem.requestNumber) {
-    changeListeners.notify();
-    return { ok: false, requestNumber: problem.requestNumber, message: problem.message ?? problem.detail };
-  }
-  const message = problem.message ?? problem.detail ?? problem.title ?? text;
-  return { ok: false, message: message ? readableError(message) : `${response.status} ${response.statusText}` };
 }
 
 function withEnumKeys(assessment: Assessment): Assessment {
@@ -737,19 +726,20 @@ export const api = {
   guardStatus: async () => withGuardKeys(await request<GuardStatus>("GET", "/guard/status")),
   /** raising applies at once; leaving Protect returns the status with pendingModeRequest set (waits for another person) */
   setGuardMode: async (change: GuardModeChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/mode", change)),
-  /** removing applies at once; adding (but the first operators) returns the status with pendingOperatorRequest set */
+  /** removing applies at once; adding applies at once outside Protect, in Protect it returns the status with pendingOperatorRequest set */
   setGuardOperators: async (change: GuardOperatorsChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/operators", change)),
   /** the access request: Approved when it runs now, Pending when it waits for another person */
   giveGuardAccess: (access: GuardAccessGive) => request<GuardRequest>("POST", "/guard/access", access),
   revokeGuardAccess: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/access/${id}/revoke`, { comment }),
   /** revokes all access, rejects access requests and signs out every backoffice user but the caller */
   guardEmergencyStop: (comment?: string) => request<GuardEmergencyResult>("POST", "/guard/emergency", { comment }),
-  /** platform settings, e.g. SecurityPosture.Guard.TrustedClients; see SettingsSaveResult */
-  saveSettings,
   guardEvents: (criteria: GuardEventSearch) => request<SearchResult<GuardEvent>>("POST", "/guard/events/search", criteria),
   guardRequests: (criteria: GuardRequestSearch = {}) => request<SearchResult<GuardRequest>>("POST", "/guard/requests/search", { take: 50, ...criteria }),
   guardRequest: (id: string) => request<GuardRequest>("GET", `/guard/requests/${id}`),
   approveGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/approve`, { comment }),
   rejectGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/reject`, { comment }),
-  guardRules: () => request<GuardRule[]>("GET", "/guard/rules"),
+  /** the requester takes back their own pending request; it becomes Revoked */
+  withdrawGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/withdraw`, { comment }),
+  /** Backoffice accounts to pick operators from; undefined when the list can't be read */
+  backofficeUsers,
 };

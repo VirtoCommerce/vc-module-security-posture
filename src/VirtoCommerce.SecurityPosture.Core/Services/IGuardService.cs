@@ -25,8 +25,8 @@ public interface IGuardService
     Task<GuardStatus> SetModeAsync(GuardModeRequest request, string actor);
 
     /// <summary>
-    /// Removing operators applies at once and takes them out of every access. Adding operators waits for another person,
-    /// except the first ones (an empty list).
+    /// Removing operators applies at once and takes them out of every access. Adding operators applies at once outside
+    /// Protect (nothing is protected yet); in Protect it always waits for another person.
     /// </summary>
     Task<GuardStatus> SetOperatorsAsync(GuardOperatorsRequest request, string actor);
 
@@ -53,6 +53,9 @@ public interface IGuardService
     /// </summary>
     Task<GuardRequest> ApproveAsync(string requestId, string approver, string comment);
     Task<GuardRequest> RejectAsync(string requestId, string approver, string comment);
+
+    /// <summary>The requester takes back a pending request of their own.</summary>
+    Task<GuardRequest> WithdrawAsync(string requestId, string actor, string comment);
 
     /// <summary>The active guard rules (built-in pack and active packs with a `guards:` section).</summary>
     Task<IList<GuardRule>> GetRulesAsync();

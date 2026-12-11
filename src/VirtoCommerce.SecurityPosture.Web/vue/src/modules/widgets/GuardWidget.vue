@@ -69,7 +69,9 @@ const situation = computed<{ tone: "danger" | "warn" | "ok"; text: string; count
   const s = status.value;
   if (!s) return { tone: "ok", text: "" };
   if (s.activeAccess.some((a) => a.emergency)) return { tone: "danger", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_EMERGENCY") };
-  if (s.pendingRequests) return { tone: "warn", count: s.pendingRequests, text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_WAITING", {}, s.pendingRequests), approvals: true };
+  // only other people's requests are something to decide; the user's own ones wait for someone else
+  const toDecide = Math.max(0, s.pendingRequests - (s.pendingMine ?? 0));
+  if (toDecide) return { tone: "warn", count: toDecide, text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_WAITING", {}, toDecide), approvals: true };
   if (mode.value === "Protect" && !s.operators.length) return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_NO_OPERATORS") };
   if (mode.value === "Off") return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_OFF") };
   if (mode.value === "Observe") return { tone: "warn", text: t("SECURITY_POSTURE.WIDGET.GUARD_NOW_OBSERVE") };

@@ -117,12 +117,21 @@
                 {{ requestExpires(g) }}
               </p>
 
-              <p
+              <div
                 v-if="sameUser(g.requestedBy, user?.userName)"
-                class="sp-note"
+                class="sp-gr__mine"
               >
-                {{ t("SECURITY_POSTURE.APPROVALS.GUARD_SELF") }}
-              </p>
+                <p class="sp-note">{{ t("SECURITY_POSTURE.APPROVALS.GUARD_SELF") }}</p>
+                <VcButton
+                  variant="outline"
+                  size="sm"
+                  icon="lucide-undo-2"
+                  :loading="busyId === g.id"
+                  :disabled="!!busyId"
+                  @click="withdrawGuard(g)"
+                  >{{ t("SECURITY_POSTURE.APPROVALS.WITHDRAW") }}</VcButton
+                >
+              </div>
               <div
                 v-else-if="canApprove"
                 class="sp-actions"
@@ -322,12 +331,12 @@
 </template>
 
 <script setup lang="ts">
-import { notification, useBlade, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
+import { notification, useBlade, usePermissions, usePopup, useUser, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
 import { api, GUARD_MODE_REQUEST, type ChangeRequest, type GuardRequest, type RiskAcceptance } from "../api";
 import { changeVariant, daysUntil, evidenceLabel, evidenceValue, formatDate, formatDateTime, relative, severityVariant, STATE_LABELS } from "../format";
-import { accessOf, groupsLabel, operatorsAdded, requestSummary, sameUser } from "../guard-format";
+import { accessOf, operatorsAdded, requestSummary, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -336,6 +345,7 @@ defineBlade({ url: "/security-approvals", name: "SecurityPostureApprovals", isWo
 const { openBlade } = useBlade();
 const { hasAccess } = usePermissions();
 const { user } = useUser();
+const { showConfirmation } = usePopup();
 
 const changes = ref<ChangeRequest[]>([]);
 const risks = ref<RiskAcceptance[]>([]);
@@ -375,7 +385,8 @@ const fieldLabel = (key: string) => {
 const show = (v: unknown) => (v === "" || v === null || v === undefined ? "—" : evidenceValue(v));
 /** what changes: a list gets "+ added" and "− removed", a value "before → after" */
 function guardDiff(g: GuardRequest) {
-  if (g.kind === "access") return accessDiff(g);
+  // access: the heading already says who and for how long ("Access for alice for 4 h"); the reason follows it
+  if (g.kind === "access") return [];
   if (g.kind === "operators") return [{ key: "add", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ADD_OPERATORS"), to: operatorsAdded(g).join(", ") || "—" }];
   if (g.kind === GUARD_MODE_REQUEST) return [];
   const before = (g.old ?? {}) as Record<string, unknown>;
@@ -397,16 +408,6 @@ function guardDiff(g: GuardRequest) {
   return rows;
 }
 
-/** access: who, for what, how long */
-function accessDiff(g: GuardRequest) {
-  const access = accessOf(g);
-  const rows: { key: string; label: string; from?: string; to: string }[] = [
-    { key: "users", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_WHO"), to: access.users.join(", ") || g.requestedBy },
-    { key: "groups", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_WHAT"), to: groupsLabel(access.groups) },
-  ];
-  if (access.hours) rows.push({ key: "hours", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ACCESS_HOURS"), to: t("SECURITY_POSTURE.APPROVALS.GUARD_HOURS", { hours: access.hours }) });
-  return rows;
-}
 
 function requestExpires(g: GuardRequest) {
   const days = daysUntil(g.expiresDate);
@@ -519,6 +520,12 @@ function guardApproved(request: GuardRequest): string {
 }
 const approveGuard = (g: GuardRequest) => decide(g.id, () => api.approveGuardRequest(g.id), (_, result) => guardApproved(result as GuardRequest));
 const rejectGuard = (id: string) => decide(id, () => api.rejectGuardRequest(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
+
+/** the requester takes back their own waiting request */
+async function withdrawGuard(g: GuardRequest) {
+  if (!(await showConfirmation(t("SECURITY_POSTURE.APPROVALS.WITHDRAW_CONFIRM", { number: g.number })))) return;
+  await decide(g.id, () => api.withdrawGuardRequest(g.id), () => t("SECURITY_POSTURE.APPROVALS.WITHDRAWN", { number: g.number }));
+}
 
 function openGuard() {
   openBlade({ name: "SecurityPostureGuard", isWorkspace: true });
@@ -641,6 +648,19 @@ useRefreshOnReturn(load);
     .sp-note {
       flex: 1 1 240px;
       min-width: 0;
+    }
+  }
+
+  // your own request: the note, then Withdraw at the end of the row
+  &__mine {
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+
+    > * {
+      margin: 0;
     }
   }
 
