@@ -1,0 +1,201 @@
+[
+  {
+    "id": "fresh-install",
+    "title": "Fresh production install",
+    "description": "A new Production installation with the appsettings.json defaults: Swagger open, 8-character passwords, the seeded admin still on its demo password, no MFA.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T1", "T2", "T10"],
+    "facts": {
+      "installation": { "environment": "Production", "allowedHosts": "*" },
+      "configuration": { "swaggerEnabled": true, "graphQLPlaygroundEnabled": true, "crudMaxResultWindow": 2147483647, "refreshProbingFolderOnStart": true },
+      "endpoints": { "docs": { "status": 200, "probed": true } },
+      "identity": {
+        "passwordLoginEnabled": true,
+        "password": { "requiredLength": 8, "requireDigit": false, "history": 0 },
+        "lockout": { "maxFailedAttempts": 5, "durationMinutes": 15 },
+        "seededAdmin": { "exists": true, "passwordChanged": false },
+        "administratorCount": 6
+      },
+      "sessions": { "cookieIdleMinutes": 60, "slidingExpiration": true },
+      "settings": { "global": { "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 30, "MultiFactorAuthentication.Enabled": false } },
+      "oauth": { "clientIdMetadataDocuments": { "enabled": true, "allowedHosts": [] } }
+    },
+    "steps": [
+      { "taskId": "T1", "title": "Is anything new or critical?", "uiPath": ["Open Security"], "mcpPath": ["get_posture_summary"], "prompt": "What is our security posture today?" },
+      { "taskId": "T2", "title": "Triage the seeded admin finding and assign it", "uiPath": ["Open Security", "Open the Critical finding", "Assign to me"], "mcpPath": ["list_findings", "get_finding", "assign_finding"], "prompt": "Show me the critical findings and assign the admin one to me." },
+      { "taskId": "T10", "title": "Weekly brief for the CIO", "uiPath": ["Open Security", "Open Compliance"], "mcpPath": ["get_posture_summary", "list_findings", "get_compliance_coverage"], "prompt": "Write a five-line security brief for the CIO." }
+    ]
+  },
+  {
+    "id": "post-deploy-regression",
+    "title": "Regression after a deployment",
+    "description": "A hardened installation; a deployment turned MFA off and opened Swagger again. Two findings come back as Regressed.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T1", "T6", "T3", "T4"],
+    "baseline": {
+      "installation": { "environment": "Production", "allowedHosts": "admin.northwind.example;api.northwind.example" },
+      "configuration": { "swaggerEnabled": false, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "refreshProbingFolderOnStart": false },
+      "endpoints": { "docs": { "status": 404, "probed": true } },
+      "identity": {
+        "passwordLoginEnabled": true,
+        "password": { "requiredLength": 12, "requireDigit": true, "history": 4 },
+        "lockout": { "maxFailedAttempts": 5, "durationMinutes": 30 },
+        "seededAdmin": { "exists": false, "passwordChanged": true },
+        "administratorCount": 3
+      },
+      "sessions": { "cookieIdleMinutes": 15, "slidingExpiration": true },
+      "settings": { "global": { "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 365, "MultiFactorAuthentication.Enabled": true } },
+      "oauth": { "clientIdMetadataDocuments": { "enabled": true, "allowedHosts": ["claude.ai"] } },
+      "apiKeys": [],
+      "oauthApps": []
+    },
+    "facts": {
+      "installation": { "environment": "Production", "allowedHosts": "admin.northwind.example;api.northwind.example" },
+      "configuration": { "swaggerEnabled": true, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "refreshProbingFolderOnStart": false },
+      "endpoints": { "docs": { "status": 200, "probed": true } },
+      "identity": {
+        "passwordLoginEnabled": true,
+        "password": { "requiredLength": 12, "requireDigit": true, "history": 4 },
+        "lockout": { "maxFailedAttempts": 5, "durationMinutes": 30 },
+        "seededAdmin": { "exists": false, "passwordChanged": true },
+        "administratorCount": 3
+      },
+      "sessions": { "cookieIdleMinutes": 15, "slidingExpiration": true },
+      "settings": { "global": { "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 365, "MultiFactorAuthentication.Enabled": false } },
+      "oauth": { "clientIdMetadataDocuments": { "enabled": true, "allowedHosts": ["claude.ai"] } },
+      "apiKeys": [],
+      "oauthApps": []
+    },
+    "steps": [
+      { "taskId": "T1", "title": "Notice the regression", "uiPath": ["Open Security"], "mcpPath": ["get_posture_summary"], "prompt": "Did anything regress since yesterday?" },
+      { "taskId": "T6", "title": "What changed, when and who", "uiPath": ["Open Security", "Open the Regressed finding", "Read the history"], "mcpPath": ["compare_assessments", "get_finding"], "prompt": "Why did MFA regress, and when?" },
+      { "taskId": "T3", "title": "Request the MFA fix", "uiPath": ["Open the finding", "Request fix", "Submit"], "mcpPath": ["propose_remediation"], "prompt": "Request the fix for the MFA finding." },
+      { "taskId": "T4", "title": "Approve the change (second person)", "uiPath": ["Open Security", "Open Approvals", "Approve"], "mcpPath": [], "prompt": "" }
+    ]
+  },
+  {
+    "id": "advisory-published",
+    "title": "Virto advisory for an installed module",
+    "description": "Virto published an advisory for the Catalog module; this installation runs an affected version, and the advisory is exploited in the wild.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T1", "T2", "T7"],
+    "facts": {
+      "installation": { "environment": "Production" },
+      "packages": [
+        { "name": "VirtoCommerce.Catalog.Core", "version": "3.1006.0", "module": "VirtoCommerce.Catalog" },
+        { "name": "VirtoCommerce.Catalog.Data", "version": "3.1006.0", "module": "VirtoCommerce.Catalog" },
+        { "name": "SixLabors.ImageSharp", "version": "3.1.5", "module": "VirtoCommerce.Catalog" }
+      ],
+      "_advisories": [
+        {
+          "id": "VCSA-2026-EXAMPLE-0001",
+          "summary": "EXAMPLE: anonymous access to a catalog export endpoint",
+          "packageName": "VirtoCommerce.Catalog.Core",
+          "introduced": "3.800.0",
+          "fixed": "3.1010.0",
+          "severity": "Critical",
+          "exploited": true
+        }
+      ]
+    },
+    "steps": [
+      { "taskId": "T1", "title": "See the new advisory", "uiPath": ["Open Security"], "mcpPath": ["get_posture_summary"], "prompt": "Does any Virto advisory affect us?" },
+      { "taskId": "T2", "title": "Triage it and assign the platform team", "uiPath": ["Open Security", "Open the advisory finding", "Assign"], "mcpPath": ["list_findings", "get_finding", "assign_finding"], "prompt": "Explain the catalog advisory and assign it to the platform team, due Friday." }
+    ]
+  },
+  {
+    "id": "stale-integrations",
+    "title": "Stale integrations",
+    "description": "Two API keys are old or unused, and the ERP integration's OAuth app gets Administrator rights through client_credentials.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T2", "T3", "T4", "T5"],
+    "facts": {
+      "installation": { "environment": "Production" },
+      "apiKeys": [
+        { "id": "emu-key-erp", "name": "erp-sync key", "userName": "erp-sync", "ageDays": 420, "daysSinceLastUse": 1, "ownerIsAdministrator": true },
+        { "id": "emu-key-pim", "name": "pim key", "userName": "pim", "ageDays": 60, "daysSinceLastUse": 2, "ownerIsAdministrator": false },
+        { "id": "emu-key-old", "name": "legacy-feed key", "userName": "legacy-feed", "ageDays": 700, "daysSinceLastUse": 210, "ownerIsAdministrator": false }
+      ],
+      "oauthApps": [
+        { "id": "erp-sync", "name": "ERP sync", "grantTypes": ["client_credentials"], "isAdministrator": true, "requirePkce": false },
+        { "id": "claude-code", "name": "Claude Code", "grantTypes": ["authorization_code", "refresh_token"], "isAdministrator": false, "requirePkce": true }
+      ]
+    },
+    "steps": [
+      { "taskId": "T2", "title": "Triage the API key findings", "uiPath": ["Open Security", "Open API & integrations", "Open the finding"], "mcpPath": ["list_findings", "get_finding"], "prompt": "Which integrations are risky?" },
+      { "taskId": "T3", "title": "Deactivate the unused key", "uiPath": ["Open the finding", "Request fix", "Submit"], "mcpPath": ["propose_remediation"], "prompt": "Deactivate the legacy feed key." },
+      { "taskId": "T5", "title": "Accept the ERP app risk for 30 days", "uiPath": ["Open the finding", "Accept risk", "Pick date", "Submit"], "mcpPath": ["request_risk_acceptance"], "prompt": "Accept the ERP sync risk for 30 days; the vendor fixes it next month." }
+    ]
+  },
+  {
+    "id": "outdated-platform",
+    "title": "Platform two Stable releases behind",
+    "description": "Production runs 3.1007.20 (Stable 14) while Stable 16 (3.1076.28) is out: Stable 14 no longer gets hotfixes.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T1", "T2"],
+    "facts": {
+      "installation": { "environment": "Production", "platformVersion": "3.1007.20" },
+      "platformRelease": [
+        {
+          "id": "platform", "name": "Stable 16 (3.1076.28)", "version": "3.1007.20", "channel": "stable", "stable": 14,
+          "latestStable": 16, "latestStableVersion": "3.1076.28", "nearestStable": 15, "behind": 2,
+          "latestBuild": "3.1007.35", "missingHotfix": false
+        }
+      ]
+    },
+    "steps": [
+      { "taskId": "T1", "title": "Is anything new or critical?", "uiPath": ["Open Security"], "mcpPath": ["get_posture_summary"], "prompt": "Is our platform version still supported?" },
+      { "taskId": "T2", "title": "Plan the platform update", "uiPath": ["Open the finding", "Read the guidance"], "mcpPath": ["get_finding"], "prompt": "Which version should we update the platform to?" }
+    ]
+  },
+  {
+    "id": "agents-unchecked",
+    "title": "AI agents without guard rails",
+    "description": "Self-registration of AI clients is open to any host, and an MCP tool that deletes promotions runs without approval.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T2", "T3"],
+    "facts": {
+      "installation": { "environment": "Production" },
+      "oauth": { "clientIdMetadataDocuments": { "enabled": true, "allowedHosts": [] } },
+      "mcp": {
+        "installed": true,
+        "tools": [
+          { "name": "search_products", "readOnly": true, "requiresApproval": false, "enabled": true },
+          { "name": "update_price", "readOnly": false, "requiresApproval": true, "enabled": true },
+          { "name": "delete_promotion", "readOnly": false, "requiresApproval": false, "enabled": true }
+        ]
+      }
+    },
+    "steps": [
+      { "taskId": "T2", "title": "See which agent risks exist", "uiPath": ["Open Security", "Open AI agents (category)", "Open the finding"], "mcpPath": ["list_findings", "get_finding"], "prompt": "Are our AI agents safe?" }
+    ]
+  },
+  {
+    "id": "audit-week",
+    "title": "Audit week",
+    "description": "A hardened installation preparing for the PCI DSS assessor: export evidence and brief the CIO.",
+    "persona": "Elena Novak, security officer",
+    "tasks": ["T8", "T10"],
+    "facts": {
+      "installation": { "environment": "Production", "allowedHosts": "admin.northwind.example" },
+      "configuration": { "swaggerEnabled": false, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "refreshProbingFolderOnStart": false },
+      "endpoints": { "docs": { "status": 404, "probed": true } },
+      "identity": {
+        "passwordLoginEnabled": true,
+        "password": { "requiredLength": 12, "requireDigit": true, "history": 4 },
+        "lockout": { "maxFailedAttempts": 5, "durationMinutes": 30 },
+        "seededAdmin": { "exists": false, "passwordChanged": true },
+        "administratorCount": 2
+      },
+      "sessions": { "cookieIdleMinutes": 15, "slidingExpiration": true },
+      "settings": { "global": { "VirtoCommerce.Platform.Security.SignInLogRetentionDays": 365, "MultiFactorAuthentication.Enabled": true } },
+      "oauth": { "clientIdMetadataDocuments": { "enabled": true, "allowedHosts": ["claude.ai"] } },
+      "apiKeys": [ { "id": "emu-key-pim", "name": "pim key", "userName": "pim", "ageDays": 60, "daysSinceLastUse": 2, "ownerIsAdministrator": false } ],
+      "oauthApps": []
+    },
+    "steps": [
+      { "taskId": "T8", "title": "Export PCI DSS evidence", "uiPath": ["Open Security", "Open Compliance", "Export evidence"], "mcpPath": ["export_evidence_pack"], "prompt": "Prepare the PCI DSS evidence pack for this quarter." },
+      { "taskId": "T10", "title": "Brief the CIO", "uiPath": ["Open Security", "Open Compliance"], "mcpPath": ["get_posture_summary", "get_compliance_coverage"], "prompt": "Summarize our audit readiness in five lines." }
+    ]
+  }
+]

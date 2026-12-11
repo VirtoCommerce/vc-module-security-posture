@@ -1,0 +1,140 @@
+# Configuration
+
+## Settings
+
+All settings are global and live in **Settings › Security Posture**.
+
+### General
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `SecurityPosture.Enabled` | Boolean | `true` | When `false`, the scheduled assessment and the change watch do nothing. Start-up assessments, assessments after platform events, manual runs and the screens are not affected. |
+| `SecurityPosture.ScheduledAssessment.Enabled` | Boolean | `true` | Turns the recurring job `SecurityPosture.ScheduledAssessment` on or off. |
+| `SecurityPosture.ScheduledAssessment.Cron` | Text | `0 3 * * *` | Schedule of the scheduled assessment, cron in UTC. One scheduled run per day is stored; a second run on the same day is skipped. |
+| `SecurityPosture.ChangeWatch.Minutes` | Integer | `10` | Registered but not read in this version. The change watch runs every 10 minutes. |
+| `SecurityPosture.ScoreTarget` | Integer | `85` | Target score shown on the overview and returned by `get_posture_summary`. |
+| `SecurityPosture.PreviewFeatures` | Boolean | `false` | Shows features still being shaped: My findings, owners and due dates on findings, and temporary approvers. While it is off, temporary approver grants don't count and none can be given. |
+| `SecurityPosture.RetentionDays` | Integer | `395` | The maintenance job deletes assessments and timing events older than this. Values below 30 are treated as 30. Findings, change requests, risk acceptances and evidence packs are kept. |
+
+### Rules
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `SecurityPosture.Rules.FeedCheck.Enabled` | Boolean | `true` | Turns the recurring job `SecurityPosture.FeedCheck` on or off. |
+| `SecurityPosture.Rules.FeedCheck.Cron` | Text | `0 * * * *` | When enabled sources are checked, cron in UTC. |
+
+### Emulator
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `SecurityPosture.Emulator.Enabled` | Boolean | `false` | Allows emulator scenarios. Starting a scenario (`POST /emulator/scenarios/{id}/activate`) sets it to `true`. |
+| `SecurityPosture.Emulator.ActiveScenario` | Text | empty | Id of the running scenario. While it is set (and the emulator is enabled), every assessment and screen uses the scenario's facts. Stopping the scenario clears it. |
+
+See [Lab and demo](lab-and-demo.md).
+
+### Guard
+
+Change the mode on the Guard screen or through `PUT api/security-posture/guard/mode`, not here: the settings API refuses it, so leaving Protect keeps needing another person. Temporary operators are made on the Guard screen too. See [Security Guard](security-guard.md).
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `SecurityPosture.Guard.Mode` | Text | `Observe` | `Off`, `Observe` or `Protect`. A new installation starts in Observe; turn Protect on when the setup is done ([Getting started › 3](getting-started.md#3-set-up-security-guard)). |
+| `SecurityPosture.Guard.TrustedClients` | Text | empty | Comma-separated OAuth client ids of integrations let through (recorded with reason `trusted client`). |
+| `SecurityPosture.Guard.SignInPerMinute` | Integer | `10` | Protect: password sign-in attempts per IP address per minute. |
+| `SecurityPosture.Guard.SecurityApiPerMinute` | Integer | `60` | Protect: changes to users, roles, API keys and applications per user per minute. |
+
+### Configuration keys
+
+| Key | Default | What it does |
+|---|---|---|
+| `ConnectionStrings:VirtoCommerce.SecurityPosture` | `ConnectionStrings:VirtoCommerce` | Database of the module |
+| `SecurityPosture:SelfUrl` | the first address the server listens on | Base URL for the endpoint probe (`/docs/index.html`, `/ui/playground`, `/health`) |
+| `SecurityPosture:StableReleasesUrl` | `https://raw.githubusercontent.com/VirtoCommerce/vc-modules/master/bundles/stable.json` | The list of Stable releases (the one `vc-build update` reads) for the platform release controls `VC-SC-003`..`005`. Read at most every 12 hours; point an installation without internet access at a mirror. Without the list those controls check nothing |
+| `SecurityPosture:Guard:Operators` | empty | Permanent operators of Security Guard: Backoffice user names who make risky changes in Protect at any time. An array in `appsettings.json` (`"SecurityPosture": { "Guard": { "Operators": ["admin"] } }`), a comma-separated string, or environment variables (`SecurityPosture__Guard__Operators__0=admin`). Read-only on the Guard screen; a change needs access to the server and a restart. It is not a platform setting. |
+
+## Jobs
+
+| Job id | Schedule | What it does |
+|---|---|---|
+| `SecurityPosture.ScheduledAssessment` | `SecurityPosture.ScheduledAssessment.Cron` | Full assessment with trigger `schedule` |
+| `SecurityPosture.ChangeWatch` | every 10 minutes, fixed | Collects facts and assesses only when their hash differs from the last assessment |
+| `SecurityPosture.FeedCheck` | `SecurityPosture.Rules.FeedCheck.Cron` | Checks every enabled source except **Custom rules** |
+| `SecurityPosture.Maintenance` | `30 2 * * *`, fixed | Expires risk acceptances past their end date (the finding opens again), expires change requests pending for more than 7 days, expires guard requests pending for more than 7 days and temporary operator rights that ended, deletes history past `RetentionDays` |
+
+## When an assessment runs
+
+| Trigger | When |
+|---|---|
+| `startup` | Once per module version and day, after the platform has started |
+| `schedule` | The scheduled assessment |
+| `change` | The change watch saw new facts; a platform setting outside `SecurityPosture.*` changed; a user changed; a fix was applied or rolled back |
+| `manual` | **Scan now** or `POST /api/security-posture/assessments` |
+| `agent` | The MCP tool `run_assessment` |
+| `rule-pack` | A rule pack version was activated |
+| `emulator` | An emulator scenario started |
+
+Only one assessment runs at a time in a process; the others wait.
+
+## The change watch
+
+Some changes raise no platform event: roles, API keys, OAuth applications, installed modules, configuration after a deployment. The change watch covers them. Every 10 minutes it collects the facts, hashes them and compares the hash with the last assessment. When the hash differs, it runs an assessment.
+
+Platform jobs change settings often (the indexing job does so on every run), so many changes don't affect any control. A `change` assessment in which every control has the same outcome as the last stored run is not stored. The last run takes the new hash, so the watch does not ask again.
+
+Platform events (`ObjectSettingChangedEvent`, `UserChangedEvent`) also start an assessment. Several events within 30 seconds start one assessment; the change watch catches anything later.
+
+## Score
+
+Each evaluated control earns its points when every asset it checks passes:
+
+| Severity | Points |
+|---|---|
+| Critical | 10 |
+| High | 5 |
+| Medium | 2 |
+| Low | 1 |
+
+Score = earned points / possible points × 100, overall and per category. Controls that are not applicable or disabled don't count. With no evaluated control the score is 100. A control with severity `from-advisory` (`VC-SC-001`) counts as High unless the profile overrides it.
+
+## Profile
+
+The profile adapts the controls of the active packs to one installation without changing the packs, so it survives pack updates. The module has one default profile, **VC Recommended** (id `vc-recommended`), created on first use.
+
+Read it with `GET /api/security-posture/profile` (`security-posture:read`) and save it with `PUT /api/security-posture/profile` (`security-posture:manage`).
+
+| Field | What it does |
+|---|---|
+| `overrides[].controlId` | The control to change |
+| `overrides[].enabled` | `false` disables the control; its result is `Disabled` with the reason as detail |
+| `overrides[].severity` | `critical`, `high`, `medium` or `low`; used for the score and the severity of its findings |
+| `overrides[].parameters` | Values that replace the control's `parameters`, for example `{ "maxAgeDays": 180 }` for `VC-API-001` |
+| `overrides[].reason` | Why; shown with a disabled control |
+| `slaDays` | Days to fix per severity. Defaults: `Critical` 7, `High` 30, `Medium` 90, `Low` 180. Use these capitalized keys. |
+
+Example:
+
+```json
+{
+  "id": "vc-recommended",
+  "name": "VC Recommended",
+  "overrides": [
+    { "controlId": "VC-APP-010", "enabled": false, "reason": "Search window is limited by the hosting proxy" },
+    { "controlId": "VC-API-001", "severity": "high", "parameters": { "maxAgeDays": 180, "maxIdleDays": 30 } }
+  ],
+  "slaDays": { "Critical": 3, "High": 14, "Medium": 60, "Low": 180 }
+}
+```
+
+The due date of a finding is set when it opens or regresses; changing the SLA does not move existing due dates.
+
+`rules/profiles/vc-recommended-production.yaml` shows the planned YAML form of a profile. The module does not read that file; it stores the profile in the database.
+
+## Environments
+
+A control can apply to some environments only (`appliesTo.environments` in the pack). The module takes the environment from the ASP.NET Core host (`ASPNETCORE_ENVIRONMENT`); when it is not known, it assumes `Production`. Most hardening controls of the built-in pack apply to `Production` only: in `Development` or `Staging` they are reported as not applicable and don't count in the score.
+
+Set `ASPNETCORE_ENVIRONMENT` correctly on every environment, or a production installation is assessed with the wrong set of controls.
+
+## Facts and privacy
+
+Fact providers read configuration through an allowlist and never read secret values. For `SecureString` settings only whether a value is set is recorded. Evidence on a finding holds the fact values the rule reads. `GET /api/security-posture/facts` shows the whole snapshot. See [Authoring rules › Facts](authoring-rules.md#facts) for the list.

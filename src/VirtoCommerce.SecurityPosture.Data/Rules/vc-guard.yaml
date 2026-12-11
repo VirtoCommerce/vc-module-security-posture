@@ -1,0 +1,144 @@
+# VC Rule Pack: Security Guard rules built into Virto Commerce.
+# A guard rule is checked before a risky security operation runs. `when` is CEL over the operation context:
+#   op (operation name), actor (user name), client (OAuth client id), target (the object changed),
+#   old, new (maps; on create `old` has the same keys with empty values: "" / false / []).
+# `protect` says what a match does in Protect mode: `access` (default) lets the change through only for an operator with
+# active access to its group; `notify` only records it. In Observe every match is recorded.
+apiVersion: securityposture.virtocommerce.com/v1
+kind: RulePack
+metadata:
+  id: vc-guard
+  version: 2026.12.10
+  publisher: Virto Commerce
+  title: Virto Commerce Security Guard
+  requires:
+    module: ">=1.0.0"
+guards:
+
+  - id: VC-GUARD-001
+    title: "A customer account becomes a Backoffice account"
+    description: "Turning a storefront account into a Backoffice account is a common first step of an attack: the attacker registers in the store, then gets Backoffice access."
+    on: user.changing
+    severity: critical
+    when: >-
+      old.userType == "Customer" && new.userType != "Customer" && new.state != "Deleted"
+    protect: access
+
+  - id: VC-GUARD-002
+    title: The Administrator flag is set
+    description: "An administrator has every permission, including changing the security of the installation. Nobody should get it without a second person agreeing."
+    on: user.changing
+    severity: critical
+    when: >-
+      new.isAdministrator == true && old.isAdministrator != true && new.state != "Deleted"
+    protect: access
+
+  - id: VC-GUARD-003
+    title: A privileged role is assigned
+    description: "A role with security, module or settings permissions lets its holder change who can do what."
+    on: user.changing
+    severity: high
+    when: >-
+      new.state != "Deleted" && size(new.addedPrivilegedRoles) > 0
+    protect: access
+
+  - id: VC-GUARD-004
+    title: A privileged permission is added to a role
+    description: "Adding a security, module or settings permission to a role quietly gives more rights to everyone who has the role."
+    on: role.changing
+    severity: high
+    when: >-
+      new.state != "Deleted" && size(new.addedPrivilegedPermissions) > 0
+    protect: access
+
+  - id: VC-GUARD-005
+    title: Someone sets another user's password
+    description: "Whoever sets a password can sign in as that user. Resets for other people should be rare and visible."
+    on: user.password
+    severity: medium
+    when: >-
+      target != actor
+    protect: notify
+
+  - id: VC-GUARD-006
+    title: Two-factor sign-in or lockout is turned off for a user
+    description: "Without two-factor sign-in or lockout a stolen or guessed password is enough to take the account."
+    on: user.changing
+    severity: high
+    when: >-
+      new.state != "Deleted" &&
+      ((old.twoFactorEnabled == true && new.twoFactorEnabled == false) ||
+       (old.lockoutEnabled == true && new.lockoutEnabled == false))
+    protect: access
+
+  - id: VC-GUARD-007
+    title: "An active API key is saved for a privileged user"
+    description: "An API key acts as its user without a password or a second factor. For a privileged user, it works like an administrator password that never expires."
+    on: apikey.saving
+    severity: high
+    when: >-
+      new.isActive == true && new.ownerPrivileged == true
+    protect: access
+
+  - id: VC-GUARD-008
+    title: "An OAuth application gets the client_credentials grant"
+    description: "An application with the client_credentials grant signs in without a user and acts as an administrator."
+    on: oauthapp.saving
+    severity: critical
+    when: >-
+      "client_credentials" in new.grantTypes && !("client_credentials" in old.grantTypes)
+    protect: access
+
+  - id: VC-GUARD-009
+    title: "An OAuth application gets a new redirect URI"
+    description: "A new redirect URI can send sign-in codes and tokens to a site the attacker controls."
+    on: oauthapp.saving
+    severity: medium
+    when: >-
+      size(new.addedRedirectUris) > 0
+    protect: notify
+
+  - id: VC-GUARD-010
+    title: A module is installed, updated or removed
+    description: "A module runs with the full rights of the platform; installing a module means running new code on the server."
+    on: module.changing
+    severity: high
+    when: >-
+      true
+    protect: access
+
+  - id: VC-GUARD-011
+    title: A security setting changes
+    description: "Security settings (password rules, lockout, two-factor, sessions) protect every account at once."
+    on: setting.saving
+    severity: medium
+    when: >-
+      size(new.securityNames) > 0
+    protect: notify
+
+  - id: VC-GUARD-012
+    title: "Someone signs in as another user"
+    description: "Signing in as another user gives all of that user's rights; every use should be visible."
+    on: user.impersonating
+    severity: medium
+    when: >-
+      true
+    protect: notify
+
+  - id: VC-GUARD-013
+    title: "A Backoffice user is deleted"
+    description: "Deleting Backoffice users can lock the business out or remove the traces of who did what."
+    on: user.changing
+    severity: medium
+    when: >-
+      new.state == "Deleted" && old.userType != "Customer"
+    protect: notify
+
+  - id: VC-GUARD-014
+    title: Security Guard's own settings change
+    description: "Trusted integrations and Security Guard's limits decide who gets through; changing them is itself a way to gain more rights."
+    on: setting.saving
+    severity: critical
+    when: >-
+      size(new.guardNames) > 0
+    protect: access

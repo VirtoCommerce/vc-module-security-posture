@@ -1,0 +1,88 @@
+{
+  "permissions": {
+    "security-posture:access": "Ouvrir la section Sécurité",
+    "security-posture:read": "Consulter la posture de sécurité, les constats, la conformité et les règles",
+    "security-posture:assess": "Lancer une évaluation",
+    "security-posture:remediate": "Demander des correctifs et attribuer des constats",
+    "security-posture:approve": "Approuver ou rejeter des correctifs et des acceptations du risque",
+    "security-posture:accept-risk": "Demander une acceptation du risque",
+    "security-posture:evidence": "Créer et exporter des preuves de conformité",
+    "security-posture:manage": "Gérer les sources de règles, les packs de règles, le profil et le Labo"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture est activé",
+        "description": "Active ou désactive les évaluations automatiques : au démarrage, selon une planification, après des modifications de la plateforme et par la surveillance des changements. Les évaluations manuelles et les écrans de sécurité restent disponibles."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Évaluation planifiée",
+          "description": "Évalue l'installation selon une planification, en plus des évaluations après modification."
+        },
+        "Cron": {
+          "title": "Planification des évaluations (cron)",
+          "description": "Moment d'exécution de l'évaluation planifiée, sous forme d'expression cron en UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervalle de surveillance des changements (minutes)",
+          "description": "Fréquence à laquelle les paramètres, utilisateurs et clés API sont comparés à la dernière évaluation pour détecter les changements."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Score cible",
+        "description": "Le score que l'installation doit atteindre ; affiché dans la vue d'ensemble et dans le point hebdomadaire."
+      },
+      "RetentionDays": {
+        "title": "Conservation de l'historique (jours)",
+        "description": "Les évaluations et chronométrages du Labo plus anciens sont supprimés (30 jours minimum). Les constats et leur historique sont conservés pour les audits."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Vérifier les sources de règles",
+            "description": "Vérifie selon une planification les sources de règles et de vulnérabilités pour détecter de nouvelles versions de règles et de nouveaux avis."
+          },
+          "Cron": {
+            "title": "Planification de la vérification des sources de règles (cron)",
+            "description": "Moment de vérification des sources de règles et de vulnérabilités, sous forme d'expression cron en UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Émulateur du Labo",
+          "description": "Permet aux administrateurs de placer le module dans des scénarios émulés pour les tests et les démos. À laisser désactivé en production."
+        },
+        "ActiveScenario": {
+          "title": "Scénario d'émulation actif",
+          "description": "Le scénario que les écrans de sécurité affichent à la place des faits réels ; vide lorsqu'aucun scénario n'est en cours."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Mode de Guard",
+          "description": "Désactivé : rien n'est vérifié. Observer : les changements de sécurité risqués sont seulement enregistrés. Protéger : un changement risqué ne passe que pour un opérateur disposant d'un accès actif. À modifier sur l'écran Guard ; quitter Protéger nécessite l'approbation d'une autre personne."
+        },
+        "TrustedClients": {
+          "title": "Intégrations de confiance",
+          "description": "Identifiants de client OAuth séparés par des virgules d'intégrations, comme une synchronisation ERP, que Guard laisse passer. Chaque utilisation est enregistrée."
+        },
+        "SignInPerMinute": {
+          "title": "Tentatives de connexion par minute",
+          "description": "En mode Protéger : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Changements de sécurité par minute",
+          "description": "En mode Protéger : changements d'utilisateurs, de rôles, de clés d'API et d'applications autorisés par utilisateur et par minute."
+        }
+      },
+      "PreviewFeatures": {
+        "title": "Fonctionnalités en aperçu",
+        "description": "Affiche les fonctionnalités en cours de mise au point : Mes constats, responsables et échéances, approbateurs temporaires. Désactivé par défaut."
+      }
+    }
+  }
+}

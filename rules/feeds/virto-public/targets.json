@@ -1,0 +1,21 @@
+{
+  "signed": {
+    "_type": "targets",
+    "version": 1,
+    "expires": "2027-03-01T06:37:07Z",
+    "targets": {
+      "packs/vc-best-practices.yaml": {
+        "length": 16952,
+        "hashes": {
+          "sha256": "f15117f767f061faff5ad916ef0c7322603cc79b07f1963a35fd454ed9a02b0b"
+        }
+      },
+      "advisories/VCSA-2026-EXAMPLE-0001.json": {
+        "length": 897,
+        "hashes": {
+          "sha256": "869e5a4f6c09b233a9409def83bc7728baf7e2a10c11033d060efcd878172f43"
+        }
+      }
+    }
+  }
+}

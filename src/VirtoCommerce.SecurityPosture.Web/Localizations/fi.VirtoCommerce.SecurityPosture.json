@@ -1,0 +1,88 @@
+{
+  "permissions": {
+    "security-posture:access": "Avaa Tietoturva-osio",
+    "security-posture:read": "Näytä tietoturvan tila, havainnot, vaatimustenmukaisuus ja säännöt",
+    "security-posture:assess": "Suorita arviointi",
+    "security-posture:remediate": "Pyydä korjauksia ja nimeä havaintoja",
+    "security-posture:approve": "Hyväksy tai hylkää korjauksia ja riskin hyväksyntöjä",
+    "security-posture:accept-risk": "Pyydä riskin hyväksyntää",
+    "security-posture:evidence": "Luo ja vie vaatimustenmukaisuuden näyttöä",
+    "security-posture:manage": "Hallitse sääntölähteitä, sääntöpaketteja, profiilia ja Labia"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture on käytössä",
+        "description": "Ottaa automaattiset arvioinnit käyttöön tai pois käytöstä: käynnistyksen yhteydessä, ajastetusti, alustan muutosten jälkeen ja muutosvalvonnan kautta. Manuaaliset arvioinnit ja Tietoturva-näkymät pysyvät käytettävissä."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Ajastettu arviointi",
+          "description": "Arvioi asennuksen ajastetusti muutosten jälkeisten arviointien lisäksi."
+        },
+        "Cron": {
+          "title": "Arvioinnin ajastus (cron)",
+          "description": "Milloin ajastettu arviointi suoritetaan, cron-lausekkeena UTC-ajassa."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Muutosvalvonnan väli (minuuttia)",
+          "description": "Kuinka usein asetuksia, käyttäjiä ja API-avaimia verrataan viimeisimpään arviointiin muutosten havaitsemiseksi."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Tavoitepisteet",
+        "description": "Pistemäärä, joka asennuksen tulisi saavuttaa; näytetään yleiskatsauksessa ja viikkokatsauksessa."
+      },
+      "RetentionDays": {
+        "title": "Säilytä historia (päivää)",
+        "description": "Tätä vanhemmat arvioinnit ja Labin ajoitustiedot poistetaan (vähintään 30 päivää). Havainnot ja niiden historia säilytetään auditointeja varten."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Tarkista sääntölähteet",
+            "description": "Tarkistaa sääntölähteet ja haavoittuvuuslähteet ajastetusti uusien sääntöversioiden ja tietoturvatiedotteiden varalta."
+          },
+          "Cron": {
+            "title": "Sääntölähteiden tarkistuksen ajastus (cron)",
+            "description": "Milloin sääntölähteet ja haavoittuvuuslähteet tarkistetaan, cron-lausekkeena UTC-ajassa."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab-emulaattori",
+          "description": "Antaa ylläpitäjien asettaa moduulin emuloituihin skenaarioihin testejä ja esittelyjä varten. Pidä se pois päältä tuotannossa."
+        },
+        "ActiveScenario": {
+          "title": "Aktiivinen emulaattoriskenaario",
+          "description": "Skenaario, jonka Tietoturva-näkymät näyttävät todellisten tietojen sijaan; tyhjä, kun mikään skenaario ei ole käynnissä."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Guardin tila",
+          "description": "Pois: mitään ei tarkisteta. Seuranta: riskialttiit tietoturvamuutokset vain kirjataan. Suojaus: riskialtis muutos menee läpi vain operaattorilta, jolla on voimassa oleva pääsy. Muuta Guard-näkymässä; Suojaus-tilasta poistumisen hyväksyy toinen henkilö."
+        },
+        "TrustedClients": {
+          "title": "Luotetut integraatiot",
+          "description": "Pilkuilla erotetut integraatioiden OAuth-asiakastunnukset, kuten ERP-synkronointi, jotka Guard päästää läpi. Jokainen käyttö kirjataan."
+        },
+        "SignInPerMinute": {
+          "title": "Kirjautumisyrityksiä minuutissa",
+          "description": "Suojaus-tilassa: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Tietoturvamuutoksia minuutissa",
+          "description": "Suojaus-tilassa: sallitut käyttäjien, roolien, API-avainten ja sovellusten muutokset käyttäjää kohden minuutissa."
+        }
+      },
+      "PreviewFeatures": {
+        "title": "Esikatseluominaisuudet",
+        "description": "Näyttää vielä kehitteillä olevat ominaisuudet: Omat havainnot, vastuuhenkilöt ja määräajat, väliaikaiset hyväksyjät. Oletuksena pois."
+      }
+    }
+  }
+}

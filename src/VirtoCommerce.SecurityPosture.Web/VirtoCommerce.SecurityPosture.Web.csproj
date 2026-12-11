@@ -12,6 +12,13 @@
     <Content Remove="dist\**" />
     <EmbeddedResource Remove="dist\**" />
     <None Remove="dist\**" />
+    <!-- Admin Shell plugin: Vue sources in vue/, built into plugins/admin-shell/ -->
+    <Compile Remove="vue\**" />
+    <Content Remove="vue\**" />
+    <EmbeddedResource Remove="vue\**" />
+    <None Remove="vue\**" />
+    <Content Remove="plugins\**" />
+    <None Remove="plugins\**" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="Localizations\**">
@@ -19,10 +26,27 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
+    <!-- Optional dependency: used only when the Store module is installed. -->
+    <PackageReference Include="VirtoCommerce.StoreModule.Core" Version="3.1015.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Core\VirtoCommerce.SecurityPosture.Core.csproj" />
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Data\VirtoCommerce.SecurityPosture.Data.csproj" />
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Data.MySql\VirtoCommerce.SecurityPosture.Data.MySql.csproj" />
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Data.PostgreSql\VirtoCommerce.SecurityPosture.Data.PostgreSql.csproj" />
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Data.SqlServer\VirtoCommerce.SecurityPosture.Data.SqlServer.csproj" />
+    <ProjectReference Include="..\VirtoCommerce.SecurityPosture.MCP\VirtoCommerce.SecurityPosture.MCP.csproj" />
   </ItemGroup>
+  <Target Name="BuildAdminShellPlugin" BeforeTargets="Publish" Condition="'$(SkipAdminShellPlugin)' != 'true' AND Exists('$(MSBuildProjectDirectory)\vue\package.json')">
+    <Exec Command="corepack enable" ContinueOnError="true" />
+    <Exec Command="yarn install --immutable" WorkingDirectory="$(MSBuildProjectDirectory)\vue" />
+    <Exec Command="yarn type-check" WorkingDirectory="$(MSBuildProjectDirectory)\vue" />
+    <Exec Command="yarn build" WorkingDirectory="$(MSBuildProjectDirectory)\vue" />
+  </Target>
+  <Target Name="CopyAdminShellPluginOnPublish" AfterTargets="Publish" DependsOnTargets="BuildAdminShellPlugin" Condition="'$(SkipAdminShellPlugin)' != 'true'">
+    <ItemGroup>
+      <AdminShellPlugin Include="$(MSBuildProjectDirectory)\plugins\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AdminShellPlugin)" DestinationFiles="$(PublishDir)\..\plugins\%(RecursiveDir)%(Filename)%(Extension)" />
+  </Target>
 </Project>
