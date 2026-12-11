@@ -336,7 +336,7 @@ import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-
 import { computed, onMounted, ref } from "vue";
 import { api, GUARD_MODE_REQUEST, type ChangeRequest, type GuardRequest, type RiskAcceptance } from "../api";
 import { changeVariant, daysUntil, evidenceLabel, evidenceValue, formatDate, formatDateTime, relative, severityVariant, STATE_LABELS } from "../format";
-import { accessOf, operatorsAdded, requestSummary, sameUser } from "../guard-format";
+import { accessOf, requestSummary, sameUser } from "../guard-format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
@@ -365,14 +365,13 @@ const RISKS: Record<string, { key: string; tone: "danger" | "warning" | "info"; 
   "user.impersonating": { key: "RISK_IMPERSONATION", tone: "danger", rank: 0 },
   access: { key: "RISK_ACCESS", tone: "danger", rank: 0 },
   [GUARD_MODE_REQUEST]: { key: "RISK_MODE", tone: "danger", rank: 1 },
-  operators: { key: "RISK_OPERATORS", tone: "danger", rank: 1 },
   "apikey.saving": { key: "RISK_APIKEY", tone: "warning", rank: 2 },
   "oauthapp.saving": { key: "RISK_OAUTH", tone: "warning", rank: 2 },
   "setting.saving": { key: "RISK_SETTING", tone: "warning", rank: 3 },
   "module.changing": { key: "RISK_MODULE", tone: "warning", rank: 3 },
 };
 function guardRisk(g: GuardRequest) {
-  const risk = RISKS[g.kind === "access" || g.kind === GUARD_MODE_REQUEST || g.kind === "operators" ? g.kind : (g.operation ?? "")];
+  const risk = RISKS[g.kind === "access" || g.kind === GUARD_MODE_REQUEST ? g.kind : (g.operation ?? "")];
   return risk ? { label: t(`SECURITY_POSTURE.APPROVALS.${risk.key}`), tone: risk.tone, rank: risk.rank } : { label: t("SECURITY_POSTURE.APPROVALS.RISK_OTHER"), tone: "info" as const, rank: 4 };
 }
 
@@ -387,7 +386,6 @@ const show = (v: unknown) => (v === "" || v === null || v === undefined ? "—" 
 function guardDiff(g: GuardRequest) {
   // access: the heading already says who and for how long ("Access for alice for 4 h"); the reason follows it
   if (g.kind === "access") return [];
-  if (g.kind === "operators") return [{ key: "add", label: t("SECURITY_POSTURE.APPROVALS.GUARD_ADD_OPERATORS"), to: operatorsAdded(g).join(", ") || "—" }];
   if (g.kind === GUARD_MODE_REQUEST) return [];
   const before = (g.old ?? {}) as Record<string, unknown>;
   const after = (g.new ?? {}) as Record<string, unknown>;
@@ -427,7 +425,7 @@ const guardGroups = computed(() =>
     { key: "mine", title: t("SECURITY_POSTURE.APPROVALS.YOUR_REQUESTS"), items: pendingGuard.value.filter((g) => sameUser(g.requestedBy, user.value?.userName)) },
   ].filter((group) => group.items.length),
 );
-// approved access runs until it ends; approved mode and operators requests apply at once
+// approved access runs until it ends; an approved mode request applies at once
 const runningAccess = computed(() =>
   guard.value.filter((g) => g.state === "Approved" && g.kind === "access" && !!g.expiresDate && new Date(g.expiresDate).getTime() > Date.now()),
 );
@@ -515,7 +513,6 @@ const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => t(
 
 function guardApproved(request: GuardRequest): string {
   if (request.kind === GUARD_MODE_REQUEST) return t("SECURITY_POSTURE.APPROVALS.GUARD_MODE_APPROVED");
-  if (request.kind === "operators") return t("SECURITY_POSTURE.APPROVALS.GUARD_OPERATORS_APPROVED");
   return t("SECURITY_POSTURE.APPROVALS.GUARD_APPROVED", { users: accessOf(request).users.join(", ") || request.requestedBy, date: formatDateTime(request.expiresDate) });
 }
 const approveGuard = (g: GuardRequest) => decide(g.id, () => api.approveGuardRequest(g.id), (_, result) => guardApproved(result as GuardRequest));

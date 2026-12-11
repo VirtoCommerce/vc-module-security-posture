@@ -66,10 +66,6 @@
           "title": "Guard-läge",
           "description": "Av: inget kontrolleras. Övervaka: riskabla säkerhetsändringar registreras bara. Skydda: en riskabel ändring går bara igenom för en operatör med aktiv åtkomst. Ändras på Guard-skärmen; att lämna Skydda måste godkännas av en annan person."
         },
-        "Operators": {
-          "title": "Operatörer",
-          "description": "Kommaseparerade användarnamn som kan få åtkomst till riskabla ändringar i läget Skydda. Ändras på Guard-skärmen; att lägga till en operatör måste godkännas av en annan person."
-        },
         "TrustedClients": {
           "title": "Betrodda integrationer",
           "description": "Kommaseparerade OAuth-klient-id:n för integrationer, till exempel en ERP-synkronisering, som Guard släpper igenom. Varje användning registreras."

@@ -66,10 +66,6 @@
           "title": "Mode de Guard",
           "description": "Désactivé : rien n'est vérifié. Observer : les changements de sécurité risqués sont seulement enregistrés. Protéger : un changement risqué ne passe que pour un opérateur disposant d'un accès actif. À modifier sur l'écran Guard ; quitter Protéger nécessite l'approbation d'une autre personne."
         },
-        "Operators": {
-          "title": "Opérateurs",
-          "description": "Noms d'utilisateur séparés par des virgules qui peuvent obtenir un accès aux changements risqués en mode Protéger. À modifier sur l'écran Guard ; ajouter un opérateur nécessite l'approbation d'une autre personne."
-        },
         "TrustedClients": {
           "title": "Intégrations de confiance",
           "description": "Identifiants de client OAuth séparés par des virgules d'intégrations, comme une synchronisation ERP, que Guard laisse passer. Chaque utilisation est enregistrée."

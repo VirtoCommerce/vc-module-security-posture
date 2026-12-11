@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using GuardSettings = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Settings.Guard;
@@ -23,9 +24,15 @@ public class GuardConfig
         !string.IsNullOrEmpty(clientId) && TrustedClients.Contains(clientId, StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>Reads and writes the guard settings (Security Posture|Guard) through the platform settings manager.</summary>
-public class GuardSettingsStore(ISettingsManager settingsManager)
+/// <summary>
+/// Reads and writes the guard settings (Security Posture|Guard) through the platform settings manager. Permanent operators
+/// come from the configuration (appsettings or environment), so only someone who controls the server changes them.
+/// </summary>
+public class GuardSettingsStore(ISettingsManager settingsManager, IConfiguration configuration)
 {
+    /// <summary>"SecurityPosture:Guard:Operators": a JSON array of user names, or one comma-separated string.</summary>
+    public const string OperatorsConfigKey = "SecurityPosture:Guard:Operators";
+
     private static readonly char[] _listSeparators = [',', ';', '\n'];
 
     public async Task<GuardConfig> ReadAsync()
@@ -42,7 +49,7 @@ public class GuardSettingsStore(ISettingsManager settingsManager)
         return new GuardConfig
         {
             Mode = ParseMode(Value(GuardSettings.Mode)),
-            Operators = ToList(Value(GuardSettings.Operators)),
+            Operators = ReadOperators(configuration),
             TrustedClients = ToList(Value(GuardSettings.TrustedClients)),
         };
     }
@@ -61,11 +68,16 @@ public class GuardSettingsStore(ISettingsManager settingsManager)
         await settingsManager.SaveObjectSettingsAsync([entry]);
     }
 
-    public async Task WriteOperatorsAsync(IEnumerable<string> operators)
+    /// <summary>The permanent operators the configuration names, as an array or a comma-separated string.</summary>
+    public static IList<string> ReadOperators(IConfiguration configuration)
     {
-        var entry = await settingsManager.GetObjectSettingAsync(GuardSettings.Operators.Name);
-        entry.Value = string.Join(",", (operators ?? []).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase));
-        await settingsManager.SaveObjectSettingsAsync([entry]);
+        var section = configuration?.GetSection(OperatorsConfigKey);
+        if (section is null)
+        {
+            return [];
+        }
+        var values = section.Value is not null ? [section.Value] : section.GetChildren().Select(x => x.Value);
+        return ToList(string.Join(",", values.Where(x => !string.IsNullOrWhiteSpace(x))));
     }
 
     internal static IList<string> ToList(object value) =>

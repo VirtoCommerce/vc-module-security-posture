@@ -66,10 +66,6 @@
           "title": "Tryb Guard",
           "description": "Wyłączony: nic nie jest sprawdzane. Obserwacja: ryzykowne zmiany bezpieczeństwa są tylko rejestrowane. Ochrona: ryzykowna zmiana przechodzi tylko dla operatora z aktywnym dostępem. Zmieniaj na ekranie Guard; wyjście z trybu Ochrona wymaga zgody drugiej osoby."
         },
-        "Operators": {
-          "title": "Operatorzy",
-          "description": "Nazwy użytkowników oddzielone przecinkami, którzy mogą dostać dostęp do ryzykownych zmian w trybie Ochrona. Zmieniaj na ekranie Guard; dodanie operatora wymaga zgody drugiej osoby."
-        },
         "TrustedClients": {
           "title": "Zaufane integracje",
           "description": "Identyfikatory klientów OAuth integracji oddzielone przecinkami, np. synchronizacji z ERP, które Guard przepuszcza. Każde użycie jest rejestrowane."

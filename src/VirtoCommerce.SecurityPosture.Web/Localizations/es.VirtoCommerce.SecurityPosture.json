@@ -66,10 +66,6 @@
           "title": "Modo de Guard",
           "description": "Desactivado: no se comprueba nada. Observar: los cambios de seguridad arriesgados solo se registran. Proteger: un cambio arriesgado solo pasa para un operador con acceso activo. Cámbielo en la pantalla Guard; salir de Proteger requiere la aprobación de otra persona."
         },
-        "Operators": {
-          "title": "Operadores",
-          "description": "Nombres de usuario separados por comas que pueden obtener acceso a cambios arriesgados en el modo Proteger. Cámbielos en la pantalla Guard; añadir un operador requiere la aprobación de otra persona."
-        },
         "TrustedClients": {
           "title": "Integraciones de confianza",
           "description": "IDs de cliente OAuth separados por comas de integraciones, como una sincronización con el ERP, que Guard deja pasar. Cada uso se registra."

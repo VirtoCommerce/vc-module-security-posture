@@ -188,15 +188,6 @@ public static class ModuleConstants
                 AllowedValues = [ModeOff, ModeObserve, ModeProtect],
             };
 
-            /// <summary>Comma-separated user names who may get access in Protect mode; changed through the Guard API only.</summary>
-            public static SettingDescriptor Operators { get; } = new()
-            {
-                Name = "SecurityPosture.Guard.Operators",
-                GroupName = GroupName,
-                ValueType = SettingValueType.ShortText,
-                DefaultValue = "",
-            };
-
             /// <summary>Comma-separated OAuth client ids of integrations that are let through (and recorded).</summary>
             public static SettingDescriptor TrustedClients { get; } = new()
             {
@@ -227,7 +218,6 @@ public static class ModuleConstants
                 get
                 {
                     yield return Mode;
-                    yield return Operators;
                     yield return TrustedClients;
                     yield return SignInPerMinute;
                     yield return SecurityApiPerMinute;

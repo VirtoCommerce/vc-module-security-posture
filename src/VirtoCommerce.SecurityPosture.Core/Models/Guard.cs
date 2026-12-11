@@ -47,7 +47,6 @@ public static class GuardOperations
     public const string Impersonation = "user.impersonating";    // sign in on behalf of another user
     public const string SignIn = "user.signin";                  // password sign-in (rate limits only)
     public const string ModeChanging = "guard.mode";             // the guard mode changed (audit trail only; no rules)
-    public const string OperatorsChanging = "guard.operators";   // operators added or removed (audit trail only)
     public const string AccessChanging = "guard.access";         // access given, revoked; emergency stop (audit trail only)
 }
 
@@ -118,21 +117,18 @@ public enum GuardRequestState
 /// <summary>Kinds of guard requests.</summary>
 public static class GuardRequestKinds
 {
-    /// <summary>Access of operators to groups of operations; approved, it runs until <see cref="GuardRequest.ExpiresDate"/>.</summary>
+    /// <summary>A temporary operator (access to every risky change); approved, it runs until <see cref="GuardRequest.ExpiresDate"/>.</summary>
     public const string Access = "access";
     /// <summary>Leaving Protect mode, waiting for a second person.</summary>
     public const string LowerMode = "level";
-    /// <summary>Adding operators, waiting for a second person.</summary>
-    public const string Operators = "operators";
 }
 
-/// <summary>Keys of <see cref="GuardRequest.New"/> for access and operator requests.</summary>
+/// <summary>Keys of <see cref="GuardRequest.New"/> for access requests.</summary>
 public static class GuardRequestKeys
 {
     public const string Users = "users";
     public const string Hours = "hours";
     public const string Emergency = "emergency";
-    public const string Add = "add";
 }
 
 /// <summary>
@@ -190,10 +186,10 @@ public class GuardEvent : Entity
 public class GuardStatus
 {
     public GuardMode Mode { get; set; }
-    /// <summary>The people who may get access and make risky changes in Protect mode.</summary>
+    /// <summary>Permanent operators, from the configuration (SecurityPosture:Guard:Operators): they make risky changes in Protect at any time.</summary>
     public IList<string> Operators { get; set; } = [];
     public IList<string> TrustedClients { get; set; } = [];
-    /// <summary>Access running now.</summary>
+    /// <summary>Temporary operators: access running now.</summary>
     public IList<GuardAccess> ActiveAccess { get; set; } = [];
     public IList<GuardRule> Rules { get; set; } = [];
     public int PendingRequests { get; set; }
@@ -203,8 +199,6 @@ public class GuardStatus
     public IDictionary<string, int> LastWeek { get; set; } = new Dictionary<string, int>();
     /// <summary>Leaving Protect, waiting for a second person.</summary>
     public GuardRequest PendingModeRequest { get; set; }
-    /// <summary>New operators waiting for a second person.</summary>
-    public GuardRequest PendingOperatorRequest { get; set; }
     /// <summary>Guard events of the last 7 days per rule.</summary>
     public IList<GuardRuleCount> LastWeekByRule { get; set; } = [];
     /// <summary>Outside Protect: changes of the last 7 days that Protect would have stopped (people who aren't operators).</summary>
@@ -217,6 +211,8 @@ public class GuardActorCount
 {
     public string Actor { get; set; }
     public int Count { get; set; }
+    /// <summary>A Backoffice user who can be made an operator (customers and unknown names can't).</summary>
+    public bool CanBeOperator { get; set; }
 }
 
 /// <summary>Access of operators to every risky change, until it ends.</summary>
@@ -271,14 +267,6 @@ public class GuardRequestSearchResult : GenericSearchResult<GuardRequest>
 public class GuardModeRequest
 {
     public GuardMode Mode { get; set; }
-    public string Comment { get; set; }
-}
-
-/// <summary>Adds and removes operators: removing applies at once, adding (but the first operator) waits for a second person.</summary>
-public class GuardOperatorsRequest
-{
-    public IList<string> Add { get; set; } = [];
-    public IList<string> Remove { get; set; } = [];
     public string Comment { get; set; }
 }
 

@@ -66,10 +66,6 @@
           "title": "Modo do Guard",
           "description": "Desligado: nada é verificado. Observar: alterações de segurança arriscadas são apenas registradas. Proteger: uma alteração arriscada só passa para um operador com acesso ativo. Altere na tela Guard; sair de Proteger exige a aprovação de outra pessoa."
         },
-        "Operators": {
-          "title": "Operadores",
-          "description": "Nomes de usuário separados por vírgulas que podem receber acesso a alterações arriscadas no modo Proteger. Altere na tela Guard; adicionar um operador exige a aprovação de outra pessoa."
-        },
         "TrustedClients": {
           "title": "Integrações confiáveis",
           "description": "IDs de cliente OAuth separados por vírgulas de integrações, como uma sincronização com o ERP, que o Guard deixa passar. Cada uso é registrado."

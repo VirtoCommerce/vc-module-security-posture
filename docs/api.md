@@ -89,21 +89,20 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `GET` | `/guard/status` | `read` | Mode, operators, access running now, trusted clients, active guard rules, pending requests, the waiting request to leave Protect, the waiting request to add operators, counts of the last 7 days by action and by rule |
+| `GET` | `/guard/status` | `read` | Mode, permanent operators (`operators`, from the server configuration), temporary operators running now (`activeAccess`), trusted clients, active guard rules, pending requests (`pendingMine` for the caller), the waiting request to leave Protect, counts of the last 7 days by action and by rule; outside Protect also the changes of the last 7 days that Protect would have refused (`wouldStopLastWeek`) and who made them (`wouldStopBy`; `canBeOperator` is true when the person is a Backoffice user) |
 | `PUT` | `/guard/mode` | `manage` | Change the mode (`mode`: `Off`, `Observe`, `Protect`; `comment`). Raising and Observe → Off apply at once; leaving Protect waits for another person's approval. Protect is refused (400) while nobody but the caller can approve |
-| `PUT` | `/guard/operators` | `manage` | Add or remove operators (`add`, `remove`: backoffice user names; `comment`). Removing applies at once and takes them out of their access; adding applies at once outside Protect and waits for another person in Protect |
-| `POST` | `/guard/access` | `read`; `manage` or `approve` to give access to other people | Access for operators to every risky change (`users`; `hours` 1 to 24; `reason`; `emergency`). For other people: active at once. For yourself: waits for another person. Emergency: yourself alone, 1 hour, at once |
-| `POST` | `/guard/access/{id}/revoke` | `manage` | End an access (or withdraw an access request) early (`comment`) |
-| `POST` | `/guard/emergency` | `manage` | Revoke every access, reject every access request and sign out every backoffice user but the caller (new security stamp); returns `{ accessRevoked, requestsRejected, signedOut }` |
+| `POST` | `/guard/access` | `read`; `manage` or `approve` to give access to other people | Make Backoffice users temporary operators, so they can make every risky change in Protect (`users`; `hours` 1 to 24; `reason`; `emergency`). Customers and permanent operators are refused (400). For other people: active at once. For yourself: waits for another person; asking again replaces your earlier pending request. Emergency: yourself alone, 1 hour, at once, severity high; only for `manage` or `approve` |
+| `POST` | `/guard/access/{id}/revoke` | `manage` | End a temporary operator's rights (or withdraw an access request) early (`comment`) |
+| `POST` | `/guard/emergency` | `manage` | End every temporary operator, reject every access request and sign out every backoffice user but the caller (new security stamp); returns `{ accessRevoked, requestsRejected, signedOut }` |
 | `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
 | `POST` | `/guard/requests/search` | `read` | Guard requests by states and requester; newest first, `take` up to 200 |
 | `GET` | `/guard/requests/{id}` | `read` | One guard request |
-| `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester, nor by the people the request gives access to or makes operators. Access starts for its hours; a mode request applies the mode; an operator request adds the operators |
+| `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester, nor by the people the request makes temporary operators. An access request starts for its hours; a mode request applies the mode |
 | `POST` | `/guard/requests/{id}/reject` | `approve` | Reject (`comment`). Not by the requester |
 | `POST` | `/guard/requests/{id}/withdraw` | `read` | The requester takes back their own pending request (`comment`); it becomes `Revoked` |
 | `GET` | `/guard/rules` | `read` | Active guard rules: the built-in `vc-guard` pack plus the `guards:` of active rule packs |
 
-Request numbers (`GR-0001`) continue from the highest one given. Kinds: `access`, `level` (leaving Protect), `operators`. States: `Pending` (expires after 7 days), `Approved` (access: until it ends), `Rejected`, `Used`, `Expired`, `Revoked`.
+Request numbers (`GR-0001`) continue from the highest one given. Kinds: `access`, `level` (leaving Protect). Permanent operators come from the server configuration (`SecurityPosture:Guard:Operators`), not from the API. States: `Pending` (expires after 7 days), `Approved` (access: until it ends), `Rejected`, `Used`, `Expired`, `Revoked`.
 
 ## Profile
 
@@ -126,7 +125,7 @@ A temporary approver may approve or reject, without the `approve` permission:
 * change requests (fixes);
 * risk acceptances that end at most 30 days from now.
 
-Never a Security Guard request (access, mode, operators), a rollback, a false positive or a rule pack, and never what the person who granted the rights asked for. The module reads the grant on each decision, so a grant works and ends at once, without a new sign-in. Grants are a preview feature: while `SecurityPosture.PreviewFeatures` is off, none counts.
+Never a Security Guard request (access, mode), a rollback, a false positive or a rule pack, and never what the person who granted the rights asked for. The module reads the grant on each decision, so a grant works and ends at once, without a new sign-in. Grants are a preview feature: while `SecurityPosture.PreviewFeatures` is off, none counts.
 
 ## Owners
 
@@ -159,7 +158,7 @@ The module publishes these domain events through the platform event bus. The Web
 | `AssessmentCompletedEvent` | A stored assessment completes or fails | `Assessment` |
 | `ChangeRequestStateChangedEvent` | A fix is requested, approved (applied or failed), rejected or rolled back | `ChangeRequest` |
 | `RulePackActivatedEvent` | A rule pack version is activated | `PackVersion` |
-| `GuardDecisionEvent` | Security Guard recorded (`Notify`), stopped for approval (`RequireApproval`) or blocked (`Block`) an operation | `Decision`, `GuardEvent` |
+| `GuardDecisionEvent` | Security Guard recorded (`Notify`) or blocked (`Block`) an operation | `Decision`, `GuardEvent` |
 | `GuardRequestStateChangedEvent` | A guard request was created, approved, rejected, used or expired | `Request` |
 
 The module handles two platform events: `ObjectSettingChangedEvent` (settings outside `SecurityPosture.*`) and `UserChangedEvent`. Both start an assessment; see [Configuration](configuration.md#the-change-watch).

@@ -13,9 +13,8 @@ public interface IGuardService
 {
     /// <summary>
     /// Decides on an operation and records the decision. Off: Allow, nothing recorded. Observe: matching rules record
-    /// (Notify). Protect: a rule with <c>protect: access</c> lets the change through (Allow, recorded) only for an operator
-    /// with active access to its group or for a trusted client; an operator without access gets RequireApproval with a
-    /// pending access request; anyone else gets Block.
+    /// (Notify). Protect: a rule with <c>protect: access</c> lets the change through (Allow, recorded) only for a permanent
+    /// operator (configuration), a temporary operator (active access) or a trusted client; anyone else gets Block.
     /// </summary>
     Task<GuardDecision> EvaluateAsync(GuardContext context, CancellationToken cancellationToken = default);
 
@@ -23,12 +22,6 @@ public interface IGuardService
 
     /// <summary>Raising the mode, and Observe → Off, apply at once; leaving Protect waits for another person.</summary>
     Task<GuardStatus> SetModeAsync(GuardModeRequest request, string actor);
-
-    /// <summary>
-    /// Removing operators applies at once and takes them out of every access. Adding operators applies at once outside
-    /// Protect (nothing is protected yet); in Protect it always waits for another person.
-    /// </summary>
-    Task<GuardStatus> SetOperatorsAsync(GuardOperatorsRequest request, string actor);
 
     /// <summary>
     /// Access for operators. Given by someone who may give it (<paramref name="canGive"/>) to other people: active at once.

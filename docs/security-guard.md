@@ -2,7 +2,7 @@
 
 Security Posture finds weak settings after the fact. Security Guard checks risky security operations **before they run** —
 making a customer an administrator, adding permissions to a role, creating an API key for an administrator, installing a
-module — and, depending on the mode, records them or lets them through only for operators with access.
+module — and, depending on the mode, records them or lets them through only for operators.
 
 Contracts: `src/VirtoCommerce.SecurityPosture.Core/Models/Guard.cs`, `src/VirtoCommerce.SecurityPosture.Core/Services/IGuardService.cs`.
 Design: [specs/security-guard-modes.md](specs/security-guard-modes.md).
@@ -13,30 +13,34 @@ Design: [specs/security-guard-modes.md](specs/security-guard-modes.md).
 |---|---|---|
 | Off | Nothing is checked or recorded. | local development, troubleshooting |
 | Observe (default) | Every risky operation is recorded; nothing is stopped. A new installation starts here, so the integrator can set it up. | Development, the first week on Production |
-| Protect | A risky operation goes through only for an operator with active access; sign-in and the security API are rate limited. | Production |
+| Protect | A risky operation goes through only for a permanent operator, a temporary operator or a trusted integration; sign-in and the security API are rate limited. | Production |
 
 - Raising the mode (Off → Observe → Protect) applies at once; Observe → Off too. Protect is refused while nobody but the caller can approve (no approver role holder and no other administrator).
-- Outside Protect the status shows who made the changes of the last 7 days that Protect would have stopped (`wouldStopLastWeek`, `wouldStopBy`), so the right people become operators first.
+- Outside Protect the status shows who made the changes of the last 7 days that Protect would have stopped (`wouldStopLastWeek`, `wouldStopBy`), so the right people become temporary operators first (or permanent ones, in the server configuration).
 - Leaving Protect is a request (kind `level`) that another person with `security-posture:approve` approves.
-- The mode and the operators change only through the Guard API; the platform settings API refuses them, so the four-eyes rule holds.
-- The other guard settings (trusted clients, limits) can be changed in Settings; in Protect each change needs access to `settings` (VC-GUARD-014).
+- The mode changes only through the Guard screen or `PUT api/security-posture/guard/mode`; the platform settings API refuses it, so the four-eyes rule holds.
+- The other guard settings (trusted clients, limits) can be changed in Settings; in Protect each change needs an operator (VC-GUARD-014).
 
-## Operators and access (Protect)
+## Operators (Protect)
 
-**Operators** (`SecurityPosture.Guard.Operators`) are the people who may make risky changes at all. Only an operator can get
-access; anyone else gets **Block**.
+In Protect a risky change goes through only for an operator or a trusted integration. Anyone else gets **Block** (403) with a message that points to Admin Shell › Security › Security Guard. No request is created by the refusal.
 
-- Outside Protect, operators are added at once. In Protect adding is always a request (kind `operators`) another person approves, even when the list is empty; the people being added can't approve it.
-- Removing an operator applies at once and takes them out of every access (access left with nobody is revoked).
+**Permanent operators** are the people who always make security changes (one or two administrators). They come from the server configuration, not from the screen:
 
-**Access** lets operators make every risky change until it ends (1, 4 or 24 hours on the screen; 1–24 through the API).
+```json
+"SecurityPosture": { "Guard": { "Operators": ["admin"] } }
+```
 
-- A security officer (`security-posture:manage` or `:approve`) gives access to other operators: active at once.
-- An operator asks for access for themself: a request (kind `access`) another person approves; the people in it can't approve it. Access starts at the approval and lasts its hours.
-- An operator without access who tries a guarded change gets **RequireApproval** with the number of an access request (1 hour, one per person, reused while it waits).
-- **Emergency access**: an operator opens access for themself alone, for at most 1 hour, without a second person. It is recorded with severity high.
-- **Revoke** ends an access early. A requester can **withdraw** a pending request of their own. Asking for access for yourself replaces your own pending requests it covers. **Emergency stop** revokes every access, rejects every access request and signs out every backoffice user but the caller.
-- A change made under access is recorded as Allow with reason `access GR-0012` (or `emergency access GR-0013`).
+The key is `SecurityPosture:Guard:Operators`: an array in `appsettings.json`, a comma-separated string, or environment variables (`SecurityPosture__Guard__Operators__0=admin`). The Guard screen shows them read-only. Changing them needs access to the server and a restart, so nobody can add themselves through the platform. A permanent operator makes risky changes at any time; each is recorded as Allow with reason `permanent operator`.
+
+**Temporary operators** are Backoffice users who get operator rights for 1–24 hours (1 h, 4 h or 1 day on the screen). This is what "access" means in the API (`POST access`).
+
+- Any Backoffice user can be one. Customers are refused (400 "X is not a Backoffice user."), and so is a permanent operator.
+- A security officer (`security-posture:manage` or `:approve`) makes other people temporary operators: active at once.
+- For yourself it is a request (kind `access`) that another person approves; the requester and the people in the request can't approve it. The rights start at the approval and last their hours. Asking again replaces your own earlier pending request.
+- **Emergency access**: only for yourself, 1 hour, active at once, without a second person, and only for security officers (`manage` or `approve`). It is recorded with severity high.
+- **Revoke** (`manage`) ends the rights early. A requester can **withdraw** a pending request of their own. **Emergency stop** ends every temporary operator, rejects every access request and signs out every Backoffice user but the caller.
+- A change made as a temporary operator is recorded as Allow with reason `access GR-0012` (or `emergency access GR-0013`).
 
 **Trusted clients** (`SecurityPosture.Guard.TrustedClients`, OAuth client ids of integrations such as an ERP sync) are let
 through in Protect; an operation that matches a rule is recorded with reason `trusted client`.
@@ -68,50 +72,48 @@ administrator or has a privileged role.
 
 | Id | Operation | When | In Protect |
 |---|---|---|---|
-| VC-GUARD-001 | user.changing | a Customer account becomes a backoffice account | needs access |
-| VC-GUARD-002 | user.changing | the Administrator flag is set | needs access |
-| VC-GUARD-003 | user.changing | a privileged role is assigned | needs access |
-| VC-GUARD-004 | role.changing | a privileged permission is added to a role | needs access |
+| VC-GUARD-001 | user.changing | a Customer account becomes a backoffice account | needs an operator |
+| VC-GUARD-002 | user.changing | the Administrator flag is set | needs an operator |
+| VC-GUARD-003 | user.changing | a privileged role is assigned | needs an operator |
+| VC-GUARD-004 | role.changing | a privileged permission is added to a role | needs an operator |
 | VC-GUARD-005 | user.password | someone sets another user's password | records |
-| VC-GUARD-006 | user.changing | two-factor or lockout is turned off for a user | needs access |
-| VC-GUARD-007 | apikey.saving | an active API key for a privileged user | needs access |
-| VC-GUARD-008 | oauthapp.saving | an app gets client_credentials (acts as administrator) | needs access |
+| VC-GUARD-006 | user.changing | two-factor or lockout is turned off for a user | needs an operator |
+| VC-GUARD-007 | apikey.saving | an active API key for a privileged user | needs an operator |
+| VC-GUARD-008 | oauthapp.saving | an app gets client_credentials (acts as administrator) | needs an operator |
 | VC-GUARD-009 | oauthapp.saving | an app gets a new redirect URI | records |
-| VC-GUARD-010 | module.changing | a module is installed, updated or removed | needs access |
+| VC-GUARD-010 | module.changing | a module is installed, updated or removed | needs an operator |
 | VC-GUARD-011 | setting.saving | a security setting changes | records |
 | VC-GUARD-012 | user.impersonating | sign in on behalf of another user | records |
 | VC-GUARD-013 | user.changing | a backoffice user is deleted | records |
-| VC-GUARD-014 | setting.saving | the guard's own settings change (trusted clients, limits) | needs access |
+| VC-GUARD-014 | setting.saving | the guard's own settings change (trusted clients, limits) | needs an operator |
 
-In Observe every rule records.
+In Observe every rule records. A rule that "needs an operator" stops a change in Protect unless a permanent operator, a temporary operator or a trusted client makes it.
 
 The rules live in `rules/packs/vc-guard.yaml` (built into the module as `Data/Rules/vc-guard.yaml`) under `guards:`; each has
-`on`, `when` (CEL) and `protect` (`access`, the default, or `notify`). The first matching rule, by id, decides. Active rule
+`on`, `when` (CEL) and `protect` (`access`, the default, meaning an operator is needed, or `notify`). The first matching rule, by id, decides. Active rule
 packs may add `guards:` of their own; a rule with the id of a built-in rule replaces it, but only Virto's own sources may
 define `VC-` rules. A rule that doesn't compile or fails on the context doesn't apply (and is logged).
 
-What is recorded: every decision except a plain Allow (no rule matched), i.e. Notify, RequireApproval, Block, and Allow with a
-reason (`trusted client`, `access …`). Operations detected after the fact are recorded as Notify and never create a request.
-The guard's own changes are recorded as operations `guard.mode`, `guard.operators` and `guard.access`.
+What is recorded: every decision except a plain Allow (no rule matched), i.e. Notify, Block, and Allow with a
+reason (`trusted client`, `permanent operator`, `access …`). Operations detected after the fact are recorded as Notify and never create a request.
+The guard's own changes are recorded as operations `guard.mode` and `guard.access`.
 
-Integrators: `GuardDecisionEvent` is published for Notify, RequireApproval and Block, `GuardRequestStateChangedEvent` for
+Integrators: `GuardDecisionEvent` is published for Notify and Block, `GuardRequestStateChangedEvent` for
 every request state change.
 
 ## Stopped response
 
-A guarded operation that waits for access or is blocked returns **403** with `application/problem+json`:
+A guarded operation that Protect blocks returns **403** with `application/problem+json`:
 
 ```json
 {
   "type": "https://docs.virtocommerce.org/security-posture/guard",
   "title": "Stopped by Security Guard",
   "status": 403,
-  "detail": "Make elena.novak an Administrator: Security Guard is in Protect mode and you have no access to users and roles. Request GR-0007 for access waits for another person in Admin Shell › Security › Approvals (/apps/admin-shell/#/security-approvals); repeat the change after it is approved. In an emergency, open access for yourself for an hour in Admin Shell › Security › Security Guard (/apps/admin-shell/#/security-guard).",
+  "detail": "Make elena.novak an Administrator: Security Guard is in Protect mode and you are not an operator. To become a temporary operator, open Admin Shell › Security › Security Guard (/apps/admin-shell/#/security-guard); repeat the change after that.",
   "message": "(same as detail, for clients that read `message`)",
-  "action": "RequireApproval",
+  "action": "Block",
   "rule": "VC-GUARD-002",
-  "requestId": "…",
-  "requestNumber": "GR-0007",
   "mode": "Protect"
 }
 ```
@@ -122,12 +124,11 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| GET | `status` | read | mode, operators, active access, trusted clients, rules, pending requests, last 7 days; MCP tool `guard_status` returns the same |
+| GET | `status` | read | mode, permanent operators (`operators`), temporary operators (`activeAccess`), trusted clients, rules, pending requests, last 7 days (`wouldStopLastWeek`, `wouldStopBy` with `canBeOperator`); MCP tool `guard_status` returns the same |
 | PUT | `mode` | manage | raise at once / ask to leave Protect (`GuardModeRequest`) |
-| PUT | `operators` | manage | remove at once / add (`GuardOperatorsRequest`); later additions wait for approval |
-| POST | `access` | read (an operator for themself); manage or approve for others | give or ask for access (`GuardAccessRequest`) |
-| POST | `access/{id}/revoke` | manage | end an access early |
-| POST | `emergency` | manage | revoke every access, reject access requests, sign out backoffice users but the caller (`GuardEmergencyResult`) |
+| POST | `access` | read (for yourself); manage or approve for others | make a temporary operator or ask to become one (`GuardAccessRequest`: `users`, `hours`, `reason`, `emergency`) |
+| POST | `access/{id}/revoke` | manage | end a temporary operator's rights early |
+| POST | `emergency` | manage | end every temporary operator, reject access requests, sign out backoffice users but the caller (`GuardEmergencyResult`) |
 | POST | `events/search` | read | audit trail (`GuardEventSearchCriteria` → `GuardEventSearchResult`) |
 | POST | `requests/search` | read | requests (`GuardRequestSearchCriteria` → `GuardRequestSearchResult`) |
 | GET | `requests/{id}` | read | one request |
@@ -140,8 +141,7 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `SecurityPosture.Guard.Mode` | Observe | `Off`, `Observe` or `Protect` (changed through the Guard API only) |
-| `SecurityPosture.Guard.Operators` | "" | comma-separated user names (changed through the Guard API only) |
+| `SecurityPosture.Guard.Mode` | Observe | `Off`, `Observe` or `Protect` (changed through the Guard screen or API only) |
 | `SecurityPosture.Guard.TrustedClients` | "" | comma-separated OAuth client ids |
 | `SecurityPosture.Guard.SignInPerMinute` | 10 | Protect: sign-in attempts per IP per minute |
 | `SecurityPosture.Guard.SecurityApiPerMinute` | 60 | Protect: changes to users, roles, keys, apps per user per minute |
@@ -150,4 +150,5 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 
 - Changes that don't go through these platform endpoints (other modules writing users directly, xAPI) are recorded after the fact from `UserChangingEvent` but not stopped.
 - Rate limits count per platform instance; several instances behind a load balancer multiply them — use the gateway's limits there.
-- Notifications about access and emergency access aren't sent yet.
+- Permanent operators change only in the server configuration and need a restart.
+- Notifications about temporary operators and emergency access aren't sent yet.

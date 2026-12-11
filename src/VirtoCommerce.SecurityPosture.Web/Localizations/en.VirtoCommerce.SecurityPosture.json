@@ -64,11 +64,7 @@
       "Guard": {
         "Mode": {
           "title": "Guard mode",
-          "description": "Off: nothing is checked. Observe: risky security changes are only recorded. Protect: a risky change goes through only for an operator with active access. Change it on the Guard screen; leaving Protect needs another person's approval."
-        },
-        "Operators": {
-          "title": "Operators",
-          "description": "Comma-separated user names who may get access to risky changes in Protect mode. Change them on the Guard screen; adding an operator needs another person's approval."
+          "description": "Off: nothing is checked. Observe: risky security changes are only recorded. Protect: a risky change goes through only for a permanent operator (server configuration) or a temporary operator. Change it on the Security Guard screen; leaving Protect needs another person's approval."
         },
         "TrustedClients": {
           "title": "Trusted integrations",

@@ -21,13 +21,12 @@ internal static class GuardMessages
     public const string ApprovalsPath = "/apps/admin-shell/#/security-approvals";
     public const string GuardPath = "/apps/admin-shell/#/security-guard";
 
-    public static string NeedsAccess(GuardContext context, string number) =>
-        $"{What(context)}: Security Guard is in Protect mode and you have no access now. "
-        + $"Request {number} for access waits for another person in Admin Shell › Security › Approvals ({ApprovalsPath}); repeat the change after it is approved. "
-        + $"In an emergency, open access for yourself for an hour in Admin Shell › Security › Security Guard ({GuardPath}).";
-
     public static string OnlyOperators(GuardContext context) =>
-        $"{What(context)}: Security Guard is in Protect mode and only its operators can make this change. Ask a security officer.";
+        $"{What(context)}: Security Guard is in Protect mode and only operators can make this change. "
+        + $"Ask a security officer to make you a temporary operator, or ask for it yourself in Admin Shell › Security › Security Guard ({GuardPath}); "
+        + "repeat the change after that.";
+
+    public static string PermanentOperator(string user) => $"Allowed: {user} is a permanent operator; the change is recorded.";
 
     public static string Recorded(GuardContext context, GuardRule rule) =>
         context.AfterTheFact

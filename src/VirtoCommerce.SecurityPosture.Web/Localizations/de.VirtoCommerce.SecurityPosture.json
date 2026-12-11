@@ -66,10 +66,6 @@
           "title": "Guard-Modus",
           "description": "Aus: nichts wird geprüft. Beobachten: riskante Sicherheitsänderungen werden nur protokolliert. Schützen: eine riskante Änderung geht nur bei einem Operator mit aktivem Zugriff durch. Auf dem Guard-Bildschirm ändern; das Verlassen von Schützen muss eine zweite Person genehmigen."
         },
-        "Operators": {
-          "title": "Operatoren",
-          "description": "Kommagetrennte Benutzernamen, die im Modus Schützen Zugriff auf riskante Änderungen erhalten können. Auf dem Guard-Bildschirm ändern; einen Operator hinzuzufügen muss eine zweite Person genehmigen."
-        },
         "TrustedClients": {
           "title": "Vertrauenswürdige Integrationen",
           "description": "Kommagetrennte OAuth-Client-IDs von Integrationen, etwa einer ERP-Synchronisation, die Guard durchlässt. Jede Nutzung wird protokolliert."

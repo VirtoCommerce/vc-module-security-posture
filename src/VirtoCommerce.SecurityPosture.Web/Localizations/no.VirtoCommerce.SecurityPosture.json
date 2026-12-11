@@ -66,10 +66,6 @@
           "title": "Guard-modus",
           "description": "Av: ingenting kontrolleres. Observer: risikable sikkerhetsendringer blir bare registrert. Beskytt: en risikabel endring går bare gjennom for en operatør med aktiv tilgang. Endres på Guard-skjermen; å forlate Beskytt må godkjennes av en annen person."
         },
-        "Operators": {
-          "title": "Operatører",
-          "description": "Kommaseparerte brukernavn som kan få tilgang til risikable endringer i Beskytt-modus. Endres på Guard-skjermen; å legge til en operatør må godkjennes av en annen person."
-        },
         "TrustedClients": {
           "title": "Klarerte integrasjoner",
           "description": "Kommaseparerte OAuth-klient-ID-er for integrasjoner, for eksempel en ERP-synkronisering, som Guard slipper gjennom. All bruk registreres."

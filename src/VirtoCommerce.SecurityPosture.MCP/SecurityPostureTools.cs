@@ -521,9 +521,9 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         return new
         {
             mode = status.Mode.ToString(),
-            operators = status.Operators,
+            permanent_operators = status.Operators,
             trusted_clients = status.TrustedClients,
-            active_access = status.ActiveAccess.Select(a => new
+            temporary_operators = status.ActiveAccess.Select(a => new
             {
                 a.Number, users = a.Users, until = a.Until, given_by = a.GivenBy, a.Emergency, reason = a.Reason,
             }),

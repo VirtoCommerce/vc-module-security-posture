@@ -66,10 +66,6 @@
           "title": "Modalità di Guard",
           "description": "Disattivata: non viene controllato nulla. Osserva: le modifiche di sicurezza rischiose vengono solo registrate. Proteggi: una modifica rischiosa passa solo per un operatore con accesso attivo. Si cambia nella schermata Guard; uscire da Proteggi richiede l'approvazione di un'altra persona."
         },
-        "Operators": {
-          "title": "Operatori",
-          "description": "Nomi utente separati da virgole che possono ottenere l'accesso alle modifiche rischiose in modalità Proteggi. Si cambiano nella schermata Guard; aggiungere un operatore richiede l'approvazione di un'altra persona."
-        },
         "TrustedClients": {
           "title": "Integrazioni attendibili",
           "description": "ID client OAuth separati da virgole di integrazioni, come una sincronizzazione ERP, che Guard lascia passare. Ogni uso viene registrato."

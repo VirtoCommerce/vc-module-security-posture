@@ -227,12 +227,11 @@ public class GuardEnforcementTests
 
     [Theory]
     [InlineData("SecurityPosture.Guard.Mode", "Off")]
-    [InlineData("SecurityPosture.Guard.Operators", "mallory")]
+    [InlineData("SecurityPosture.Guard.Mode", "Observe")]
     public async Task GuardState_IsAlwaysRefusedThroughTheSettingsApi(string name, string value)
     {
         var loader = NewLoader();
         loader.Settings["SecurityPosture.Guard.Mode"] = "Protect";
-        loader.Settings["SecurityPosture.Guard.Operators"] = "alice";
         var arguments = new Dictionary<string, object> { ["values"] = new Dictionary<string, object> { [name] = value } };
         var endpoint = GuardEndpoints.Match("POST", "api/platform/settings/v2/global/values");
 
@@ -352,7 +351,7 @@ public class GuardEnforcementTests
 
         var result = Assert.IsType<ContentResult>(context.Result);
         Assert.Equal(StatusCodes.Status403Forbidden, result.StatusCode);
-        Assert.Contains("Security › Guard", JsonDocument.Parse(result.Content).RootElement.GetProperty("message").GetString());
+        Assert.Contains("Security › Security Guard", JsonDocument.Parse(result.Content).RootElement.GetProperty("message").GetString());
         Assert.Empty(guard.Contexts);
     }
 
@@ -371,11 +370,11 @@ public class GuardEnforcementTests
 
         // the guard's own state stays out of the settings API even then
         var loader = NewLoader();
-        loader.Settings["SecurityPosture.Guard.Operators"] = "alice";
+        loader.Settings["SecurityPosture.Guard.Mode"] = "Off";
         var (offFilter, _) = NewFilter(guard, loader, new GuardEnforcementSnapshot { Mode = GuardMode.Off });
         var settings = NewActionContext("POST", "api/platform/settings", new()
         {
-            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Operators", Value = "alice,mallory" } },
+            ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Mode", Value = "Observe" } },
         });
         await offFilter.OnActionExecutionAsync(settings, () => Task.FromResult<ActionExecutedContext>(null));
         Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ContentResult>(settings.Result).StatusCode);
@@ -596,7 +595,6 @@ public class GuardEnforcementTests
 
         public Task<GuardStatus> GetStatusAsync() => throw new NotSupportedException();
         public Task<GuardStatus> SetModeAsync(GuardModeRequest request, string actor) => throw new NotSupportedException();
-        public Task<GuardStatus> SetOperatorsAsync(GuardOperatorsRequest request, string actor) => throw new NotSupportedException();
         public Task<GuardRequest> GiveAccessAsync(GuardAccessRequest request, string actor, bool canGive) => throw new NotSupportedException();
         public Task<GuardRequest> RevokeAccessAsync(string id, string actor, string comment) => throw new NotSupportedException();
         public Task<GuardEmergencyResult> EmergencyStopAsync(string actor, string comment) => throw new NotSupportedException();

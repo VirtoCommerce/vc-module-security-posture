@@ -34,12 +34,11 @@ See [Lab and demo](lab-and-demo.md).
 
 ### Guard
 
-Change the mode and the operators on the Guard screen or through `PUT api/security-posture/guard/mode` and `PUT api/security-posture/guard/operators`, not here: the settings API refuses them, so leaving Protect and adding operators keep needing another person. See [Security Guard](security-guard.md).
+Change the mode on the Guard screen or through `PUT api/security-posture/guard/mode`, not here: the settings API refuses it, so leaving Protect keeps needing another person. Temporary operators are made on the Guard screen too. See [Security Guard](security-guard.md).
 
 | Setting | Type | Default | What it does |
 |---|---|---|---|
 | `SecurityPosture.Guard.Mode` | Text | `Observe` | `Off`, `Observe` or `Protect`. A new installation starts in Observe; turn Protect on when the setup is done ([Getting started › 3](getting-started.md#3-set-up-security-guard)). |
-| `SecurityPosture.Guard.Operators` | Text | empty | Comma-separated user names who may get access to risky changes in Protect. |
 | `SecurityPosture.Guard.TrustedClients` | Text | empty | Comma-separated OAuth client ids of integrations let through (recorded with reason `trusted client`). |
 | `SecurityPosture.Guard.SignInPerMinute` | Integer | `10` | Protect: password sign-in attempts per IP address per minute. |
 | `SecurityPosture.Guard.SecurityApiPerMinute` | Integer | `60` | Protect: changes to users, roles, API keys and applications per user per minute. |
@@ -50,6 +49,7 @@ Change the mode and the operators on the Guard screen or through `PUT api/securi
 |---|---|---|
 | `ConnectionStrings:VirtoCommerce.SecurityPosture` | `ConnectionStrings:VirtoCommerce` | Database of the module |
 | `SecurityPosture:SelfUrl` | the first address the server listens on | Base URL for the endpoint probe (`/docs/index.html`, `/ui/playground`, `/health`) |
+| `SecurityPosture:Guard:Operators` | empty | Permanent operators of Security Guard: Backoffice user names who make risky changes in Protect at any time. An array in `appsettings.json` (`"SecurityPosture": { "Guard": { "Operators": ["admin"] } }`), a comma-separated string, or environment variables (`SecurityPosture__Guard__Operators__0=admin`). Read-only on the Guard screen; a change needs access to the server and a restart. It is not a platform setting. |
 
 ## Jobs
 
@@ -58,7 +58,7 @@ Change the mode and the operators on the Guard screen or through `PUT api/securi
 | `SecurityPosture.ScheduledAssessment` | `SecurityPosture.ScheduledAssessment.Cron` | Full assessment with trigger `schedule` |
 | `SecurityPosture.ChangeWatch` | every 10 minutes, fixed | Collects facts and assesses only when their hash differs from the last assessment |
 | `SecurityPosture.FeedCheck` | `SecurityPosture.Rules.FeedCheck.Cron` | Checks every enabled source except **Custom rules** |
-| `SecurityPosture.Maintenance` | `30 2 * * *`, fixed | Expires risk acceptances past their end date (the finding opens again), expires change requests pending for more than 7 days, expires guard requests pending for more than 7 days and access that ended, deletes history past `RetentionDays` |
+| `SecurityPosture.Maintenance` | `30 2 * * *`, fixed | Expires risk acceptances past their end date (the finding opens again), expires change requests pending for more than 7 days, expires guard requests pending for more than 7 days and temporary operator rights that ended, deletes history past `RetentionDays` |
 
 ## When an assessment runs
 

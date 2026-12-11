@@ -32,6 +32,7 @@ public class GuardService(
     public const string ReasonTrustedClient = "trusted client";
     public const string ReasonAccess = "access";
     public const string ReasonEmergencyAccess = "emergency access";
+    public const string ReasonPermanentOperator = "permanent operator";
     public const string SystemActor = "Security Guard";
     public const string NumberPrefix = "GR-";
 
@@ -44,8 +45,6 @@ public class GuardService(
     private const string HighSeverity = "high";
     private const string ModeTargetKey = "guard-mode";
     private const string ModeTargetName = "Guard mode";
-    private const string OperatorsTargetKey = "guard-operators";
-    private const string OperatorsTargetName = "Guard operators";
 
     // ---------- Evaluate ----------
 
@@ -78,12 +77,12 @@ public class GuardService(
         {
             return await RecordAsync(context, Decide(GuardAction.Allow, mode, rule, GuardMessages.TrustedClient(context.Client)), rule, ReasonTrustedClient, cancellationToken);
         }
-        if (!config.IsOperator(context.Actor))
+        if (config.IsOperator(context.Actor))
         {
-            return await RecordAsync(context, Decide(GuardAction.Block, mode, rule, GuardMessages.OnlyOperators(context)), rule, null, cancellationToken);
+            return await RecordAsync(context, Decide(GuardAction.Allow, mode, rule, GuardMessages.PermanentOperator(context.Actor)), rule, ReasonPermanentOperator, cancellationToken);
         }
 
-        // access covers every risky change: who, for how long and why is what the second person decides
+        // a temporary operator: access covers every risky change until it ends
         var now = clock.UtcNow;
         var access = (await ActiveAccessAsync(now, cancellationToken)).FirstOrDefault(a => Contains(a.Users, context.Actor));
         if (access is not null)
@@ -95,13 +94,7 @@ public class GuardService(
             return await RecordAsync(context, allowed, rule, reason, cancellationToken);
         }
 
-        var request = await FindPendingAccessAsync(context.Actor, now, cancellationToken)
-            ?? await CreateAccessAsync([context.Actor], DefaultAccessHours, $"Asked for when Security Guard stopped: {GuardMessages.What(context)}",
-                emergency: false, context.Actor, approvedBy: null, now, cancellationToken);
-        var decision = Decide(GuardAction.RequireApproval, mode, rule, GuardMessages.NeedsAccess(context, request.Number));
-        decision.RequestId = request.Id;
-        decision.RequestNumber = request.Number;
-        return await RecordAsync(context, decision, rule, null, cancellationToken);
+        return await RecordAsync(context, Decide(GuardAction.Block, mode, rule, GuardMessages.OnlyOperators(context)), rule, null, cancellationToken);
     }
 
     private async Task<GuardRule> FindRuleAsync(GuardContext context)
@@ -229,20 +222,7 @@ public class GuardService(
         return entities.Select(x => ToAccess(x.ToModel())).ToList();
     }
 
-    /// <summary>The actor's own pending request for access, to reuse instead of asking again.</summary>
-    private async Task<GuardRequestEntity> FindPendingAccessAsync(string actor, DateTime now, CancellationToken cancellationToken)
-    {
-        var pending = await db.GuardRequests.AsNoTracking()
-            .Where(x => x.Kind == GuardRequestKinds.Access && x.State == nameof(GuardRequestState.Pending) && x.RequestedBy == actor && x.ExpiresDate > now)
-            .OrderBy(x => x.CreatedDate)
-            .ToListAsync(cancellationToken);
-        return pending.FirstOrDefault(x =>
-        {
-            var access = ToAccess(x.ToModel());
-            return access.Users.Count == 1 && Contains(access.Users, actor);
-        });
-    }
-
+    /// <summary>Access (temporary operators): approved at once when someone gives it, pending when asked for.</summary>
     private async Task<GuardRequestEntity> CreateAccessAsync(IList<string> users, int hours, string reason, bool emergency,
         string actor, string approvedBy, DateTime now, CancellationToken cancellationToken)
     {
@@ -300,11 +280,11 @@ public class GuardService(
         var users = Normalize(request.Users);
         if (users.Count == 0)
         {
-            throw new InvalidOperationException("Name at least one operator.");
+            throw new InvalidOperationException("Name at least one person.");
         }
-        if (users.FirstOrDefault(u => !config.IsOperator(u)) is { } notOperator)
+        if (users.FirstOrDefault(config.IsOperator) is { } permanent)
         {
-            throw new InvalidOperationException($"{notOperator} is not an operator of Security Guard; add them to the operators first.");
+            throw new InvalidOperationException($"{permanent} is a permanent operator already.");
         }
         if (string.IsNullOrWhiteSpace(request.Reason))
         {
@@ -317,6 +297,10 @@ public class GuardService(
             if (users.Count != 1 || !Contains(users, actor))
             {
                 throw new InvalidOperationException("Emergency access is only for yourself.");
+            }
+            if (!canGive)
+            {
+                throw new InvalidOperationException("Only a security officer can open emergency access.");
             }
             var emergency = await CreateAccessAsync(users, GuardSettings.MaxEmergencyHours, request.Reason, emergency: true, actor, approvedBy: actor, now, CancellationToken.None);
             return emergency.ToModel();
@@ -335,7 +319,7 @@ public class GuardService(
         }
         if (!canGive)
         {
-            throw new InvalidOperationException("Only a security officer can give access to other people; ask for access for yourself.");
+            throw new InvalidOperationException("Only a security officer can make other people temporary operators; ask for yourself.");
         }
         var given = await CreateAccessAsync(users, request.Hours, request.Reason, emergency: false, actor, approvedBy: actor, now, CancellationToken.None);
         return given.ToModel();
@@ -464,7 +448,6 @@ public class GuardService(
             PendingRequests = pending.Count,
             LastWeek = lastWeek,
             PendingModeRequest = pending.Where(x => x.Kind == GuardRequestKinds.LowerMode).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
-            PendingOperatorRequest = pending.Where(x => x.Kind == GuardRequestKinds.Operators).OrderByDescending(x => x.CreatedDate).FirstOrDefault()?.ToModel(),
             LastWeekByRule = byRule,
             WouldStopLastWeek = wouldStop.Sum(x => x.Count),
             WouldStopBy = wouldStop,
@@ -596,141 +579,6 @@ public class GuardService(
         await db.SaveChangesAsync();
     }
 
-    // ---------- Operators ----------
-
-    public Task<GuardStatus> SetOperatorsAsync(GuardOperatorsRequest request, string actor)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return SetOperatorsCoreAsync(request, actor);
-    }
-
-    private async Task<GuardStatus> SetOperatorsCoreAsync(GuardOperatorsRequest request, string actor)
-    {
-        var config = await settingsStore.ReadAsync();
-        var current = config.Operators.ToList();
-        var remove = Normalize(request.Remove).Where(u => Contains(current, u)).ToList();
-        var add = Normalize(request.Add).Where(u => !Contains(current, u) && !Contains(remove, u)).ToList();
-        if (remove.Count == 0 && add.Count == 0)
-        {
-            return await GetStatusAsync();
-        }
-
-        if (remove.Count > 0)
-        {
-            var left = current.Where(u => !Contains(remove, u)).ToList();
-            await settingsStore.WriteOperatorsAsync(left);
-            await TakeOutOfAccessAsync(remove, actor);
-            AddAdminEvent(GuardOperations.OperatorsChanging, config.Mode, actor, OperatorsTargetKey, OperatorsTargetName,
-                $"{actor} removed the operators {string.Join(", ", remove)}.{CommentSuffix(request.Comment)}");
-            await db.SaveChangesAsync();
-        }
-
-        if (add.Count > 0)
-        {
-            if (config.Mode != GuardMode.Protect)
-            {
-                // outside Protect operators protect nothing yet, so a second person adds nothing; in Protect they always
-                // wait for one, even when the list is empty (removing everyone first must not open a way around that)
-                var operators = (await settingsStore.ReadAsync()).Operators.Concat(add).ToList();
-                await settingsStore.WriteOperatorsAsync(operators);
-                await ExpireCoveredOperatorRequestsAsync(operators, actor);
-                AddAdminEvent(GuardOperations.OperatorsChanging, config.Mode, actor, OperatorsTargetKey, OperatorsTargetName,
-                    $"{actor} added the operators {string.Join(", ", add)}.{CommentSuffix(request.Comment)}");
-                await db.SaveChangesAsync();
-            }
-            else
-            {
-                await RequestOperatorsAsync(add, request.Comment, actor);
-            }
-        }
-        return await GetStatusAsync();
-    }
-
-    /// <summary>Pending requests to add people who are all operators by now have nothing left to do.</summary>
-    private async Task ExpireCoveredOperatorRequestsAsync(IList<string> operators, string actor)
-    {
-        var now = clock.UtcNow;
-        var pending = await db.GuardRequests
-            .Where(x => x.Kind == GuardRequestKinds.Operators && x.State == nameof(GuardRequestState.Pending))
-            .ToListAsync();
-        foreach (var entity in pending)
-        {
-            var add = Strings(entity.ToModel().New ?? new Dictionary<string, object>(), GuardRequestKeys.Add);
-            if (add.All(u => Contains(operators, u)))
-            {
-                entity.State = nameof(GuardRequestState.Expired);
-                entity.Comment = "These people are operators already.";
-                entity.ModifiedBy = actor;
-                entity.ModifiedDate = now;
-            }
-        }
-    }
-
-    /// <summary>Removed operators lose their access: they are taken out of it, and access left with nobody is revoked.</summary>
-    private async Task TakeOutOfAccessAsync(IList<string> removed, string actor)
-    {
-        var now = clock.UtcNow;
-        var open = await db.GuardRequests
-            .Where(x => x.Kind == GuardRequestKinds.Access
-                && (x.State == nameof(GuardRequestState.Approved) || x.State == nameof(GuardRequestState.Pending)))
-            .ToListAsync();
-        foreach (var entity in open)
-        {
-            var model = entity.ToModel();
-            var users = Strings(model.New ?? new Dictionary<string, object>(), GuardRequestKeys.Users);
-            if (!users.Any(u => Contains(removed, u)))
-            {
-                continue;
-            }
-            var left = users.Where(u => !Contains(removed, u)).ToList();
-            if (left.Count == 0)
-            {
-                entity.State = nameof(GuardRequestState.Revoked);
-            }
-            else
-            {
-                model.New[GuardRequestKeys.Users] = left;
-                entity.NewJson = Json.Write(model.New);
-                entity.TargetKey = GuardColumns.Truncate(string.Join(",", left), GuardColumns.Name);
-            }
-            entity.ModifiedBy = actor;
-            entity.ModifiedDate = now;
-        }
-    }
-
-    private async Task RequestOperatorsAsync(IList<string> add, string comment, string actor)
-    {
-        var now = clock.UtcNow;
-        var pending = await db.GuardRequests.AsNoTracking()
-            .Where(x => x.Kind == GuardRequestKinds.Operators && x.State == nameof(GuardRequestState.Pending) && x.ExpiresDate > now)
-            .FirstOrDefaultAsync();
-        if (pending is not null)
-        {
-            throw new InvalidOperationException($"{pending.Number} already asks to add operators; approve or reject it first.");
-        }
-        var model = new GuardRequest
-        {
-            Id = NewId(),
-            Number = await NextNumberAsync(CancellationToken.None),
-            Kind = GuardRequestKinds.Operators,
-            Operation = GuardOperations.OperatorsChanging,
-            Summary = GuardColumns.Truncate($"Add the operators {string.Join(", ", add)}", GuardColumns.Summary),
-            TargetKey = OperatorsTargetKey,
-            TargetName = OperatorsTargetName,
-            RequestedBy = actor,
-            State = GuardRequestState.Pending,
-            Comment = comment,
-            ExpiresDate = now.AddDays(PendingDays),
-            New = new Dictionary<string, object> { [GuardRequestKeys.Add] = add.ToList() },
-            CreatedBy = actor,
-            CreatedDate = now,
-        };
-        var entity = new GuardRequestEntity().FromModel(model);
-        db.GuardRequests.Add(entity);
-        await db.SaveChangesAsync();
-        await PublishAsync(new GuardRequestStateChangedEvent(entity.ToModel()));
-    }
-
     /// <summary>One more than the highest number given so far (GR-0001, GR-0002, ...).</summary>
     private async Task<string> NextNumberAsync(CancellationToken cancellationToken)
     {
@@ -764,15 +612,6 @@ public class GuardService(
                 entity.ExpiresDate = null;
                 await db.SaveChangesAsync();
                 await ApplyModeAsync(config.Mode, (GuardMode)(entity.Level ?? (int)GuardMode.Observe), approver, note);
-                break;
-            case GuardRequestKinds.Operators:
-                var add = Strings(entity.ToModel().New ?? new Dictionary<string, object>(), GuardRequestKeys.Add);
-                entity.UsedDate = now;
-                entity.ExpiresDate = null;
-                await settingsStore.WriteOperatorsAsync(config.Operators.Concat(add));
-                AddAdminEvent(GuardOperations.OperatorsChanging, config.Mode, approver, OperatorsTargetKey, OperatorsTargetName,
-                    $"Operators added: {string.Join(", ", add)}. {note}", requestId: entity.Id);
-                await db.SaveChangesAsync();
                 break;
             case GuardRequestKinds.Access:
                 var access = ToAccess(entity.ToModel());
@@ -857,8 +696,7 @@ public class GuardService(
             throw new InvalidOperationException($"{entity.Number} was requested by you; another person must decide on it.");
         }
         var values = entity.ToModel().New ?? new Dictionary<string, object>();
-        if ((entity.Kind == GuardRequestKinds.Access && Contains(Strings(values, GuardRequestKeys.Users), decider))
-            || (entity.Kind == GuardRequestKinds.Operators && Contains(Strings(values, GuardRequestKeys.Add), decider)))
+        if (entity.Kind == GuardRequestKinds.Access && Contains(Strings(values, GuardRequestKeys.Users), decider))
         {
             throw new InvalidOperationException($"{entity.Number} is about you; another person must decide on it.");
         }

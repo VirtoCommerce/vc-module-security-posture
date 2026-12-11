@@ -66,10 +66,6 @@
           "title": "Guard 模式",
           "description": "关闭：不做任何检查。观察：有风险的安全更改只会被记录。保护：只有拥有有效访问权限的操作员才能完成有风险的更改。请在 Guard 页面更改；退出保护模式需要另一人批准。"
         },
-        "Operators": {
-          "title": "操作员",
-          "description": "在保护模式下可以获得有风险更改访问权限的用户名，用逗号分隔。请在 Guard 页面更改；添加操作员需要另一人批准。"
-        },
         "TrustedClients": {
           "title": "受信任的集成",
           "description": "Guard 放行的集成（例如 ERP 同步）的 OAuth 客户端 ID，用逗号分隔。每次使用都会被记录。"

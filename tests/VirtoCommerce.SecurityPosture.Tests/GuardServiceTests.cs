@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -187,31 +188,57 @@ public class GuardServiceTests
         var decision = await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "mallory"), Ct);
 
         Assert.Equal(GuardAction.Block, decision.Action);
-        Assert.Contains("only its operators", decision.Message);
+        Assert.Contains("only operators", decision.Message);
         Assert.Null(decision.RequestId);
         Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
         Assert.Contains(harness.Events, e => e is GuardDecisionEvent);
     }
 
     [Fact]
-    public async Task Protect_OperatorWithoutAccess_GetsAnAccessRequest_ThatARepeatReuses()
+    public async Task Protect_PermanentOperator_IsAllowed_AndRecordedWithTheReason()
     {
         using var harness = new GuardHarness();
 
-        var first = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        var again = await harness.Service.EvaluateAsync(Example("privileged-role"), Ct);
-        var other = await harness.Service.EvaluateAsync(Example("module-install"), Ct);
+        var decision = await harness.Service.EvaluateAsync(Actor(Example("module-install"), "BOB"), Ct);
 
-        // one request per person, whatever the change: the approver decides once
-        Assert.Equal(GuardAction.RequireApproval, first.Action);
-        Assert.Equal(first.RequestId, again.RequestId);
-        Assert.Equal(first.RequestId, other.RequestId);
-        var request = await harness.Service.GetRequestAsync(first.RequestId);
-        Assert.Equal(GuardRequestKinds.Access, request.Kind);
-        Assert.Equal(GuardRequestState.Pending, request.State);
-        var access = GuardService.ToAccess(request);
-        Assert.Equal(["alice"], access.Users);
-        Assert.Equal(GuardService.DefaultAccessHours, access.Hours);
+        Assert.Equal(GuardAction.Allow, decision.Action);
+        Assert.Equal(GuardService.ReasonPermanentOperator, (await harness.Db.GuardEvents.SingleAsync(Ct)).Reason);
+    }
+
+    [Fact]
+    public async Task Protect_WithoutAccess_IsBlocked_AndNoRequestIsMadeForYou()
+    {
+        using var harness = new GuardHarness();
+
+        var decision = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+
+        Assert.Equal(GuardAction.Block, decision.Action);
+        Assert.Contains("temporary operator", decision.Message);
+        Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData("alice, bob;olga", null)]
+    [InlineData(null, "alice")]
+    public void PermanentOperators_ComeFromTheConfiguration_AsAListOrAnArray(string text, string first)
+    {
+        var values = new Dictionary<string, string>();
+        if (text is not null)
+        {
+            values[GuardSettingsStore.OperatorsConfigKey] = text;
+        }
+        else
+        {
+            values[GuardSettingsStore.OperatorsConfigKey + ":0"] = first;
+            values[GuardSettingsStore.OperatorsConfigKey + ":1"] = "Olga";
+            values[GuardSettingsStore.OperatorsConfigKey + ":2"] = "olga";
+        }
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+
+        var operators = GuardSettingsStore.ReadOperators(configuration);
+
+        Assert.Equal(text is not null ? ["alice", "bob", "olga"] : ["alice", "Olga"], operators);
+        Assert.Empty(GuardSettingsStore.ReadOperators(new ConfigurationBuilder().Build()));
     }
 
     [Fact]
@@ -272,7 +299,7 @@ public class GuardServiceTests
         {
             Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example(example), Ct)).Action);
         }
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
+        Assert.Equal(GuardAction.Block, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
 
         var status = await harness.Service.GetStatusAsync();
         var active = Assert.Single(status.ActiveAccess);
@@ -288,7 +315,7 @@ public class GuardServiceTests
         var asked = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], 2), "alice", canGive: true);
 
         Assert.Equal(GuardRequestState.Pending, asked.State);
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
+        Assert.Equal(GuardAction.Block, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).Action);
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(asked.Id, "alice", null));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(asked.Id, "olga", null));
 
@@ -307,11 +334,11 @@ public class GuardServiceTests
         var revoked = await harness.Service.GiveAccessAsync(Access(["olga"], 8), "bob", canGive: true);
 
         await harness.Service.RevokeAccessAsync(revoked.Id, "bob", "done");
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
+        Assert.Equal(GuardAction.Block, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
         Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
 
         harness.Clock.Advance(TimeSpan.FromHours(1));
-        Assert.Equal(GuardAction.RequireApproval, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
+        Assert.Equal(GuardAction.Block, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
         await harness.Service.ExpireAsync();
         Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(ending.Id)).State);
         Assert.Equal(GuardRequestState.Revoked, (await harness.Service.GetRequestAsync(revoked.Id)).State);
@@ -319,11 +346,11 @@ public class GuardServiceTests
     }
 
     [Fact]
-    public async Task EmergencyAccess_IsForYourselfAlone_AnHour_WithoutASecondPerson()
+    public async Task EmergencyAccess_IsForASecurityOfficerAlone_AnHour_WithoutASecondPerson()
     {
         using var harness = new GuardHarness();
 
-        var emergency = await harness.Service.GiveAccessAsync(Access(["alice"], 24, emergency: true), "alice", canGive: false);
+        var emergency = await harness.Service.GiveAccessAsync(Access(["alice"], 24, emergency: true), "alice", canGive: true);
 
         Assert.Equal(GuardRequestState.Approved, emergency.State);
         Assert.True(emergency.ExpiresDate <= harness.Clock.Peek.AddHours(1));
@@ -331,7 +358,7 @@ public class GuardServiceTests
         Assert.Equal(GuardAction.Allow, decision.Action);
         Assert.StartsWith(GuardService.ReasonEmergencyAccess, (await harness.Db.GuardEvents.SingleAsync(e => e.Id == decision.EventId, Ct)).Reason);
         Assert.Contains(await harness.Db.GuardEvents.ToListAsync(Ct), e => e.Operation == GuardOperations.AccessChanging && e.Severity == "high");
-        // not for other people, not for someone who isn't an operator
+        // not for other people, not for someone who isn't a security officer
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["olga"], 1, emergency: true), "alice", canGive: true));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], 1, emergency: true), "mallory", canGive: false));
     }
@@ -341,12 +368,13 @@ public class GuardServiceTests
     {
         using var harness = new GuardHarness();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["mallory"], 1), "olga", canGive: true));
+        // a permanent operator needs no temporary access
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["bob"], 1), "olga", canGive: true));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], 25), "olga", canGive: true));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], 0), "olga", canGive: true));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access([], 1), "olga", canGive: true));
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(new GuardAccessRequest { Users = ["alice"], Hours = 1 }, "olga", canGive: true));
-        // an operator who isn't a security officer asks for themself, never for someone else
+        // someone who isn't a security officer asks for themself, never for someone else
         await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.GiveAccessAsync(Access(["alice"], 1), "olga", canGive: false));
         Assert.Empty(await harness.Db.GuardRequests.ToListAsync(Ct));
     }
@@ -419,44 +447,6 @@ public class GuardServiceTests
         Assert.Equal("Off", harness.Settings.Get(GuardSettings.Mode));
     }
 
-    // ---------- operators ----------
-
-    [Fact]
-    public async Task Operators_OutsideProtect_AreAddedAtOnce_AndCloseRequestsTheyCover()
-    {
-        using var harness = new GuardHarness();
-        var waiting = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "alice");
-        Assert.NotNull(waiting.PendingOperatorRequest);
-        harness.Mode(GuardMode.Observe);
-
-        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve", "mallory"] }, "alice");
-
-        Assert.Equal(["alice", "olga", "bob", "eve", "mallory"], status.Operators);
-        Assert.Null(status.PendingOperatorRequest);
-        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(waiting.PendingOperatorRequest.Id)).State);
-    }
-
-    [Fact]
-    public async Task Operators_InProtect_AlwaysWaitForAnotherPerson_EvenAfterRemovingEveryone()
-    {
-        using var harness = new GuardHarness();
-
-        // removing everyone applies at once, but it must not turn the next additions into "first operators"
-        var emptied = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Remove = ["alice", "olga", "bob"] }, "alice");
-        Assert.Empty(emptied.Operators);
-        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["alice", "mallory"] }, "alice");
-
-        Assert.Empty(status.Operators);
-        var request = status.PendingOperatorRequest;
-        Assert.NotNull(request);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "olga"));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(request.Id, "mallory", null));
-
-        await harness.Service.ApproveAsync(request.Id, "olga", null);
-
-        Assert.Equal(["alice", "mallory"], (await harness.Service.GetStatusAsync()).Operators);
-    }
-
     [Fact]
     public async Task Requests_CanBeWithdrawnByTheirRequesterOnly()
     {
@@ -476,16 +466,15 @@ public class GuardServiceTests
     public async Task AskingForAccess_ReplacesYourEarlierRequest()
     {
         using var harness = new GuardHarness();
-        var stopped = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
-        var others = await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct);
+        var first = await harness.Service.GiveAccessAsync(Access(["alice"], 1), "alice", canGive: false);
+        var others = await harness.Service.GiveAccessAsync(Access(["olga"], 1), "olga", canGive: false);
 
         var asked = await harness.Service.GiveAccessAsync(Access(["alice"], 4), "alice", canGive: false);
 
-        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(stopped.RequestId)).State);
-        Assert.Contains(asked.Number, (await harness.Service.GetRequestAsync(stopped.RequestId)).Comment);
-        Assert.Equal(GuardRequestState.Pending, (await harness.Service.GetRequestAsync(others.RequestId)).State);
-        // the next stopped change reuses the new request
-        Assert.Equal(asked.Id, (await harness.Service.EvaluateAsync(Example("module-install"), Ct)).RequestId);
+        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(first.Id)).State);
+        Assert.Contains(asked.Number, (await harness.Service.GetRequestAsync(first.Id)).Comment);
+        Assert.Equal(GuardRequestState.Pending, (await harness.Service.GetRequestAsync(others.Id)).State);
+        Assert.Equal(GuardRequestState.Pending, (await harness.Service.GetRequestAsync(asked.Id)).State);
     }
 
     [Fact]
@@ -498,7 +487,7 @@ public class GuardServiceTests
         await harness.Service.EvaluateAsync(Actor(Example("module-install"), "mallory"), Ct);
         await harness.Service.EvaluateAsync(Actor(Example("privileged-role"), "eve"), Ct);
         await harness.Service.EvaluateAsync(Actor(Example("password-of-other"), "eve"), Ct); // only recorded in Protect
-        await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);                       // alice is an operator
+        await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "bob"), Ct);         // bob is a permanent operator
         var integration = Actor(Example("admin-flag"), "integration");
         integration.Client = "erp-sync";
         await harness.Service.EvaluateAsync(integration, Ct);                                 // a trusted client
@@ -512,45 +501,19 @@ public class GuardServiceTests
         Assert.Equal(0, (await harness.Service.GetStatusAsync()).WouldStopLastWeek);
     }
 
-    [Fact]
-    public async Task OperatorsAddedByOneRequest_CannotApproveIt()
-    {
-        using var harness = new GuardHarness();
-
-        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Add = ["eve"] }, "alice");
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(status.PendingOperatorRequest.Id, "eve", null));
-    }
-
-    [Fact]
-    public async Task RemovingAnOperator_AppliesAtOnce_AndTakesThemOutOfTheirAccess()
-    {
-        using var harness = new GuardHarness();
-        var shared = await harness.Service.GiveAccessAsync(Access(["alice", "olga"], 4), "bob", canGive: true);
-        var own = await harness.Service.GiveAccessAsync(Access(["alice"], 4), "bob", canGive: true);
-
-        var status = await harness.Service.SetOperatorsAsync(new GuardOperatorsRequest { Remove = ["alice"] }, "bob");
-
-        Assert.Equal(["olga", "bob"], status.Operators);
-        Assert.Equal(["olga"], GuardService.ToAccess(await harness.Service.GetRequestAsync(shared.Id)).Users);
-        Assert.Equal(GuardRequestState.Revoked, (await harness.Service.GetRequestAsync(own.Id)).State);
-        Assert.Equal(GuardAction.Block, (await harness.Service.EvaluateAsync(Example("admin-flag"), Ct)).Action);
-        Assert.Equal(GuardAction.Allow, (await harness.Service.EvaluateAsync(Actor(Example("admin-flag"), "olga"), Ct)).Action);
-    }
-
     // ---------- maintenance and searches ----------
 
     [Fact]
     public async Task Expire_EndsOldPendingRequests()
     {
         using var harness = new GuardHarness();
-        var pending = await harness.Service.EvaluateAsync(Example("admin-flag"), Ct);
+        var pending = await harness.Service.GiveAccessAsync(Access(["alice"], 1), "alice", canGive: false);
 
         harness.Clock.Advance(TimeSpan.FromDays(GuardService.PendingDays + 1));
         await harness.Service.ExpireAsync();
 
-        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(pending.RequestId)).State);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(pending.RequestId, "bob", null));
+        Assert.Equal(GuardRequestState.Expired, (await harness.Service.GetRequestAsync(pending.Id)).State);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => harness.Service.ApproveAsync(pending.Id, "bob", null));
     }
 
     [Fact]
@@ -573,7 +536,7 @@ public class GuardServiceTests
         Assert.Equal(2, status.LastWeek[nameof(GuardAction.Notify)]);
         Assert.Equal(0, status.LastWeek[nameof(GuardAction.Block)]);
         Assert.Equal(14, status.Rules.Count);
-        Assert.Equal(["alice", "olga", "bob"], status.Operators);
+        Assert.Equal(["bob"], status.Operators);
     }
 
     // ---------- rules from active packs ----------
@@ -740,12 +703,15 @@ public class GuardServiceTests
         public GuardHarness()
         {
             Db = new SecurityPostureDbContext(new DbContextOptionsBuilder<SecurityPostureDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
-            Service = new GuardService(Db, new GuardSettingsStore(Settings), new BuiltinGuardRules(), new GuardRuleEvaluator(NullLogger<GuardRuleEvaluator>.Instance),
+            // bob is the one permanent operator (from the configuration); alice and olga need temporary access
+            Configuration[GuardSettingsStore.OperatorsConfigKey] = "bob";
+            Service = new GuardService(Db, new GuardSettingsStore(Settings, Configuration), new BuiltinGuardRules(), new GuardRuleEvaluator(NullLogger<GuardRuleEvaluator>.Instance),
                 new RecordingEvents(Events), Clock, NullLogger<GuardService>.Instance);
-            // the tests run in Protect with three operators unless they say otherwise; a new installation starts in Observe (its own test)
+            // the tests run in Protect unless they say otherwise; a new installation starts in Observe (its own test)
             Mode(GuardMode.Protect);
-            Settings.Set(GuardSettings.Operators, "alice,olga,bob");
         }
+
+        public ConfigurationManager Configuration { get; } = new();
 
         public void Mode(GuardMode mode) => Settings.Set(GuardSettings.Mode, mode.ToString());
 

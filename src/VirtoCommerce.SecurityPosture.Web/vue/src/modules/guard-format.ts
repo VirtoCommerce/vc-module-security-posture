@@ -95,7 +95,7 @@ export function requestValue(request: GuardRequest, key: string): unknown {
   return found === undefined ? undefined : map[found];
 }
 
-/** What an access request is for: its operators, hours and whether it is emergency access. */
+/** What an access request is for: its temporary operators, hours and whether it is emergency access. */
 export function accessOf(request: GuardRequest) {
   return {
     users: strings(requestValue(request, "users")),
@@ -104,15 +104,10 @@ export function accessOf(request: GuardRequest) {
   };
 }
 
-/** The operators an operators request adds. */
-export const operatorsAdded = (request: GuardRequest) => strings(requestValue(request, "add"));
-
 /** What a request asks for, in a sentence people read. */
 export function requestSummary(request: GuardRequest): string {
   if (request.kind === GUARD_MODE_REQUEST) return t("SECURITY_POSTURE.GUARD.REQUEST_LEAVE_PROTECT", { mode: modeName(request.mode) });
   switch (request.kind) {
-    case "operators":
-      return t("SECURITY_POSTURE.GUARD.REQUEST_ADD_OPERATORS", { users: operatorsAdded(request).join(", ") || "—" });
     case "access": {
       const access = accessOf(request);
       const values = { users: access.users.join(", ") || request.requestedBy, hours: access.hours ?? 1 };
@@ -127,3 +122,11 @@ export function requestSummary(request: GuardRequest): string {
 export function sameUser(a?: string, b?: string): boolean {
   return !!a && !!b && a.toLowerCase() === b.toLowerCase();
 }
+
+/** How long someone stays a temporary operator, in words: "1 hour", "4 hours", "1 day". */
+export const durationLabel = (hours: number) =>
+  hours === 24
+    ? t("SECURITY_POSTURE.GUARD.DURATION_DAY")
+    : hours === 1
+      ? t("SECURITY_POSTURE.GUARD.DURATION_HOUR")
+      : t("SECURITY_POSTURE.GUARD.DURATION_HOURS", { hours });

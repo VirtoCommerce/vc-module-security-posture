@@ -422,7 +422,7 @@ export interface GuardRule {
 export interface GuardRequest {
   id: string;
   number: string;
-  /** "access" (operators' access), GUARD_MODE_REQUEST (leaving Protect), "operators" (adding operators) */
+  /** "access" (temporary operators), GUARD_MODE_REQUEST (leaving Protect) */
   kind: string;
   operation?: string;
   ruleId?: string;
@@ -443,7 +443,7 @@ export interface GuardRequest {
   /** mode requests: the mode asked for */
   mode?: GuardMode | number;
   old?: Record<string, unknown>;
-  /** access: users, hours, emergency; operators: add */
+  /** access: users, hours, emergency */
   new?: Record<string, unknown>;
   createdDate: string;
   createdBy?: string;
@@ -471,7 +471,7 @@ export interface GuardEvent {
   reason?: string;
 }
 
-/** Access of operators to every risky change, until it ends. */
+/** Temporary operators: Backoffice users who may make every risky change in Protect until the time ends. */
 export interface GuardAccess {
   id: string;
   number: string;
@@ -489,10 +489,11 @@ export interface GuardAccess {
 
 export interface GuardStatus {
   mode: GuardMode | number;
-  /** the people who may get access and make risky changes in Protect */
+  /** permanent operators, from the server configuration (SecurityPosture:Guard:Operators); read-only here. In Protect
+   * they may make risky changes at any time. */
   operators: string[];
   trustedClients: string[];
-  /** access running now */
+  /** temporary operators now */
   activeAccess: GuardAccess[];
   rules: GuardRule[];
   pendingRequests: number;
@@ -502,14 +503,13 @@ export interface GuardStatus {
   lastWeek: Partial<Record<GuardAction, number>>;
   /** leaving Protect, waiting for a second person */
   pendingModeRequest?: GuardRequest | null;
-  /** new operators, waiting for a second person */
-  pendingOperatorRequest?: GuardRequest | null;
   /** guard events of the last 7 days per rule; rule ids may come in any case */
   lastWeekByRule?: { ruleId: string; count: number }[];
   /** outside Protect: changes of the last 7 days Protect would have stopped (made by people who aren't operators) */
   wouldStopLastWeek?: number;
-  /** who made those changes, most first: the people to make operators before turning Protect on */
-  wouldStopBy?: { actor: string; count: number }[];
+  /** who made those changes, most first: the people to make temporary operators before turning Protect on;
+   * canBeOperator: a Backoffice user (customers and unknown names can't be operators) */
+  wouldStopBy?: { actor: string; count: number; canBeOperator?: boolean }[];
 }
 
 /** PUT guard/mode: raising applies at once; leaving Protect waits for a second person. Protect is refused (400 with a
@@ -519,20 +519,13 @@ export interface GuardModeChange {
   comment?: string;
 }
 
-/** PUT guard/operators: removing applies at once; adding applies at once in Off and Observe, and waits for a second
- * person in Protect. */
-export interface GuardOperatorsChange {
-  add?: string[];
-  remove?: string[];
-  comment?: string;
-}
-
-/** POST guard/access: access for operators to every risky change, for a while. */
+/** POST guard/access: makes Backoffice users temporary operators for a while. A security officer (manage or approve) does
+ * it for other people at once; for yourself it waits for another person. Permanent operators can't be named. */
 export interface GuardAccessGive {
   users: string[];
   hours: number;
   reason: string;
-  /** an operator opens access for themself alone, for at most an hour, without a second person */
+  /** a security officer makes themself alone a temporary operator for an hour, without a second person */
   emergency?: boolean;
 }
 
@@ -639,7 +632,7 @@ export interface BackofficeUser {
   email?: string;
 }
 
-/** Backoffice accounts by keyword (POST /api/platform/security/users/search), to pick operators from; customers are left
+/** Backoffice accounts by keyword (POST /api/platform/security/users/search), to pick temporary operators from; customers are left
  * out. Undefined when the list can't be read (no platform:security:query permission): the screen then asks for a typed
  * user name. */
 async function backofficeUsers(keyword?: string, take = 50): Promise<BackofficeUser[] | undefined> {
@@ -726,8 +719,6 @@ export const api = {
   guardStatus: async () => withGuardKeys(await request<GuardStatus>("GET", "/guard/status")),
   /** raising applies at once; leaving Protect returns the status with pendingModeRequest set (waits for another person) */
   setGuardMode: async (change: GuardModeChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/mode", change)),
-  /** removing applies at once; adding applies at once outside Protect, in Protect it returns the status with pendingOperatorRequest set */
-  setGuardOperators: async (change: GuardOperatorsChange) => withGuardKeys(await request<GuardStatus>("PUT", "/guard/operators", change)),
   /** the access request: Approved when it runs now, Pending when it waits for another person */
   giveGuardAccess: (access: GuardAccessGive) => request<GuardRequest>("POST", "/guard/access", access),
   revokeGuardAccess: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/access/${id}/revoke`, { comment }),
@@ -740,6 +731,6 @@ export const api = {
   rejectGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/reject`, { comment }),
   /** the requester takes back their own pending request; it becomes Revoked */
   withdrawGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/withdraw`, { comment }),
-  /** Backoffice accounts to pick operators from; undefined when the list can't be read */
+  /** Backoffice accounts to pick temporary operators from; undefined when the list can't be read */
   backofficeUsers,
 };

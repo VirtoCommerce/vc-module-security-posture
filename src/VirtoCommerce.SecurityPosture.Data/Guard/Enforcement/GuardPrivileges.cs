@@ -19,7 +19,6 @@ public static class GuardPrivileges
 
     public const string GuardSettingPrefix = "SecurityPosture.Guard.";
     public const string GuardModeSetting = "SecurityPosture.Guard.Mode";
-    public const string GuardOperatorsSetting = "SecurityPosture.Guard.Operators";
 
     public const string CustomerUserType = "Customer";
 
@@ -54,10 +53,9 @@ public static class GuardPrivileges
     public static bool IsGuardSetting(string name) =>
         !string.IsNullOrEmpty(name) && name.StartsWith(GuardSettingPrefix, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The guard's state (mode, operators): changed only through the Guard API, so the four-eyes rule holds.</summary>
+    /// <summary>The guard's mode: changed only through the Guard API, so the four-eyes rule holds.</summary>
     public static bool IsGuardStateSetting(string name) =>
-        string.Equals(name, GuardModeSetting, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(name, GuardOperatorsSetting, StringComparison.OrdinalIgnoreCase);
+        string.Equals(name, GuardModeSetting, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsCustomer(string userType) => string.Equals(userType, CustomerUserType, StringComparison.OrdinalIgnoreCase);
 

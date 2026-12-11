@@ -87,7 +87,7 @@ export const STEPS: TourStep[] = [
     fallback: "approvals-page",
     id: "GUARD_REQUESTS",
   },
-  // Security Guard: the mode, the operators with their access, what needs you
+  // Security Guard: the mode, the operators (permanent and temporary), what needs you
   {
     view: "guard",
     target: "guard-modes",
@@ -95,8 +95,8 @@ export const STEPS: TourStep[] = [
   },
   {
     view: "guard",
-    target: "guard-access",
-    id: "GUARD_ACCESS",
+    target: "guard-operators",
+    id: "GUARD_OPERATORS",
   },
   {
     view: "guard",

@@ -30,7 +30,7 @@ public class GuardBuildResult
 /// </summary>
 public partial class GuardContextBuilder(IGuardStateLoader loader)
 {
-    public const string GuardSettingsRefusal = "The Security Guard mode and operators change only through Security › Guard";
+    public const string GuardSettingsRefusal = "The Security Guard mode changes only through Security › Security Guard";
     public const string ReplaceAllRefusal = "Saving all settings with replaceAll would reset the Guard settings; they change only through Security › Guard";
     private const string ReplaceAllArgument = "replaceAll";
 

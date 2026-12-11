@@ -26,6 +26,15 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
 
     private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
 
+    /// <summary>The people Protect would block are checked for being Backoffice users, at most this many.</summary>
+    private const int MaxOperatorLookups = 50;
+
+    private async Task<bool> IsBackofficeUserAsync(string name)
+    {
+        var user = string.IsNullOrWhiteSpace(name) ? null : await userManager.FindByNameAsync(name.Trim());
+        return user is not null && !string.Equals(user.UserType, CustomerUserType, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<bool> HasAsync(string permission) => (await authorizationService.AuthorizeAsync(User, permission)).Succeeded;
 
     [HttpGet("status")]
@@ -38,6 +47,10 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
             States = [GuardRequestState.Pending], RequestedBy = UserName, Take = 0,
         });
         status.PendingMine = mine.TotalCount;
+        foreach (var person in (status.WouldStopBy ?? []).Take(MaxOperatorLookups))
+        {
+            person.CanBeOperator = await IsBackofficeUserAsync(person.Actor);
+        }
         return Ok(status);
     }
 
@@ -58,30 +71,9 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
-    /// <summary>Removes operators at once; adding them (but the first ones) asks another person to approve.</summary>
-    [HttpPut("operators")]
-    [Authorize(Permissions.Manage)]
-    public async Task<ActionResult<GuardStatus>> SetOperators([FromBody] GuardOperatorsRequest request)
-    {
-        if (request is null)
-        {
-            return BadRequest(new { message = "Give the operators to add or remove." });
-        }
-        foreach (var name in (request.Add ?? []).Where(n => !string.IsNullOrWhiteSpace(n)))
-        {
-            var user = await userManager.FindByNameAsync(name.Trim());
-            if (user is null || string.Equals(user.UserType, CustomerUserType, StringComparison.OrdinalIgnoreCase))
-            {
-                return BadRequest(new { message = $"{name.Trim()} is not a Backoffice user." });
-            }
-        }
-        try { return Ok(await guardService.SetOperatorsAsync(request, UserName)); }
-        catch (InvalidOperationException ex) { return Problem(ex); }
-    }
-
     /// <summary>
-    /// Access for operators. A security officer (manage or approve) gives it to other people at once; an operator asks for
-    /// it for themself (another person approves) or opens emergency access for an hour.
+    /// Makes Backoffice users temporary operators. A security officer (manage or approve) does it for other people at once
+    /// and may open emergency access for themself for an hour; anyone else asks for themself and another person approves.
     /// </summary>
     [HttpPost("access")]
     [Authorize(Permissions.Read)]
@@ -90,6 +82,13 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
         if (request is null)
         {
             return BadRequest(new { message = "Give the access." });
+        }
+        foreach (var name in (request.Users ?? []).Where(n => !string.IsNullOrWhiteSpace(n)))
+        {
+            if (!await IsBackofficeUserAsync(name))
+            {
+                return BadRequest(new { message = $"{name.Trim()} is not a Backoffice user." });
+            }
         }
         var canGive = await HasAsync(Permissions.Manage) || await HasAsync(Permissions.Approve);
         try { return Ok(await guardService.GiveAccessAsync(request, UserName, canGive)); }
