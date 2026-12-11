@@ -125,7 +125,7 @@
             </button>
           </header>
           <div
-            class="sp-kpis sp-guard-kpis sp-guard-kpis--3"
+            class="sp-kpis sp-guard-kpis sp-guard-kpis--2"
             role="group"
             :aria-label="t('SECURITY_POSTURE.GUARD.STATS_LABEL')"
           >
@@ -668,7 +668,6 @@ function showOperators() {
 
 const stats = computed(() => [
   { action: "Block" as GuardAction, tone: "danger", value: status.value?.lastWeek.Block ?? 0, label: t("SECURITY_POSTURE.WIDGET.GUARD_BLOCKED") },
-  { action: "RequireApproval" as GuardAction, tone: "warn", value: status.value?.lastWeek.RequireApproval ?? 0, label: t("SECURITY_POSTURE.WIDGET.GUARD_APPROVAL") },
   { action: "Notify" as GuardAction, tone: "info", value: status.value?.lastWeek.Notify ?? 0, label: t("SECURITY_POSTURE.WIDGET.GUARD_RECORDED") },
 ]);
 
@@ -678,7 +677,7 @@ const openEvents = (action?: GuardAction) => openBlade({ name: "SecurityPostureG
 
 const weekCount = computed(() => {
   const w = status.value?.lastWeek;
-  return w ? (w.Block ?? 0) + (w.RequireApproval ?? 0) + (w.Notify ?? 0) : 0;
+  return w ? (w.Block ?? 0) + (w.Notify ?? 0) : 0;
 });
 
 // Titles are translation keys: the widget bar translates them.
@@ -1091,8 +1090,8 @@ useRefreshOnReturn(load);
   }
 }
 
-.sp-kpis.sp-guard-kpis.sp-guard-kpis--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.sp-kpis.sp-guard-kpis.sp-guard-kpis--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .sp-guard-names {

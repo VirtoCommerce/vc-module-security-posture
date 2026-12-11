@@ -27,7 +27,6 @@
       "TARGET": "цель {target}",
       "GUARD_LAST_WEEK": "За 7 дней",
       "GUARD_BLOCKED": "запрещено",
-      "GUARD_APPROVAL": "на согласовании",
       "GUARD_RECORDED": "зафиксировано",
       "GUARD_NOW_WAITING": "на согласовании у второго человека",
       "GUARD_NOW_OBSERVE": "Наблюдение: рискованные изменения только записываются",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Открыть согласования",
       "COMMENT": "Комментарий",
       "EVENTS": "Последние события Security Guard",
-      "WEEK_LINE": "За 7 дней: запрещено: {blocked} · отправлено на согласование: {waiting} · зафиксировано: {recorded}",
+      "WEEK_LINE": "За 7 дней: запрещено: {blocked} · зафиксировано: {recorded}",
       "EVENTS_SEARCH": "Поиск по пользователю, правилу или объекту",
       "EVENTS_EMPTY": "Рискованных операций пока не зафиксировано.",
       "EVENTS_NO_MATCH": "Под фильтры не подходит ни одно событие Security Guard.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Перевести Security Guard из режима «Защита» в режим «{mode}»",
       "REQUEST_ACCESS": "Доступ для {users} на {hours} ч",
       "REQUEST_EMERGENCY_ACCESS": "Экстренный доступ для {users} на {hours} ч",
-      "PROTECT_ACCESS": "Нужен доступ",
+      "PROTECT_ACCESS": "Только операторы",
       "PROTECT_NOTIFY": "Только записывается",
       "STEP_EMERGENCY_TITLE": "Открыт экстренный доступ: {users}",
       "STEP_EMERGENCY_TEXT": "Уточните у этого человека, зачем он понадобился. Если доступ больше не нужен, отзовите его ниже.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Какие изменения Security Guard считает рискованными и что каждому нужно в режиме «Защита». В режиме «Наблюдение» они только записываются.",
       "WATCHES_EMPTY": "Нет активных правил Security Guard.",
       "WATCHES_SHOW_ALL": "Показать все ({count})",
-      "WATCHES_SHOW_ACCESS": "Показать только те, что требуют доступа ({count})"
+      "WATCHES_SHOW_ACCESS": "Показать только те, что для операторов ({count})"
     },
     "REPORT": {
       "TITLE": "Замечания по безопасности",

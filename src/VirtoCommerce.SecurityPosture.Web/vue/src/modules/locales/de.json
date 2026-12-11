@@ -27,7 +27,6 @@
       "TARGET": "Ziel {target}",
       "GUARD_LAST_WEEK": "Letzte 7 Tage",
       "GUARD_BLOCKED": "blockiert",
-      "GUARD_APPROVAL": "zur Freigabe",
       "GUARD_RECORDED": "protokolliert",
       "GUARD_NOW_WAITING": "Aktion wartet auf eine zweite Person | Aktionen warten auf eine zweite Person",
       "GUARD_NOW_OBSERVE": "Beobachten: Riskante Änderungen werden nur protokolliert",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Genehmigungen öffnen",
       "COMMENT": "Kommentar",
       "EVENTS": "Letzte Ereignisse von Security Guard",
-      "WEEK_LINE": "Letzte 7 Tage: {blocked} blockiert · {waiting} zur Genehmigung gesendet · {recorded} protokolliert",
+      "WEEK_LINE": "Letzte 7 Tage: {blocked} blockiert · {recorded} protokolliert",
       "EVENTS_SEARCH": "Nach Benutzer, Regel oder Ziel suchen",
       "EVENTS_EMPTY": "Es wurde noch kein riskanter Vorgang protokolliert.",
       "EVENTS_NO_MATCH": "Kein Ereignis von Security Guard entspricht den Filtern.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Security Guard von Schützen auf {mode} umstellen",
       "REQUEST_ACCESS": "Zugriff für {users} für {hours} Std.",
       "REQUEST_EMERGENCY_ACCESS": "Notfallzugriff für {users} für {hours} Std.",
-      "PROTECT_ACCESS": "Erfordert Zugriff",
+      "PROTECT_ACCESS": "Nur Operatoren",
       "PROTECT_NOTIFY": "Nur protokolliert",
       "STEP_EMERGENCY_TITLE": "Notfallzugriff ist offen: {users}",
       "STEP_EMERGENCY_TEXT": "Fragen Sie bei der Person nach, warum sie ihn brauchte. Entziehen Sie ihn unten, wenn er nicht mehr nötig ist.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Welche Änderungen Security Guard als riskant behandelt und was jede im Modus Schützen braucht. In Beobachten werden sie nur protokolliert.",
       "WATCHES_EMPTY": "Es sind keine Regeln von Security Guard aktiv.",
       "WATCHES_SHOW_ALL": "Alle anzeigen ({count})",
-      "WATCHES_SHOW_ACCESS": "Nur die mit Zugriffspflicht anzeigen ({count})"
+      "WATCHES_SHOW_ACCESS": "Nur die für Operatoren anzeigen ({count})"
     },
     "REPORT": {
       "TITLE": "Sicherheitsbefunde",

@@ -27,7 +27,6 @@
       "TARGET": "mål {target}",
       "GUARD_LAST_WEEK": "Senaste 7 dagarna",
       "GUARD_BLOCKED": "blockerade",
-      "GUARD_APPROVAL": "skickade för godkännande",
       "GUARD_RECORDED": "registrerade",
       "GUARD_NOW_WAITING": "åtgärd väntar på en andra person | åtgärder väntar på en andra person",
       "GUARD_NOW_OBSERVE": "Observation: riskfyllda ändringar registreras bara",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Öppna Godkännanden",
       "COMMENT": "Kommentar",
       "EVENTS": "Senaste händelser i Security Guard",
-      "WEEK_LINE": "Senaste 7 dagarna: {blocked} blockerade · {waiting} skickade för godkännande · {recorded} registrerade",
+      "WEEK_LINE": "Senaste 7 dagarna: {blocked} blockerade · {recorded} registrerade",
       "EVENTS_SEARCH": "Sök efter användare, regel eller mål",
       "EVENTS_EMPTY": "Ingen riskfylld operation har registrerats ännu.",
       "EVENTS_NO_MATCH": "Ingen händelse i Security Guard matchar filtren.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Byt Security Guard från Skydd till {mode}",
       "REQUEST_ACCESS": "Åtkomst för {users} i {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Nödåtkomst för {users} i {hours} h",
-      "PROTECT_ACCESS": "Kräver åtkomst",
+      "PROTECT_ACCESS": "Bara operatörer",
       "PROTECT_NOTIFY": "Bara registrerad",
       "STEP_EMERGENCY_TITLE": "Nödåtkomst är öppen: {users}",
       "STEP_EMERGENCY_TEXT": "Fråga personen varför hen behövde den. Återkalla den nedan om den inte längre behövs.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Vilka ändringar Security Guard räknar som riskfyllda och vad var och en kräver i Skydd. I Observation registreras de bara.",
       "WATCHES_EMPTY": "Inga regler för Security Guard är aktiva.",
       "WATCHES_SHOW_ALL": "Visa alla ({count})",
-      "WATCHES_SHOW_ACCESS": "Visa bara de som behöver åtkomst ({count})"
+      "WATCHES_SHOW_ACCESS": "Visa bara de för operatörer ({count})"
     },
     "REPORT": {
       "TITLE": "Säkerhetsfynd",

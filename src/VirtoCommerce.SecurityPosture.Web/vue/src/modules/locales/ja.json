@@ -27,7 +27,6 @@
       "TARGET": "目標 {target}",
       "GUARD_LAST_WEEK": "過去 7 日間",
       "GUARD_BLOCKED": "ブロック",
-      "GUARD_APPROVAL": "承認待ちへ",
       "GUARD_RECORDED": "記録",
       "GUARD_NOW_WAITING": "件の操作が 2 人目の承認を待っています",
       "GUARD_NOW_OBSERVE": "監視: 危険な変更は記録のみ",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "承認を開く",
       "COMMENT": "コメント",
       "EVENTS": "最近の Security Guard イベント",
-      "WEEK_LINE": "過去 7 日間: ブロック {blocked} 件 · 承認依頼 {waiting} 件 · 記録 {recorded} 件",
+      "WEEK_LINE": "過去 7 日間: ブロック {blocked} 件 · 記録 {recorded} 件",
       "EVENTS_SEARCH": "ユーザー、ルール、対象で検索",
       "EVENTS_EMPTY": "リスクの高い操作はまだ記録されていません。",
       "EVENTS_NO_MATCH": "フィルターに一致する Security Guard イベントはありません。",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Security Guard を保護から {mode} に切り替え",
       "REQUEST_ACCESS": "{users} のアクセス権 ({hours} 時間)",
       "REQUEST_EMERGENCY_ACCESS": "{users} の緊急アクセス ({hours} 時間)",
-      "PROTECT_ACCESS": "アクセス権が必要",
+      "PROTECT_ACCESS": "オペレーターのみ",
       "PROTECT_NOTIFY": "記録のみ",
       "STEP_EMERGENCY_TITLE": "緊急アクセスが開いています: {users}",
       "STEP_EMERGENCY_TEXT": "なぜ必要だったのか本人に確認してください。不要になったら下で取り消してください。",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Security Guard が危険とみなす変更と、保護モードでそれぞれに必要なもの。監視モードでは記録されるだけです。",
       "WATCHES_EMPTY": "有効な Security Guard のルールはありません。",
       "WATCHES_SHOW_ALL": "すべて表示 ({count})",
-      "WATCHES_SHOW_ACCESS": "アクセス権が必要なものだけ表示 ({count})"
+      "WATCHES_SHOW_ACCESS": "オペレーター専用のものだけ表示 ({count})"
     },
     "REPORT": {
       "TITLE": "セキュリティの検出事項",

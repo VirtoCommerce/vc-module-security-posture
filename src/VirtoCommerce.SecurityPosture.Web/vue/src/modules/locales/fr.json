@@ -27,7 +27,6 @@
       "TARGET": "objectif {target}",
       "GUARD_LAST_WEEK": "7 derniers jours",
       "GUARD_BLOCKED": "bloquées",
-      "GUARD_APPROVAL": "envoyées pour approbation",
       "GUARD_RECORDED": "enregistrées",
       "GUARD_NOW_WAITING": "action attend une seconde personne | actions attendent une seconde personne",
       "GUARD_NOW_OBSERVE": "Observation : les modifications risquées sont seulement journalisées",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Ouvrir les approbations",
       "COMMENT": "Commentaire",
       "EVENTS": "Événements récents de Security Guard",
-      "WEEK_LINE": "7 derniers jours : {blocked} bloquées · {waiting} envoyées pour approbation · {recorded} journalisées",
+      "WEEK_LINE": "7 derniers jours : {blocked} bloquées · {recorded} journalisées",
       "EVENTS_SEARCH": "Rechercher par utilisateur, règle ou cible",
       "EVENTS_EMPTY": "Aucune opération risquée n'a encore été journalisée.",
       "EVENTS_NO_MATCH": "Aucun événement de Security Guard ne correspond aux filtres.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Passer Security Guard de Protection à {mode}",
       "REQUEST_ACCESS": "Accès pour {users} pendant {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Accès d'urgence pour {users} pendant {hours} h",
-      "PROTECT_ACCESS": "Nécessite un accès",
+      "PROTECT_ACCESS": "Opérateurs seulement",
       "PROTECT_NOTIFY": "Seulement journalisé",
       "STEP_EMERGENCY_TITLE": "Un accès d'urgence est ouvert : {users}",
       "STEP_EMERGENCY_TEXT": "Demandez à la personne pourquoi elle en avait besoin. Révoquez-le ci-dessous s'il n'est plus nécessaire.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Les modifications que Security Guard considère comme risquées, et ce qu'il faut pour chacune en Protection. En Observation, elles sont seulement journalisées.",
       "WATCHES_EMPTY": "Aucune règle de Security Guard n'est active.",
       "WATCHES_SHOW_ALL": "Tout afficher ({count})",
-      "WATCHES_SHOW_ACCESS": "Afficher seulement celles qui demandent un accès ({count})"
+      "WATCHES_SHOW_ACCESS": "Afficher seulement celles réservées aux opérateurs ({count})"
     },
     "REPORT": {
       "TITLE": "Constats de sécurité",

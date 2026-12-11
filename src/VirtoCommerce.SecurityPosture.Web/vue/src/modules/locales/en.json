@@ -27,7 +27,6 @@
       "TARGET": "target {target}",
       "GUARD_LAST_WEEK": "Last 7 days",
       "GUARD_BLOCKED": "blocked",
-      "GUARD_APPROVAL": "sent for approval",
       "GUARD_RECORDED": "recorded",
       "GUARD_NOW_WAITING": "action waits for a second person | actions wait for a second person",
       "GUARD_NOW_OBSERVE": "Observe: risky changes are only recorded",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Open approvals",
       "COMMENT": "Comment",
       "EVENTS": "Recent Security Guard events",
-      "WEEK_LINE": "Last 7 days: blocked: {blocked} · sent for approval: {waiting} · recorded: {recorded}",
+      "WEEK_LINE": "Last 7 days: blocked: {blocked} · recorded: {recorded}",
       "EVENTS_SEARCH": "Search by user, rule or target",
       "EVENTS_EMPTY": "No risky operation has been recorded yet.",
       "EVENTS_NO_MATCH": "No Security Guard event matches the filters.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Switch Security Guard from Protect to {mode}",
       "REQUEST_ACCESS": "Access for {users} for {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Emergency access for {users} for {hours} h",
-      "PROTECT_ACCESS": "Needs access",
+      "PROTECT_ACCESS": "Only operators",
       "PROTECT_NOTIFY": "Only recorded",
       "STEP_EMERGENCY_TITLE": "Emergency access is open: {users}",
       "STEP_EMERGENCY_TEXT": "Check with the person why they needed it. Revoke it below if it is no longer needed.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "The changes Security Guard treats as risky, and what each needs in Protect. In Observe they are only recorded.",
       "WATCHES_EMPTY": "No Security Guard rules are active.",
       "WATCHES_SHOW_ALL": "Show all ({count})",
-      "WATCHES_SHOW_ACCESS": "Show only those that need access ({count})"
+      "WATCHES_SHOW_ACCESS": "Show only those for operators ({count})"
     },
     "REPORT": {
       "TITLE": "Security findings",

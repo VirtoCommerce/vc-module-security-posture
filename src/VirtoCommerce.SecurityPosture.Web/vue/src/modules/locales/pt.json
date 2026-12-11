@@ -27,7 +27,6 @@
       "TARGET": "meta {target}",
       "GUARD_LAST_WEEK": "Últimos 7 dias",
       "GUARD_BLOCKED": "bloqueadas",
-      "GUARD_APPROVAL": "enviadas para aprovação",
       "GUARD_RECORDED": "registradas",
       "GUARD_NOW_WAITING": "ação aguarda uma segunda pessoa | ações aguardam uma segunda pessoa",
       "GUARD_NOW_OBSERVE": "Observação: alterações arriscadas são apenas registradas",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Abrir Aprovações",
       "COMMENT": "Comentário",
       "EVENTS": "Eventos recentes do Security Guard",
-      "WEEK_LINE": "Últimos 7 dias: {blocked} bloqueadas · {waiting} enviadas para aprovação · {recorded} registradas",
+      "WEEK_LINE": "Últimos 7 dias: {blocked} bloqueadas · {recorded} registradas",
       "EVENTS_SEARCH": "Pesquisar por usuário, regra ou alvo",
       "EVENTS_EMPTY": "Nenhuma operação arriscada foi registrada ainda.",
       "EVENTS_NO_MATCH": "Nenhum evento do Security Guard corresponde aos filtros.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Mudar o Security Guard de Proteção para {mode}",
       "REQUEST_ACCESS": "Acesso para {users} por {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Acesso de emergência para {users} por {hours} h",
-      "PROTECT_ACCESS": "Exige acesso",
+      "PROTECT_ACCESS": "Só operadores",
       "PROTECT_NOTIFY": "Só registrada",
       "STEP_EMERGENCY_TITLE": "Há um acesso de emergência aberto: {users}",
       "STEP_EMERGENCY_TEXT": "Pergunte à pessoa por que ela precisou dele. Revogue-o abaixo se não for mais necessário.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "As alterações que o Security Guard considera arriscadas e o que cada uma precisa em Proteção. Em Observação elas são apenas registradas.",
       "WATCHES_EMPTY": "Nenhuma regra do Security Guard está ativa.",
       "WATCHES_SHOW_ALL": "Mostrar todas ({count})",
-      "WATCHES_SHOW_ACCESS": "Mostrar só as que precisam de acesso ({count})"
+      "WATCHES_SHOW_ACCESS": "Mostrar só as de operadores ({count})"
     },
     "REPORT": {
       "TITLE": "Achados de segurança",

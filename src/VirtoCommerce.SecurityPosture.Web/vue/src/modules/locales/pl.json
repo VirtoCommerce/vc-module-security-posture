@@ -27,7 +27,6 @@
       "TARGET": "cel {target}",
       "GUARD_LAST_WEEK": "Ostatnie 7 dni",
       "GUARD_BLOCKED": "zablokowane",
-      "GUARD_APPROVAL": "do zatwierdzenia",
       "GUARD_RECORDED": "zapisane",
       "GUARD_NOW_WAITING": "w kolejce do zatwierdzenia przez drugą osobę",
       "GUARD_NOW_OBSERVE": "Obserwacja: ryzykowne zmiany są tylko rejestrowane",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Otwórz Zatwierdzenia",
       "COMMENT": "Komentarz",
       "EVENTS": "Ostatnie zdarzenia Security Guard",
-      "WEEK_LINE": "Ostatnie 7 dni: zablokowane {blocked} · wysłane do zatwierdzenia {waiting} · zarejestrowane {recorded}",
+      "WEEK_LINE": "Ostatnie 7 dni: zablokowane {blocked} · zarejestrowane {recorded}",
       "EVENTS_SEARCH": "Szukaj według użytkownika, reguły lub obiektu",
       "EVENTS_EMPTY": "Nie zarejestrowano jeszcze żadnej ryzykownej operacji.",
       "EVENTS_NO_MATCH": "Żadne zdarzenie Security Guard nie pasuje do filtrów.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Przełącz Security Guard z trybu Ochrona na {mode}",
       "REQUEST_ACCESS": "Dostęp dla {users} na {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Dostęp awaryjny dla {users} na {hours} h",
-      "PROTECT_ACCESS": "Wymaga dostępu",
+      "PROTECT_ACCESS": "Tylko operatorzy",
       "PROTECT_NOTIFY": "Tylko rejestrowana",
       "STEP_EMERGENCY_TITLE": "Dostęp awaryjny jest otwarty: {users}",
       "STEP_EMERGENCY_TEXT": "Zapytaj tę osobę, po co go potrzebowała. Odbierz go poniżej, jeśli nie jest już potrzebny.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Które zmiany Security Guard uznaje za ryzykowne i czego każda wymaga w trybie Ochrona. W trybie Obserwacja są tylko rejestrowane.",
       "WATCHES_EMPTY": "Żadna reguła Security Guard nie jest aktywna.",
       "WATCHES_SHOW_ALL": "Pokaż wszystkie ({count})",
-      "WATCHES_SHOW_ACCESS": "Pokaż tylko te, które wymagają dostępu ({count})"
+      "WATCHES_SHOW_ACCESS": "Pokaż tylko te dla operatorów ({count})"
     },
     "REPORT": {
       "TITLE": "Ustalenia bezpieczeństwa",

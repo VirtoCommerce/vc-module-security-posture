@@ -36,10 +36,6 @@
             {{ t("SECURITY_POSTURE.WIDGET.GUARD_BLOCKED") }}
           </span>
           <span>
-            <b>{{ status.lastWeek.RequireApproval ?? 0 }}</b>
-            {{ t("SECURITY_POSTURE.WIDGET.GUARD_APPROVAL") }}
-          </span>
-          <span>
             <b>{{ status.lastWeek.Notify ?? 0 }}</b>
             {{ t("SECURITY_POSTURE.WIDGET.GUARD_RECORDED") }}
           </span>

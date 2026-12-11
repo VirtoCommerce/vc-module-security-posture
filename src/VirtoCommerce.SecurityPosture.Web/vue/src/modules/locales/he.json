@@ -27,7 +27,6 @@
       "TARGET": "יעד {target}",
       "GUARD_LAST_WEEK": "7 הימים האחרונים",
       "GUARD_BLOCKED": "נחסמו",
-      "GUARD_APPROVAL": "נשלחו לאישור",
       "GUARD_RECORDED": "נרשמו",
       "GUARD_NOW_WAITING": "פעולה ממתינה לאדם שני | פעולות ממתינות לאדם שני",
       "GUARD_NOW_OBSERVE": "ניטור: שינויים מסוכנים רק מתועדים",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "פתיחת אישורים",
       "COMMENT": "הערה",
       "EVENTS": "אירועי Security Guard אחרונים",
-      "WEEK_LINE": "7 הימים האחרונים: {blocked} נחסמו · {waiting} נשלחו לאישור · {recorded} תועדו",
+      "WEEK_LINE": "7 הימים האחרונים: {blocked} נחסמו · {recorded} תועדו",
       "EVENTS_SEARCH": "חיפוש לפי משתמש, כלל או יעד",
       "EVENTS_EMPTY": "עדיין לא תועדה אף פעולה מסוכנת.",
       "EVENTS_NO_MATCH": "אף אירוע של Security Guard אינו תואם את המסננים.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "העברת Security Guard מהגנה ל{mode}",
       "REQUEST_ACCESS": "גישה עבור {users} ל-{hours} שע'",
       "REQUEST_EMERGENCY_ACCESS": "גישת חירום עבור {users} ל-{hours} שע'",
-      "PROTECT_ACCESS": "דורש גישה",
+      "PROTECT_ACCESS": "מפעילים בלבד",
       "PROTECT_NOTIFY": "רק מתועד",
       "STEP_EMERGENCY_TITLE": "גישת חירום פתוחה: {users}",
       "STEP_EMERGENCY_TEXT": "בררו עם האדם למה הוא היה צריך אותה. בטלו אותה למטה אם היא כבר לא נחוצה.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "השינויים ש-Security Guard מחשיב כמסוכנים ומה כל אחד מהם צריך במצב הגנה. במצב ניטור הם רק מתועדים.",
       "WATCHES_EMPTY": "אין כללים פעילים של Security Guard.",
       "WATCHES_SHOW_ALL": "הצג הכול ({count})",
-      "WATCHES_SHOW_ACCESS": "הצג רק את אלה שדורשים גישה ({count})"
+      "WATCHES_SHOW_ACCESS": "להציג רק את אלה של מפעילים ({count})"
     },
     "REPORT": {
       "TITLE": "ממצאי אבטחה",

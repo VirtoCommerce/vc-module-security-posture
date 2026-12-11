@@ -27,7 +27,6 @@
       "TARGET": "tavoite {target}",
       "GUARD_LAST_WEEK": "Viimeiset 7 päivää",
       "GUARD_BLOCKED": "estetty",
-      "GUARD_APPROVAL": "hyväksyttäväksi",
       "GUARD_RECORDED": "kirjattu",
       "GUARD_NOW_WAITING": "toiminto odottaa toista henkilöä | toimintoa odottaa toista henkilöä",
       "GUARD_NOW_OBSERVE": "Tarkkailu: riskialttiit muutokset vain kirjataan",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Avaa Hyväksynnät",
       "COMMENT": "Kommentti",
       "EVENTS": "Security Guardin viimeisimmät tapahtumat",
-      "WEEK_LINE": "Viimeiset 7 päivää: {blocked} estetty · {waiting} lähetetty hyväksyttäväksi · {recorded} kirjattu",
+      "WEEK_LINE": "Viimeiset 7 päivää: {blocked} estetty · {recorded} kirjattu",
       "EVENTS_SEARCH": "Hae käyttäjän, säännön tai kohteen mukaan",
       "EVENTS_EMPTY": "Yhtään riskialtista toimintoa ei ole vielä kirjattu.",
       "EVENTS_NO_MATCH": "Mikään Security Guardin tapahtuma ei vastaa suodattimia.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Vaihda Security Guardin tila Suojauksesta tilaan {mode}",
       "REQUEST_ACCESS": "Käyttöoikeus käyttäjille {users} {hours} h ajaksi",
       "REQUEST_EMERGENCY_ACCESS": "Hätäkäyttöoikeus käyttäjille {users} {hours} h ajaksi",
-      "PROTECT_ACCESS": "Vaatii käyttöoikeuden",
+      "PROTECT_ACCESS": "Vain operaattorit",
       "PROTECT_NOTIFY": "Vain kirjataan",
       "STEP_EMERGENCY_TITLE": "Hätäkäyttöoikeus on auki: {users}",
       "STEP_EMERGENCY_TEXT": "Kysy henkilöltä, miksi hän tarvitsi sitä. Peru se alla, jos sitä ei enää tarvita.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Mitä muutoksia Security Guard pitää riskialttiina ja mitä kukin vaatii Suojaus-tilassa. Tarkkailu-tilassa ne vain kirjataan.",
       "WATCHES_EMPTY": "Security Guardin sääntöjä ei ole käytössä.",
       "WATCHES_SHOW_ALL": "Näytä kaikki ({count})",
-      "WATCHES_SHOW_ACCESS": "Näytä vain käyttöoikeutta vaativat ({count})"
+      "WATCHES_SHOW_ACCESS": "Näytä vain operaattoreille kuuluvat ({count})"
     },
     "REPORT": {
       "TITLE": "Tietoturvalöydökset",

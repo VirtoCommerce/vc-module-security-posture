@@ -27,7 +27,6 @@
       "TARGET": "obiettivo {target}",
       "GUARD_LAST_WEEK": "Ultimi 7 giorni",
       "GUARD_BLOCKED": "bloccate",
-      "GUARD_APPROVAL": "inviate per approvazione",
       "GUARD_RECORDED": "registrate",
       "GUARD_NOW_WAITING": "azione attende una seconda persona | azioni attendono una seconda persona",
       "GUARD_NOW_OBSERVE": "Osservazione: le modifiche rischiose vengono solo registrate",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Apri Approvazioni",
       "COMMENT": "Commento",
       "EVENTS": "Eventi recenti di Security Guard",
-      "WEEK_LINE": "Ultimi 7 giorni: {blocked} bloccate · {waiting} inviate per approvazione · {recorded} registrate",
+      "WEEK_LINE": "Ultimi 7 giorni: {blocked} bloccate · {recorded} registrate",
       "EVENTS_SEARCH": "Cerca per utente, regola o destinazione",
       "EVENTS_EMPTY": "Non è ancora stata registrata alcuna operazione rischiosa.",
       "EVENTS_NO_MATCH": "Nessun evento di Security Guard corrisponde ai filtri.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Passare Security Guard da Protezione a {mode}",
       "REQUEST_ACCESS": "Accesso per {users} per {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Accesso di emergenza per {users} per {hours} h",
-      "PROTECT_ACCESS": "Richiede l'accesso",
+      "PROTECT_ACCESS": "Solo operatori",
       "PROTECT_NOTIFY": "Solo registrata",
       "STEP_EMERGENCY_TITLE": "C'è un accesso di emergenza aperto: {users}",
       "STEP_EMERGENCY_TEXT": "Chiedi alla persona perché ne aveva bisogno. Revocalo qui sotto se non serve più.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Le modifiche che Security Guard considera rischiose e cosa serve a ciascuna in Protezione. In Osservazione vengono solo registrate.",
       "WATCHES_EMPTY": "Nessuna regola di Security Guard è attiva.",
       "WATCHES_SHOW_ALL": "Mostra tutte ({count})",
-      "WATCHES_SHOW_ACCESS": "Mostra solo quelle che richiedono accesso ({count})"
+      "WATCHES_SHOW_ACCESS": "Mostra solo quelle per operatori ({count})"
     },
     "REPORT": {
       "TITLE": "Rilievi di sicurezza",

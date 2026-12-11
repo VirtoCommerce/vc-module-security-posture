@@ -27,7 +27,6 @@
       "TARGET": "objetivo {target}",
       "GUARD_LAST_WEEK": "Últimos 7 días",
       "GUARD_BLOCKED": "bloqueadas",
-      "GUARD_APPROVAL": "enviadas a aprobación",
       "GUARD_RECORDED": "registradas",
       "GUARD_NOW_WAITING": "acción espera a una segunda persona | acciones esperan a una segunda persona",
       "GUARD_NOW_OBSERVE": "Observar: los cambios de riesgo solo se registran",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Abrir Aprobaciones",
       "COMMENT": "Comentario",
       "EVENTS": "Eventos recientes de Security Guard",
-      "WEEK_LINE": "Últimos 7 días: {blocked} bloqueadas · {waiting} enviadas para aprobación · {recorded} registradas",
+      "WEEK_LINE": "Últimos 7 días: {blocked} bloqueadas · {recorded} registradas",
       "EVENTS_SEARCH": "Buscar por usuario, regla u objetivo",
       "EVENTS_EMPTY": "Aún no se ha registrado ninguna operación de riesgo.",
       "EVENTS_NO_MATCH": "Ningún evento de Security Guard coincide con los filtros.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Cambiar Security Guard de Proteger a {mode}",
       "REQUEST_ACCESS": "Acceso para {users} durante {hours} h",
       "REQUEST_EMERGENCY_ACCESS": "Acceso de emergencia para {users} durante {hours} h",
-      "PROTECT_ACCESS": "Requiere acceso",
+      "PROTECT_ACCESS": "Solo operadores",
       "PROTECT_NOTIFY": "Solo se registra",
       "STEP_EMERGENCY_TITLE": "Hay un acceso de emergencia abierto: {users}",
       "STEP_EMERGENCY_TEXT": "Pregunte a la persona por qué lo necesitaba. Revóquelo abajo si ya no hace falta.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Qué cambios considera de riesgo Security Guard y qué necesita cada uno en Proteger. En Observar solo se registran.",
       "WATCHES_EMPTY": "No hay reglas de Security Guard activas.",
       "WATCHES_SHOW_ALL": "Mostrar todas ({count})",
-      "WATCHES_SHOW_ACCESS": "Mostrar solo las que necesitan acceso ({count})"
+      "WATCHES_SHOW_ACCESS": "Mostrar solo los de operadores ({count})"
     },
     "REPORT": {
       "TITLE": "Hallazgos de seguridad",

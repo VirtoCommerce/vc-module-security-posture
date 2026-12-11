@@ -129,7 +129,6 @@ const weekLine = computed(() =>
   status.value
     ? t("SECURITY_POSTURE.GUARD.WEEK_LINE", {
         blocked: status.value.lastWeek.Block ?? 0,
-        waiting: status.value.lastWeek.RequireApproval ?? 0,
         recorded: status.value.lastWeek.Notify ?? 0,
       })
     : "",

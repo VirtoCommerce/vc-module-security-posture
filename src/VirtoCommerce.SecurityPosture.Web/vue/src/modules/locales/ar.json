@@ -27,7 +27,6 @@
       "TARGET": "الهدف {target}",
       "GUARD_LAST_WEEK": "آخر 7 أيام",
       "GUARD_BLOCKED": "محظورة",
-      "GUARD_APPROVAL": "مرسلة للموافقة",
       "GUARD_RECORDED": "مسجلة",
       "GUARD_NOW_WAITING": "إجراء ينتظر شخصًا ثانيًا | إجراءات تنتظر شخصًا ثانيًا",
       "GUARD_NOW_OBSERVE": "مراقبة: التغييرات الخطرة تُسجَّل فقط",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "فتح الموافقات",
       "COMMENT": "تعليق",
       "EVENTS": "أحدث أحداث Security Guard",
-      "WEEK_LINE": "آخر 7 أيام: {blocked} محظورة · {waiting} مُرسلة للموافقة · {recorded} مسجّلة",
+      "WEEK_LINE": "آخر 7 أيام: {blocked} محظورة · {recorded} مسجّلة",
       "EVENTS_SEARCH": "البحث حسب المستخدم أو القاعدة أو الهدف",
       "EVENTS_EMPTY": "لم تُسجَّل أي عملية خطرة بعد.",
       "EVENTS_NO_MATCH": "لا يطابق أي حدث من أحداث Security Guard عوامل التصفية.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "تبديل Security Guard من الحماية إلى {mode}",
       "REQUEST_ACCESS": "وصول لـ {users} لمدة {hours} س",
       "REQUEST_EMERGENCY_ACCESS": "وصول طارئ لـ {users} لمدة {hours} س",
-      "PROTECT_ACCESS": "يحتاج إلى وصول",
+      "PROTECT_ACCESS": "للمشغّلين فقط",
       "PROTECT_NOTIFY": "يُسجَّل فقط",
       "STEP_EMERGENCY_TITLE": "وصول طارئ مفتوح: {users}",
       "STEP_EMERGENCY_TEXT": "تحقق مع الشخص من سبب حاجته إليه. ألغِه أدناه إن لم يعد مطلوبًا.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "التغييرات التي يعدّها Security Guard خطرة، وما يحتاجه كل منها في وضع الحماية. في وضع المراقبة تُسجَّل فقط.",
       "WATCHES_EMPTY": "لا توجد قواعد نشطة في Security Guard.",
       "WATCHES_SHOW_ALL": "عرض الكل ({count})",
-      "WATCHES_SHOW_ACCESS": "عرض ما يحتاج إلى وصول فقط ({count})"
+      "WATCHES_SHOW_ACCESS": "عرض ما هو للمشغّلين فقط ({count})"
     },
     "REPORT": {
       "TITLE": "نتائج الأمان",

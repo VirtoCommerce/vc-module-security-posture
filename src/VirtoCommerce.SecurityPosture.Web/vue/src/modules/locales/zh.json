@@ -27,7 +27,6 @@
       "TARGET": "目标 {target}",
       "GUARD_LAST_WEEK": "最近 7 天",
       "GUARD_BLOCKED": "已阻止",
-      "GUARD_APPROVAL": "已送审",
       "GUARD_RECORDED": "已记录",
       "GUARD_NOW_WAITING": "个操作等待第二个人批准",
       "GUARD_NOW_OBSERVE": "观察：高风险变更仅被记录",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "打开审批",
       "COMMENT": "备注",
       "EVENTS": "最近的 Security Guard 事件",
-      "WEEK_LINE": "过去 7 天：已阻止 {blocked} · 已提交审批 {waiting} · 已记录 {recorded}",
+      "WEEK_LINE": "过去 7 天：已阻止 {blocked} · 已记录 {recorded}",
       "EVENTS_SEARCH": "按用户、规则或目标搜索",
       "EVENTS_EMPTY": "尚未记录任何高风险操作。",
       "EVENTS_NO_MATCH": "没有符合筛选条件的 Security Guard 事件。",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "将 Security Guard 从“保护”切换为“{mode}”",
       "REQUEST_ACCESS": "{users} 的访问权限，{hours} 小时",
       "REQUEST_EMERGENCY_ACCESS": "{users} 的紧急访问，{hours} 小时",
-      "PROTECT_ACCESS": "需要访问权限",
+      "PROTECT_ACCESS": "仅限操作员",
       "PROTECT_NOTIFY": "仅记录",
       "STEP_EMERGENCY_TITLE": "紧急访问已开启：{users}",
       "STEP_EMERGENCY_TEXT": "请向当事人确认为什么需要它。如果不再需要，请在下方撤销。",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Security Guard 视为高风险的变更，以及每项在“保护”模式下需要什么。在“观察”模式下仅记录。",
       "WATCHES_EMPTY": "没有启用的 Security Guard 规则。",
       "WATCHES_SHOW_ALL": "显示全部（{count}）",
-      "WATCHES_SHOW_ACCESS": "仅显示需要访问权限的（{count}）"
+      "WATCHES_SHOW_ACCESS": "仅显示仅限操作员的项（{count}）"
     },
     "REPORT": {
       "TITLE": "安全发现",

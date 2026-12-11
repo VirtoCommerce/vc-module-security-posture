@@ -27,7 +27,6 @@
       "TARGET": "mål {target}",
       "GUARD_LAST_WEEK": "Siste 7 dager",
       "GUARD_BLOCKED": "blokkert",
-      "GUARD_APPROVAL": "sendt til godkjenning",
       "GUARD_RECORDED": "registrert",
       "GUARD_NOW_WAITING": "handling venter på en ny person | handlinger venter på en ny person",
       "GUARD_NOW_OBSERVE": "Observasjon: risikable endringer bare registreres",
@@ -645,7 +644,7 @@
       "OPEN_APPROVALS": "Åpne Godkjenninger",
       "COMMENT": "Kommentar",
       "EVENTS": "Siste hendelser i Security Guard",
-      "WEEK_LINE": "Siste 7 dager: {blocked} blokkert · {waiting} sendt til godkjenning · {recorded} registrert",
+      "WEEK_LINE": "Siste 7 dager: {blocked} blokkert · {recorded} registrert",
       "EVENTS_SEARCH": "Søk etter bruker, regel eller mål",
       "EVENTS_EMPTY": "Ingen risikabel operasjon er registrert ennå.",
       "EVENTS_NO_MATCH": "Ingen hendelse i Security Guard samsvarer med filtrene.",
@@ -772,7 +771,7 @@
       "REQUEST_LEAVE_PROTECT": "Bytt Security Guard fra Beskyttelse til {mode}",
       "REQUEST_ACCESS": "Tilgang for {users} i {hours} t",
       "REQUEST_EMERGENCY_ACCESS": "Nødtilgang for {users} i {hours} t",
-      "PROTECT_ACCESS": "Krever tilgang",
+      "PROTECT_ACCESS": "Bare operatører",
       "PROTECT_NOTIFY": "Bare registrert",
       "STEP_EMERGENCY_TITLE": "Nødtilgang er åpen: {users}",
       "STEP_EMERGENCY_TEXT": "Spør personen hvorfor vedkommende trengte den. Tilbakekall den nedenfor hvis den ikke lenger trengs.",
@@ -808,7 +807,7 @@
       "WATCHES_NOTE": "Hvilke endringer Security Guard regner som risikable, og hva hver av dem trenger i Beskyttelse. I Observasjon blir de bare registrert.",
       "WATCHES_EMPTY": "Ingen regler for Security Guard er aktive.",
       "WATCHES_SHOW_ALL": "Vis alle ({count})",
-      "WATCHES_SHOW_ACCESS": "Vis bare de som trenger tilgang ({count})"
+      "WATCHES_SHOW_ACCESS": "Vis bare de for operatører ({count})"
     },
     "REPORT": {
       "TITLE": "Sikkerhetsfunn",
