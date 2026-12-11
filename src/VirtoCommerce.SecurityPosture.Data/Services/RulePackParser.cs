@@ -26,7 +26,7 @@ public static class RulePackParser
     private static readonly string[] _allowedImpacts = ["none", "admins", "everyone"];
     private const int MaxCombinationText = 512;
     private const int MaxProblemLength = 256;
-    private static readonly string[] _allowedAssets = ["installation", "store", "apiKey", "oauthApp", "package"];
+    private static readonly string[] _allowedAssets = ["installation", "store", "apiKey", "oauthApp", "package", "platform"];
     private static readonly char[] _versionSeparators = ['.', '-'];
 
     private static readonly IDeserializer _yaml = new DeserializerBuilder()

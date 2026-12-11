@@ -49,6 +49,7 @@ Change the mode on the Guard screen or through `PUT api/security-posture/guard/m
 |---|---|---|
 | `ConnectionStrings:VirtoCommerce.SecurityPosture` | `ConnectionStrings:VirtoCommerce` | Database of the module |
 | `SecurityPosture:SelfUrl` | the first address the server listens on | Base URL for the endpoint probe (`/docs/index.html`, `/ui/playground`, `/health`) |
+| `SecurityPosture:StableReleasesUrl` | `https://raw.githubusercontent.com/VirtoCommerce/vc-modules/master/bundles/stable.json` | The list of Stable releases (the one `vc-build update` reads) for the platform release controls `VC-SC-003`..`005`. Read at most every 12 hours; point an installation without internet access at a mirror. Without the list those controls check nothing |
 | `SecurityPosture:Guard:Operators` | empty | Permanent operators of Security Guard: Backoffice user names who make risky changes in Protect at any time. An array in `appsettings.json` (`"SecurityPosture": { "Guard": { "Operators": ["admin"] } }`), a comma-separated string, or environment variables (`SecurityPosture__Guard__Operators__0=admin`). Read-only on the Guard screen; a change needs access to the server and a restart. It is not a platform setting. |
 
 ## Jobs

@@ -86,7 +86,7 @@
           "required": ["asset"],
           "additionalProperties": false,
           "properties": {
-            "asset": { "enum": ["installation", "store", "apiKey", "oauthApp", "package"] },
+            "asset": { "enum": ["installation", "store", "apiKey", "oauthApp", "package", "platform"] },
             "environments": { "type": "array", "items": { "type": "string" } },
             "whenModule": { "type": "string", "description": "Evaluate only when this module is installed." },
             "match": { "type": "object", "description": "Narrow the assets, for example { storeId: b2b-store }." }

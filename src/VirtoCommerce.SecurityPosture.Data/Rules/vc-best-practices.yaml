@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.10
+  version: 2026.12.11
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -486,6 +486,62 @@ controls:
     remediation:
       kind: hosting
       guidance: Deploy modules through CI with vc-build and set VirtoCommerce__RefreshProbingFolderOnStart=false.
+
+  # Platform release: the running platform against the Stable releases Virto publishes (vc-modules bundles/stable.json).
+  # {asset} is the update to make, such as "Stable 16 (3.1076.28)". Edge (newer than the latest Stable) passes.
+  - id: VC-SC-003
+    title: The platform is on the latest Stable release
+    problem: "The platform isn't on the latest Stable release: update to {asset}"
+    description: "Stable releases come out about every quarter after full regression, end-to-end and load testing. Updating on each Stable release keeps every update small; a build between two Stable releases is an Edge build that gets no hotfixes."
+    category: ModulesSupplyChain
+    severity: medium
+    impact: none
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "6.3.3" }
+    appliesTo: { asset: platform }
+    parameters: { criticalBehind: 2 }
+    check:
+      facts: [platformRelease]
+      # one release behind, or an Edge build between two Stable releases; two or more behind is VC-SC-004
+      cel: item.behind == 0 || item.behind >= params.criticalBehind
+    remediation:
+      kind: hosting
+      guidance: "Set the Stable platform and module versions in vc-package.json and run vc-build update, then rebuild your custom modules, run your tests and deploy. Release notes: https://github.com/VirtoCommerce/vc-release-notes"
+
+  - id: VC-SC-004
+    title: The platform is less than two Stable releases behind
+    problem: "The platform is two or more Stable releases behind and gets no hotfixes: update to {asset}"
+    description: "Virto ships hotfixes, including security fixes, only for the two latest Stable releases. An older platform no longer receives them, and every release skipped makes the update bigger."
+    category: ModulesSupplyChain
+    severity: critical
+    impact: none
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "6.3.3" }
+    appliesTo: { asset: platform }
+    parameters: { criticalBehind: 2 }
+    check:
+      facts: [platformRelease]
+      cel: item.behind < params.criticalBehind
+    remediation:
+      kind: hosting
+      guidance: "Plan the update now: set the Stable platform and module versions in vc-package.json, run vc-build update, follow the migration notes of the releases you skip, then rebuild your custom modules, test and deploy. Virto Commerce can help with the update."
+
+  - id: VC-SC-005
+    title: The latest hotfixes of the Stable release are installed
+    problem: "Hotfixes for the platform's Stable release are out: update to {asset}"
+    description: "A hotfix is a backward-compatible patch of a Stable release: fixes only, no new features and no migration. Not installing it leaves known bugs and security issues in place."
+    category: ModulesSupplyChain
+    severity: medium
+    impact: none
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "6.3.3" }
+    appliesTo: { asset: platform }
+    check:
+      facts: [platformRelease]
+      cel: "!item.missingHotfix"
+    remediation:
+      kind: hosting
+      guidance: "Raise the platform's patch version (the last number) in vc-package.json to the latest build of your Stable release, run vc-build update and deploy."
 
   # Hosting (attested)
   - id: VC-HOST-001

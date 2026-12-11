@@ -195,7 +195,7 @@ public class RuleEngineTests
     {
         var before = RulePackParser.Parse(RuleSourceService.ReadEmbedded("vc-best-practices.yaml")).Controls.ToDictionary(c => c.Id);
         var updatedYaml = RuleSourceService.ReadEmbedded("vc-best-practices.yaml")
-            .Replace("version: 2026.12.10", "version: 2026.12.11")
+            .Replace("version: 2026.12.11", "version: 2026.12.12")
             .Replace("title: \"Backoffice sessions end after 15 minutes without activity\"", "title: \"Backoffice sessions end after 15 minutes idle\"");
         var after = RulePackParser.Parse(updatedYaml).Controls.ToDictionary(c => c.Id);
 

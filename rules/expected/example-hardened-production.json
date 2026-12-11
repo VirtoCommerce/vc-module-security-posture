@@ -27,6 +27,9 @@
   "VC-SC-001 VirtoCommerce.CatalogModule.Core 3.1010.0 Pass",
   "VC-SC-001 SixLabors.ImageSharp 3.1.5 Pass",
   "VC-SC-002 installation Pass",
+  "VC-SC-003 platform Pass",
+  "VC-SC-004 platform Pass",
+  "VC-SC-005 platform Pass",
   "VC-HOST-001 installation Pass",
   "ACME-001 key-pim Pass",
   "ACME-002 b2b-store Pass"

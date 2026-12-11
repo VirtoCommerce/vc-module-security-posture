@@ -162,5 +162,20 @@
   "data": {
     "secureSettingsEncrypted": false,
     "dataProtectionKeysShared": false
-  }
+  },
+  "platformRelease": [
+    {
+      "id": "platform",
+      "name": "Stable 16 (3.1076.28)",
+      "version": "3.1007.20",
+      "channel": "stable",
+      "stable": 14,
+      "latestStable": 16,
+      "latestStableVersion": "3.1076.28",
+      "nearestStable": 15,
+      "behind": 2,
+      "latestBuild": "3.1007.35",
+      "missingHotfix": false
+    }
+  ]
 }

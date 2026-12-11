@@ -70,6 +70,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
 
         // Facts: read only, collected by this module itself.
         serviceCollection.AddTransient<IFactProvider, InstallationFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, PlatformReleaseFactProvider>();
         serviceCollection.AddTransient<IFactProvider, ConfigurationFactProvider>();
         serviceCollection.AddTransient<IFactProvider, IdentityFactProvider>();
         serviceCollection.AddTransient<IFactProvider, SessionFactProvider>();

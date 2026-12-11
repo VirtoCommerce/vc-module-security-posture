@@ -18,7 +18,7 @@ public class CelRuleEvaluator : IRuleEvaluator
     private static readonly string[] _areas =
     [
         "installation", "configuration", "identity", "sessions", "settings", "modules", "packages", "apiKeys",
-        "oauthApps", "oauth", "signIns", "endpoints", "data", "stores", "mcp",
+        "oauthApps", "oauth", "signIns", "endpoints", "data", "stores", "mcp", "platformRelease",
     ];
 
     private readonly CelEnv _env = CelEnv.Create(new CelEnvSettings
@@ -184,6 +184,7 @@ public class CelRuleEvaluator : IRuleEvaluator
         "apiKey" => "apiKeys",
         "oauthApp" => "oauthApps",
         "package" => "packages",
+        "platform" => "platformRelease",
         _ => null,
     };
 

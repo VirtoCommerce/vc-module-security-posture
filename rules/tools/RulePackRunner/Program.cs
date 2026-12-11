@@ -89,6 +89,7 @@ foreach (var packId in included)
             "store" => List("stores"),
             "apiKey" => List("apiKeys"),
             "oauthApp" => List("oauthApps"),
+            "platform" => List("platformRelease"),
             _ => throw new InvalidOperationException($"Unknown asset {asset}"),
         };
         if (applies.GetValueOrDefault("match") is Dictionary<string, object?> match && match.GetValueOrDefault("storeId") is string storeId)

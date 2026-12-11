@@ -119,6 +119,7 @@ The built-in **Demo tour** (the **Take the tour** step on the Security posture h
 
 ## Hosting notes
 
+* **Platform release.** Three controls compare the platform version with the Stable releases Virto publishes (see `SecurityPosture:StableReleasesUrl`): `VC-SC-003` (medium) when the platform is one Stable release behind or is an Edge build between two Stable releases; `VC-SC-004` (critical) when it is two or more Stable releases behind, because Virto ships hotfixes only for the two latest Stable releases; `VC-SC-005` (medium) when the platform runs the latest Stable release but a newer hotfix build of it is out. Each finding names the update, such as *Stable 16 (3.1076.28)*. A version newer than the latest Stable release is Edge and gets no finding.
 * **Endpoint probe.** The module probes `/docs/index.html`, `/ui/playground` and `/health` on its own address. Behind a proxy, or when the server listens on several addresses, set `SecurityPosture:SelfUrl` to the address the module should probe.
 * **Several instances.** Source tokens are encrypted with ASP.NET Core Data Protection. Share the data protection keys between instances (for example in Redis), or an instance can't read a token saved on another.
 * **Outbound traffic.** Source checks call `api.github.com`, `api.osv.dev` and `www.cisa.gov` unless you point the sources elsewhere. Allow these hosts or use local sources.
