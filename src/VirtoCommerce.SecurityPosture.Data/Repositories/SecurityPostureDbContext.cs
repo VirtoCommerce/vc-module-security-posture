@@ -31,7 +31,6 @@ public class SecurityPostureDbContext : DbContextBase
     public DbSet<UxEventEntity> UxEvents { get; set; }
     public DbSet<GuardEventEntity> GuardEvents { get; set; }
     public DbSet<GuardRequestEntity> GuardRequests { get; set; }
-    public DbSet<ApproverGrantEntity> ApproverGrants { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -75,9 +74,6 @@ public class SecurityPostureDbContext : DbContextBase
         modelBuilder.Entity<GuardRequestEntity>().HasIndex(x => x.CreatedDate);
         modelBuilder.Entity<GuardRequestEntity>().HasIndex(x => x.State);
         modelBuilder.Entity<GuardRequestEntity>().HasIndex(x => x.Fingerprint);
-
-        modelBuilder.Entity<ApproverGrantEntity>().ToAuditableEntityTable("SecurityPostureApproverGrant");
-        modelBuilder.Entity<ApproverGrantEntity>().HasIndex(x => new { x.UserId, x.ValidUntil });
 
         switch (Database.ProviderName)
         {

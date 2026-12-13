@@ -19,8 +19,6 @@ export interface Finding {
   assetKey: string;
   assetName: string;
   state: FindingState;
-  ownerId?: string;
-  ownerName?: string;
   dueDate?: string;
   firstSeenDate: string;
   lastSeenDate: string;
@@ -64,22 +62,9 @@ export interface SecurityRoleCounts {
   rolesWithManageAndApprove: number;
 }
 
-/** approval rights for a while (a preview feature): fixes and risk acceptances up to 30 days (never Security Guard requests) */
-export interface ApproverGrant {
-  id: string;
-  userId: string;
-  userName: string;
-  validUntil: string;
-  reason: string;
-  grantedBy: string;
-  createdDate: string;
-}
-
 export interface SetupStatus {
   roles: SecurityRoleCounts;
-  activeGrants: number;
   canApprove: boolean;
-  myGrant?: ApproverGrant;
 }
 
 export interface FindingEvent {
@@ -177,7 +162,6 @@ export interface PostureAction {
   remediationKind: RemediationKind;
   state: FindingState;
   dueDate?: string;
-  ownerName?: string;
   regressed: boolean;
   pastDue: boolean;
 }
@@ -218,8 +202,6 @@ export interface FrameworkCoverage {
 }
 
 export interface PostureSummary {
-  /** the "Preview features" setting */
-  previewFeatures?: boolean;
   score: number;
   scoreDelta: number;
   target: number;
@@ -363,8 +345,6 @@ export interface FindingSearch {
   states?: FindingState[];
   onlyOpen?: boolean;
   pastDue?: boolean;
-  /** the owner's user id */
-  ownerId?: string;
   skip?: number;
   take?: number;
   sort?: string;
@@ -568,7 +548,7 @@ function readableError(message: string): string {
   return first.length > 240 ? first.slice(0, 237) + "…" : first;
 }
 
-// Called after a request that changed something (approve, request a fix, assign…), so the menu badges follow at once
+// Called after a request that changed something (approve, request a fix…), so the menu badges follow at once
 // instead of at the shell's next minute. Searches are POST too and change nothing; they don't call it.
 export const changeListeners: { notify: () => void } = { notify: () => undefined };
 
@@ -676,7 +656,6 @@ export const api = {
     ),
   findings: (criteria: FindingSearch) => request<SearchResult<Finding>>("POST", "/findings/search", criteria),
   finding: (id: string) => request<FindingDetails>("GET", `/findings/${id}`),
-  assign: (id: string, body: { ownerId?: string; ownerName?: string; dueDate?: string; comment?: string }) => request<Finding>("POST", `/findings/${id}/assign`, body),
   falsePositive: (id: string, comment?: string) => request<Finding>("POST", `/findings/${id}/false-positive`, { comment }),
   reopen: (id: string, comment?: string) => request<Finding>("POST", `/findings/${id}/reopen`, { comment }),
   fixPreview: (id: string) => request<ChangeRequest>("GET", `/findings/${id}/fix-preview`),
@@ -701,15 +680,11 @@ export const api = {
   dismissPack: (id: string, comment?: string) => request<RulePackVersion>("POST", `/packs/${id}/dismiss`, { comment }),
   saveCustomRule: (control: Partial<Control>) => request<RulePackVersion>("POST", "/rules/custom", control),
   setup: () => request<SetupStatus>("GET", "/setup"),
-  approverGrants: () => request<{ results: ApproverGrant[] }>("GET", "/approver-grants").then((r) => r.results),
-  grantApprover: (grant: { userId: string; days: number; reason: string }) => request<ApproverGrant>("POST", "/approver-grants", grant),
-  revokeApprover: (id: string) => request<ApproverGrant>("POST", `/approver-grants/${id}/revoke`),
   testRule: (cel: string, asset?: string) => request<{ valid: boolean; error?: string; results: { asset: string; outcome: string }[] }>("POST", "/rules/test", { cel, asset }),
   advisories: () => request<Advisory[]>("GET", "/advisories"),
   evidence: () => request<EvidencePack[]>("GET", "/evidence"),
   createEvidence: (framework: string, from?: string, to?: string) => request<EvidencePack>("POST", "/evidence", { framework, from, to }),
   evidenceUrl: (id: string, format: string) => `${BASE}/evidence/${id}/export?format=${format}`,
-  owners: (keyword?: string) => request<{ id: string; userName: string; email?: string }[]>("GET", "/owners" + query("keyword", keyword)),
   emulator: () => request<EmulatorState>("GET", "/emulator"),
   activateScenario: (id: string) => request<Assessment>("POST", `/emulator/scenarios/${id}/activate`),
   deactivateScenario: () => request<void>("POST", "/emulator/deactivate"),

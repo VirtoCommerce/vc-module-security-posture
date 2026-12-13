@@ -10,7 +10,6 @@ public class FindingSearchCriteria : SearchCriteriaBase
     public IList<Severity> Severities { get; set; }
     public IList<string> Categories { get; set; }
     public string ControlId { get; set; }
-    public string OwnerId { get; set; }
     public string AssetType { get; set; }
     public string Framework { get; set; }
     /// <summary>Open, InProgress, FixProposed, Fixed, Regressed.</summary>
@@ -98,15 +97,12 @@ public class PostureAction
     public RemediationKind RemediationKind { get; set; }
     public FindingState State { get; set; }
     public DateTime? DueDate { get; set; }
-    public string OwnerName { get; set; }
     public bool Regressed { get; set; }
     public bool PastDue { get; set; }
 }
 
 public class PostureSummary
 {
-    /// <summary>The "Preview features" setting: the screens show what is still being shaped.</summary>
-    public bool PreviewFeatures { get; set; }
     public int Score { get; set; }
     public int ScoreDelta { get; set; }
     public int Target { get; set; } = 85;
@@ -182,14 +178,6 @@ public class RiskAcceptanceRequest
     public string Reason { get; set; }
     public string CompensatingControl { get; set; }
     public DateTime ExpiresDate { get; set; }
-}
-
-public class AssignRequest
-{
-    public string OwnerId { get; set; }
-    public string OwnerName { get; set; }
-    public DateTime? DueDate { get; set; }
-    public string Comment { get; set; }
 }
 
 public class DecisionRequest

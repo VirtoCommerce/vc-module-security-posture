@@ -51,8 +51,6 @@ public class Finding : AuditableEntity
     public string AssetKey { get; set; }
     public string AssetName { get; set; }
     public FindingState State { get; set; }
-    public string OwnerId { get; set; }
-    public string OwnerName { get; set; }
     public DateTime? DueDate { get; set; }
     public DateTime FirstSeenDate { get; set; }
     public DateTime LastSeenDate { get; set; }

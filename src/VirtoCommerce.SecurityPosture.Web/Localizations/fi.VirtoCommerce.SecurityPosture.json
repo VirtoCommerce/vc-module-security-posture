@@ -3,7 +3,7 @@
     "security-posture:access": "Avaa Tietoturva-osio",
     "security-posture:read": "Näytä tietoturvan tila, havainnot, vaatimustenmukaisuus ja säännöt",
     "security-posture:assess": "Suorita arviointi",
-    "security-posture:remediate": "Pyydä korjauksia ja nimeä havaintoja",
+    "security-posture:remediate": "Pyydä korjauksia",
     "security-posture:approve": "Hyväksy tai hylkää korjauksia ja riskin hyväksyntöjä",
     "security-posture:accept-risk": "Pyydä riskin hyväksyntää",
     "security-posture:evidence": "Luo ja vie vaatimustenmukaisuuden näyttöä",
@@ -78,10 +78,6 @@
           "title": "Tietoturvamuutoksia minuutissa",
           "description": "Suojaus-tilassa: sallitut käyttäjien, roolien, API-avainten ja sovellusten muutokset käyttäjää kohden minuutissa."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Esikatseluominaisuudet",
-        "description": "Näyttää vielä kehitteillä olevat ominaisuudet: Omat havainnot, vastuuhenkilöt ja määräajat, väliaikaiset hyväksyjät. Oletuksena pois."
       }
     }
   }

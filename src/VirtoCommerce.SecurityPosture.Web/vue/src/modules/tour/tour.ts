@@ -101,6 +101,8 @@ export const STEPS: TourStep[] = [
   {
     view: "guard",
     target: "guard-needs",
+    // the list shows only when something needs a person; otherwise the tour points at the modes
+    fallback: "guard-modes",
     id: "GUARD_NEEDS",
   },
   {

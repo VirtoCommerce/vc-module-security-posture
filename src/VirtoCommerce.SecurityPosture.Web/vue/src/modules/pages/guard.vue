@@ -143,8 +143,9 @@
           </div>
         </section>
         <!-- 3. What needs a person now, most urgent first, each with the step that settles it -->
+        <!-- shown only when something needs a person: an empty "all quiet" panel says nothing -->
         <section
-          v-if="status"
+          v-if="status && steps.length"
           class="sp-panel"
           data-tour="guard-needs"
         >
@@ -182,13 +183,6 @@
                 @click="s.action.run"
                 >{{ s.action.label }}</VcButton
               >
-              <!-- what Protect would have stopped last week, and the people to make operators first -->
-              <GuardImpact
-                v-if="s.id === 'protect' && showImpact && status"
-                :status="status"
-                :can-give="canGive"
-                @update="status = $event"
-              />
             </li>
           </ul>
         </section>
@@ -228,7 +222,12 @@
                 >{{ mode === "Protect" ? t("SECURITY_POSTURE.GUARD.PERMANENT_NONE_PROTECT") : t("SECURITY_POSTURE.GUARD.PERMANENT_NONE") }}</span
               >
             </div>
-            <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.PERMANENT_NOTE") }}</p>
+            <!-- where they come from: folded, it is needed once, by whoever runs the server -->
+            <details class="sp-guard-how">
+              <summary>{{ t("SECURITY_POSTURE.GUARD.PERMANENT_HOW") }}</summary>
+              <p class="sp-note">{{ t("SECURITY_POSTURE.GUARD.PERMANENT_NOTE") }}</p>
+              <pre class="sp-guard-how__code">{{ PERMANENT_EXAMPLE }}</pre>
+            </details>
           </div>
 
           <!-- Temporary: who may make risky changes until a time, with Revoke -->
@@ -282,12 +281,12 @@
                 >
               </li>
             </ul>
-            <p
+            <EmptyState
               v-else
-              class="sp-empty"
-            >
-              {{ mode === "Protect" && !status.operators.length ? t("SECURITY_POSTURE.GUARD.TEMP_NONE_NOBODY") : t("SECURITY_POSTURE.GUARD.TEMP_NONE") }}
-            </p>
+              icon="lucide-user-cog"
+              :title="t('SECURITY_POSTURE.GUARD.TEMP_NONE')"
+              :text="mode === 'Protect' && !status.operators.length ? t('SECURITY_POSTURE.GUARD.TEMP_NONE_NOBODY') : t('SECURITY_POSTURE.GUARD.TEMP_NONE_TEXT')"
+            />
           </div>
 
           <div
@@ -378,12 +377,12 @@
               >
             </li>
           </ul>
-          <p
+          <EmptyState
             v-else
-            class="sp-empty"
-          >
-            {{ t("SECURITY_POSTURE.GUARD.WATCHES_EMPTY") }}
-          </p>
+            icon="lucide-eye-off"
+            :title="t('SECURITY_POSTURE.GUARD.WATCHES_EMPTY')"
+            :text="t('SECURITY_POSTURE.GUARD.WATCHES_EMPTY_TEXT')"
+          />
           <button
             v-if="rulesHidden || showAllRules"
             type="button"
@@ -418,7 +417,7 @@ import { notification, useBlade, useBladeWidgets, usePermissions, usePopup, useU
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
 import { api, GUARD_MODES, guardModeOf, type GuardAccess, type GuardAction, type GuardMode, type GuardRequest, type GuardStatus } from "../api";
-import GuardImpact from "../components/GuardImpact.vue";
+import EmptyState from "../components/EmptyState.vue";
 import GuardModeDialog from "../components/GuardModeDialog.vue";
 import { formatDateTime, relative } from "../format";
 import { MODE_ICONS, modeName, modeText, requestSummary, ruleKey, ruleNeedsAccess, sameUser } from "../guard-format";
@@ -618,16 +617,7 @@ const steps = computed<Step[]>(() => {
       link: { label: t("SECURITY_POSTURE.GUARD.STEP_OPERATORS_ACTION"), run: showOperators },
     });
   }
-  if (mode.value !== "Protect") {
-    list.push({
-      id: "protect",
-      tone: "warn",
-      icon: mode.value === "Off" ? "lucide-power-off" : "lucide-eye",
-      title: mode.value === "Off" ? t("SECURITY_POSTURE.GUARD.STEP_OFF_TITLE") : t("SECURITY_POSTURE.GUARD.STEP_OBSERVE_TITLE"),
-      text: t("SECURITY_POSTURE.GUARD.STEP_PROTECT_TEXT"),
-      action: canManage.value && !pendingMode.value ? { label: t("SECURITY_POSTURE.GUARD.STEP_PROTECT_ACTION"), run: () => select("Protect") } : undefined,
-    });
-  }
+  // turning Protect on is the Mode section's job (its Recommended card); the list holds only what needs a person now
   const blocked = s.lastWeek.Block ?? 0;
   if (blocked) {
     list.push({
@@ -638,9 +628,6 @@ const steps = computed<Step[]>(() => {
       text: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TEXT"),
       action: { label: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_ACTION"), run: () => openEvents("Block") },
     });
-  }
-  if (!list.length) {
-    list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.GUARD.STEP_QUIET_TITLE"), text: t("SECURITY_POSTURE.GUARD.STEP_QUIET_TEXT") });
   }
   // what this person asked for waits for someone else: shown for information, last
   const mine = pending.value?.filter((r) => sameUser(r.requestedBy, me.value)).length ?? 0;
@@ -660,7 +647,9 @@ const steps = computed<Step[]>(() => {
 // ---- What Protect would have stopped ---------------------------------------------------------------------------------
 
 /** outside Protect, when last week's changes show people Protect would block */
-const showImpact = computed(() => !!status.value && mode.value !== "Protect" && (status.value.wouldStopLastWeek ?? 0) > 0);
+/** appsettings.json for permanent operators: the same in every language */
+const PERMANENT_EXAMPLE = `"SecurityPosture": {\n  "Guard": {\n    "Operators": ["admin"]\n  }\n}`;
+
 
 function showOperators() {
   operatorsPanel.value?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1092,6 +1081,37 @@ useRefreshOnReturn(load);
 
 .sp-kpis.sp-guard-kpis.sp-guard-kpis--2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sp-guard-how {
+  font-size: 13px;
+
+  summary {
+    width: fit-content;
+    color: var(--primary-600, #2a8bc0);
+    cursor: pointer;
+  }
+
+  &[open] summary {
+    margin-bottom: 6px;
+  }
+
+  .sp-note {
+    margin: 0 0 6px;
+  }
+}
+
+.sp-guard-how__code {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--neutrals-50, #fafafa);
+  border: 1px solid var(--neutrals-200, #e5e7eb);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
 }
 
 .sp-guard-names {

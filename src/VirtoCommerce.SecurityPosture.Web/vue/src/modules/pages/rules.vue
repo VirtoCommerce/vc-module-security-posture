@@ -248,12 +248,12 @@
             class="sp-cards"
             data-tour="rules-active"
           >
-            <p
+            <EmptyState
               v-if="!loading && !active.length"
-              class="sp-empty"
-            >
-              {{ t("SECURITY_POSTURE.RULES.NO_ACTIVE") }}
-            </p>
+              icon="lucide-package"
+              :title="t('SECURITY_POSTURE.RULES.NO_ACTIVE')"
+              :text="t('SECURITY_POSTURE.RULES.NO_ACTIVE_TEXT')"
+            />
             <article
               v-for="v in active"
               :key="v.id"
@@ -289,6 +289,7 @@
 import { notification, useBlade, useBladeWidgets, usePermissions, useUser, type IBladeToolbar, type IWidgetAlert } from "@vc-shell/framework";
 import { VcBlade, VcButton, VcContainer, VcStatus } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, type Control, type PackDiff, type RulePackVersion, type RuleSource } from "../api";
 import { formatDate, relative } from "../format";
 import { sameUser } from "../guard-format";

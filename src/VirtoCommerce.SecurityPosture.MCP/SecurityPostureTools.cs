@@ -38,7 +38,6 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     IRiskAcceptanceService riskService,
     IRuleSourceService sourceService,
     IEvidenceService evidenceService,
-    IUserSearchService userSearchService,
     IUxMetricsService uxMetrics,
     IHttpContextAccessor httpContextAccessor)
 {
@@ -46,7 +45,6 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     private const int SignInTopUsers = 10;
     private const int MaxSignInDays = 30;
     private const int MaxFailedSignIns = 500;
-    private const int OwnerSearchTake = 5;
     private const int RiskAcceptanceEndHour = 23;
     private const int DefaultEvidencePeriodDays = 90;
     private const int GuardPendingRows = 20;
@@ -90,7 +88,8 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     [McpServerTool(Name = "get_posture_summary", ReadOnly = true, Destructive = false, Idempotent = true)]
     [Authorize(Permissions.Read)]
     [Description("The installation's security posture now: score out of 100 with the weekly change and target, open findings by severity, regressions, " +
-        "findings past their due date, score by category, the top actions with the points each adds, and what waits for approval. Start here.")]
+        "findings past their due date, score by category, the top actions with the points each adds, and what waits for approval in Security › Approvals. " +
+        "Findings include missing platform updates (VC-SC-003/004/005), named after the update, such as Stable 16 (3.1076.28). Start here.")]
     public async Task<object> GetPostureSummary()
     {
         await CountAsync("get_posture_summary");
@@ -109,14 +108,15 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
             mean_hours_to_resolve = s.MeanHoursToResolve,
             controls_passing = $"{s.ControlsPassing} of {s.ControlsEvaluated}",
             categories = s.Categories.Select(c => new { c.Category, c.Score, c.Open, points_to_gain = c.PointsToGain }),
-            top_actions = s.TopActions.Select(a => new { finding_id = a.FindingId, a.ControlId, a.Title, severity = a.Severity.ToString(), asset = a.AssetName, a.Points, regressed = a.Regressed, past_due = a.PastDue, owner = a.OwnerName, fix = a.RemediationKind.ToString() }),
+            top_actions = s.TopActions.Select(a => new { finding_id = a.FindingId, a.ControlId, a.Title, severity = a.Severity.ToString(), asset = a.AssetName, a.Points, regressed = a.Regressed, past_due = a.PastDue, fix = a.RemediationKind.ToString() }),
             waiting = new { changes = s.PendingChanges, risk_acceptances = s.PendingRiskAcceptances, rule_updates = s.RuleUpdatesWaiting, exceptions_expiring_14_days = s.ExpiringExceptions },
         };
     }
 
     [McpServerTool(Name = "list_findings", ReadOnly = true, Destructive = false, Idempotent = true)]
     [Authorize(Permissions.Read)]
-    [Description("Search findings, most urgent first. Returns compact rows; call get_finding for evidence and history.")]
+    [Description("Search findings, most urgent first. Returns compact rows with the due date; call get_finding for evidence and history. " +
+        "A missing platform update is a finding of VC-SC-003, VC-SC-004 or VC-SC-005 that names the update.")]
     public async Task<object> ListFindings( // NOSONAR S107: each parameter is an argument of the published MCP tool schema
         IMcpPageSizeResolver pageSizeResolver,
         [Description("IdentityAccess, SessionsTokens, ApiIntegrations, AiAgents, DataProtection, ApplicationHardening, ModulesSupplyChain, MonitoringAudit or Hosting.")] string category = null,
@@ -154,7 +154,7 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
             items = result.Results.Select(f => new
             {
                 finding_id = f.Id, control_id = f.ControlId, f.Title, severity = f.Severity.ToString(), state = f.State.ToString(), f.Category,
-                asset = f.AssetName, owner = f.OwnerName, due = f.DueDate, past_due = f.IsPastDue, fix = f.RemediationKind.ToString(), external = f.ExternalKey,
+                asset = f.AssetName, due = f.DueDate, past_due = f.IsPastDue, fix = f.RemediationKind.ToString(), external = f.ExternalKey,
             }),
             total_count = result.TotalCount,
             skip = criteria.Skip,
@@ -196,7 +196,7 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         {
             finding_id = d.Finding.Id, control_id = d.Finding.ControlId, d.Finding.Title, severity = d.Finding.Severity.ToString(), state = d.Finding.State.ToString(),
             asset = d.Finding.AssetName, detail = d.Finding.Detail, first_seen = d.Finding.FirstSeenDate, last_seen = d.Finding.LastSeenDate, due = d.Finding.DueDate,
-            owner = d.Finding.OwnerName, regressions = d.Finding.RegressionCount, points = d.Points,
+            regressions = d.Finding.RegressionCount, points = d.Points,
             why = d.Control?.Description, frameworks = d.Finding.Frameworks.Select(f => $"{f.Framework} {f.Ref}"),
             evidence = d.Finding.Evidence,
             fix = d.Control is null ? null : new { kind = d.Control.Remediation.Kind, guidance = d.Control.Remediation.Guidance, risk = d.Control.Remediation.Risk, can_request_automatic_fix = d.CanAutoFix },
@@ -304,47 +304,11 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         return new { assessment_id = a.Id, state = a.State.ToString(), a.Score, passed = a.Passed, failed = a.Failed, opened = a.OpenedFindings, resolved = a.ResolvedFindings, regressed = a.RegressedFindings, error = a.Error };
     }
 
-    [McpServerTool(Name = "assign_finding", ReadOnly = false, Destructive = false, Idempotent = true)]
-    [Authorize(Permissions.Remediate)]
-    [McpRequiresConfirmation("Assign this security finding?")]
-    [Description("Give a finding an owner and, optionally, a due date. The owner is a Backoffice user name; 'me' means the signed-in user.")]
-    public async Task<object> AssignFinding(
-        [Description("Finding id.")] string finding_id,
-        [Description("User name of the owner, or 'me'.")] string owner,
-        [Description("Due date, yyyy-MM-dd. Omit to keep the SLA date.")] string due = null,
-        [Description("Note for the history.")] string note = null)
-    {
-        await CountAsync("assign_finding");
-        var userName = owner?.Equals("me", StringComparison.OrdinalIgnoreCase) == true ? UserName : owner;
-        var users = await userSearchService.SearchUsersAsync(new UserSearchCriteria { Keyword = userName, Take = OwnerSearchTake });
-        var user = users.Results.FirstOrDefault(u => string.Equals(u.UserName, userName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new McpException($"No Backoffice user '{userName}'. Give an exact user name.");
-        DateTime? dueDate = null;
-        if (!string.IsNullOrEmpty(due))
-        {
-            if (!DateTime.TryParse(due, out var parsed))
-            {
-                throw new McpException("Give the due date as yyyy-MM-dd.");
-            }
-
-            dueDate = DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc);
-        }
-        try
-        {
-            var f = await findingService.AssignAsync(finding_id, new AssignRequest { OwnerId = user.Id, OwnerName = user.UserName, DueDate = dueDate, Comment = note }, UserName, ActorType.Agent, Client);
-            return new { finding_id = f.Id, owner = f.OwnerName, due = f.DueDate, state = f.State.ToString() };
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw new McpException(ex.Message);
-        }
-    }
-
     [McpServerTool(Name = "propose_remediation", ReadOnly = false, Destructive = false, Idempotent = true)]
     [Authorize(Permissions.Remediate)]
     [McpRequiresConfirmation("Request this security fix? Another person approves it before it is applied.")]
     [Description("Request the automatic fix of a finding. Nothing changes now: a change request with the before and after values waits for another person " +
-        "with the approve permission in Security › Changes. Tell the user its number. With preview_only, only shows what would change. " +
+        "with the approve permission in Admin Shell › Security › Approvals. Tell the user its number. With preview_only, only shows what would change. " +
         "Only for an open, in-progress or regressed finding; imported findings have no automatic fix.")]
     public async Task<object> ProposeRemediation(
         [Description("Finding id.")] string finding_id,
@@ -361,7 +325,7 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
             {
                 number = change.Number, state = preview_only ? "preview" : change.State.ToString(), change = change.TargetName,
                 from = change.BeforeValue, to = change.AfterValue, blast_radius = change.BlastRadius, risk = change.Risk, points = change.ScoreGain,
-                next = preview_only ? "Call again without preview_only to request it." : "Another person approves it in Security › Changes; it is then applied and verified.",
+                next = preview_only ? "Call again without preview_only to request it." : "Another person approves it in Security › Approvals; it is then applied and verified.",
             };
         }
         catch (InvalidOperationException ex)
@@ -373,8 +337,8 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     [McpServerTool(Name = "request_risk_acceptance", ReadOnly = false, Destructive = false, Idempotent = false)]
     [Authorize(Permissions.AcceptRisk)]
     [McpRequiresConfirmation("Ask to accept this security risk? Another person approves it.")]
-    [Description("Ask to accept a finding's risk until a date (at most 90 days) with a reason and a compensating control. Another person approves it; " +
-        "when it expires the finding opens again.")]
+    [Description("Ask to accept a finding's risk until a date (at most 90 days) with a reason and a compensating control. Another person with the approve " +
+        "permission approves it in Security › Approvals; when it expires the finding opens again.")]
     public async Task<object> RequestRiskAcceptance(
         [Description("Finding id.")] string finding_id,
         [Description("Why the risk is acceptable for now.")] string reason,
@@ -390,7 +354,7 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         try
         {
             var r = await riskService.RequestAsync(new RiskAcceptanceRequest { FindingId = finding_id, Reason = reason, CompensatingControl = compensating_control, ExpiresDate = DateTime.SpecifyKind(date.Date.AddHours(RiskAcceptanceEndHour), DateTimeKind.Utc) }, UserName);
-            return new { state = r.State.ToString(), until = r.ExpiresDate, next = "Another person approves it in Security › Exceptions." };
+            return new { state = r.State.ToString(), until = r.ExpiresDate, next = "Another person approves it in Security › Approvals." };
         }
         catch (InvalidOperationException ex)
         {
@@ -511,8 +475,11 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
 
     [McpServerTool(Name = "guard_status", ReadOnly = true, Destructive = false, Idempotent = true)]
     [Authorize(Permissions.Read)]
-    [Description("Security Guard now: the mode (Off, Observe, Protect), the operators and the access they have now, the trusted " +
-        "integrations, the requests waiting for a second person, and what the guard recorded, stopped or blocked in the last 7 days.")]
+    [Description("Security Guard now: the mode (Off, Observe, Protect); permanent_operators, who come from the server configuration " +
+        "SecurityPosture:Guard:Operators; temporary_operators, Backoffice users a security officer gave 1 to 24 hours of access (for oneself another " +
+        "person approves; emergency access is for security officers only, for oneself, 1 hour); the trusted integrations; the requests waiting " +
+        "for a second person; and what the guard recorded, stopped or blocked in the last 7 days. In Protect anyone who isn't an operator is " +
+        "refused and no request is created for them.")]
     public async Task<object> GetGuardStatus(IGuardService guardService)
     {
         await CountAsync("guard_status");

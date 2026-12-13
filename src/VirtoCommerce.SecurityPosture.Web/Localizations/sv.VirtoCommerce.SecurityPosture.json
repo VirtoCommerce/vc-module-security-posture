@@ -3,7 +3,7 @@
     "security-posture:access": "Öppna avsnittet Säkerhet",
     "security-posture:read": "Visa säkerhetsläge, fynd, efterlevnad och regler",
     "security-posture:assess": "Köra en bedömning",
-    "security-posture:remediate": "Begära åtgärder och tilldela fynd",
+    "security-posture:remediate": "Begära åtgärder",
     "security-posture:approve": "Godkänna eller avvisa åtgärder och riskacceptanser",
     "security-posture:accept-risk": "Begära en riskacceptans",
     "security-posture:evidence": "Skapa och exportera efterlevnadsbevis",
@@ -78,10 +78,6 @@
           "title": "Säkerhetsändringar per minut",
           "description": "I läget Skydda: tillåtna ändringar av användare, roller, API-nycklar och applikationer per användare och minut."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Förhandsversionsfunktioner",
-        "description": "Visar funktioner under utveckling: Mina fynd, ansvariga och tidsfrister, tillfälliga godkännare. Av som standard."
       }
     }
   }

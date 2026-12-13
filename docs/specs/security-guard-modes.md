@@ -107,15 +107,15 @@ settings, VC-GUARD-015. No data migration: the module has not been released.
 
 ## Guard screen
 
-1. Mode at the top: three cards, Protect marked recommended; a pending mode request under them. Switching opens a
-   confirmation dialog that describes the mode and its effect; for Protect it lists the people who would be blocked and lets
-   you make them temporary operators.
-2. Last 7 days: what Protect would have stopped.
-3. What needs you: requests waiting for the signed-in person.
-4. **Operators**: two lists. **Permanent** (read-only, from configuration). **Temporary** (who, until when, given by, reason,
-   Revoke). **Add a temporary operator**: search a Backoffice user, 1 hour / 4 hours / 1 day, reason; an emergency tick for
-   yourself. Emergency stop (Protect only).
-5. What Security Guard watches: each rule with "needs an operator" or "records" in Protect.
+1. **Mode**: Off, Observe and Protect, Protect marked recommended; a pending mode request under them. Switching opens a
+   confirmation dialog that describes the mode and its effect; for Protect it lists the people who would be blocked and can
+   make them temporary operators.
+2. **Last 7 days**: two tiles, blocked and recorded; each opens those events.
+3. **What needs you**: shown only when something needs a person (emergency access, stopped changes, requests waiting).
+4. **Operators**: **Permanent** (read-only, from configuration) with a folded "How to change them" hint. **Temporary** (who,
+   until when, given by, reason, Revoke). **Add a temporary operator**: search a Backoffice user, 1 hour / 4 hours / 1 day,
+   reason; an emergency tick for yourself. Emergency stop (Protect only).
+5. **What Security Guard watches**: each rule labelled "Only operators" or "Only recorded" for Protect.
 
 ## Tests
 

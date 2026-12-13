@@ -424,14 +424,6 @@ namespace VirtoCommerce.SecurityPosture.Data.MySql.Migrations
                     b.Property<DateTime?>("ModifiedDate")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("OwnerId")
-                        .HasMaxLength(128)
-                        .HasColumnType("varchar(128)");
-
-                    b.Property<string>("OwnerName")
-                        .HasMaxLength(256)
-                        .HasColumnType("varchar(256)");
-
                     b.Property<int>("RegressionCount")
                         .HasColumnType("int");
 

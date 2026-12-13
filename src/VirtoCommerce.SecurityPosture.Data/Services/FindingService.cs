@@ -84,10 +84,6 @@ public class FindingService(
         {
             query = query.Where(x => x.ControlId == criteria.ControlId);
         }
-        if (!string.IsNullOrEmpty(criteria.OwnerId))
-        {
-            query = query.Where(x => x.OwnerId == criteria.OwnerId);
-        }
         if (!string.IsNullOrEmpty(criteria.AssetType))
         {
             query = query.Where(x => x.AssetType == criteria.AssetType);
@@ -169,35 +165,6 @@ public class FindingService(
 
     internal static bool IsImported(string fingerprint) =>
         fingerprint?.StartsWith(ImportedFingerprintPrefix, StringComparison.OrdinalIgnoreCase) == true;
-
-    public async Task<Finding> AssignAsync(string id, AssignRequest request, string actor, ActorType actorType, string client = null)
-    {
-        var entity = await db.Findings.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("Finding not found.");
-        var from = Enum.Parse<FindingState>(entity.State);
-        entity.OwnerId = request.OwnerId;
-        entity.OwnerName = request.OwnerName ?? request.OwnerId;
-        if (request.DueDate.HasValue)
-        {
-            entity.DueDate = request.DueDate;
-        }
-        if (from is FindingState.Open or FindingState.Regressed)
-        {
-            entity.State = nameof(FindingState.InProgress);
-        }
-        entity.ModifiedBy = actor;
-        entity.ModifiedDate = clock.UtcNow;
-        db.FindingEvents.Add(new FindingEventEntity
-        {
-            Id = Guid.NewGuid().ToString("N"), FindingId = id, Type = "Assigned", FromState = from.ToString(), ToState = entity.State,
-            Actor = actor, ActorType = actorType.ToString(), Client = client,
-            Comment = $"Owner: {entity.OwnerName}" + (request.DueDate.HasValue ? $", due {request.DueDate:yyyy-MM-dd}" : "") + (string.IsNullOrEmpty(request.Comment) ? "" : $". {request.Comment}"),
-            CreatedDate = clock.UtcNow,
-        });
-        await db.SaveChangesAsync();
-        var model = entity.ToModel(new Finding());
-        await eventPublisher.Publish(new FindingStateChangedEvent(model, from));
-        return model;
-    }
 
     /// <summary>
     /// An approver's decision (the API and the UI require the approve permission). It is not forever: the due date becomes the

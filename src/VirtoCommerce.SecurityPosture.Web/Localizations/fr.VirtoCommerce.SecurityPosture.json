@@ -3,7 +3,7 @@
     "security-posture:access": "Ouvrir la section Sécurité",
     "security-posture:read": "Consulter la posture de sécurité, les constats, la conformité et les règles",
     "security-posture:assess": "Lancer une évaluation",
-    "security-posture:remediate": "Demander des correctifs et attribuer des constats",
+    "security-posture:remediate": "Demander des correctifs",
     "security-posture:approve": "Approuver ou rejeter des correctifs et des acceptations du risque",
     "security-posture:accept-risk": "Demander une acceptation du risque",
     "security-posture:evidence": "Créer et exporter des preuves de conformité",
@@ -78,10 +78,6 @@
           "title": "Changements de sécurité par minute",
           "description": "En mode Protéger : changements d'utilisateurs, de rôles, de clés d'API et d'applications autorisés par utilisateur et par minute."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Fonctionnalités en aperçu",
-        "description": "Affiche les fonctionnalités en cours de mise au point : Mes constats, responsables et échéances, approbateurs temporaires. Désactivé par défaut."
       }
     }
   }

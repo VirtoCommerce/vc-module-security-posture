@@ -66,7 +66,7 @@ public class EvidenceService(
             requirements = coverage.Items.Select(i => new { i.Ref, i.Status, controls = i.ControlIds }),
             controls = controls.Select(c => new { c.Id, c.Title, c.Severity, c.PackId, c.PackVersion, references = c.Frameworks.Where(f => f.Framework == framework).Select(f => f.Ref) }),
             assessments = assessments,
-            findings = findings.Select(f => new { f.Id, f.ControlId, f.Title, f.AssetName, f.State, severity = ((Severity)f.Severity).ToString(), f.FirstSeenDate, f.ResolvedDate, f.OwnerName, f.ExternalKey }),
+            findings = findings.Select(f => new { f.Id, f.ControlId, f.Title, f.AssetName, f.State, severity = ((Severity)f.Severity).ToString(), f.FirstSeenDate, f.ResolvedDate, f.ExternalKey }),
             riskAcceptances = exceptions.Select(e => new { e.FindingId, e.Reason, e.CompensatingControl, e.ExpiresDate, e.State, e.RequestedBy, e.ApprovedBy }),
             changes = changes.Select(c => new { c.Number, c.ControlId, c.TargetName, c.BeforeValue, c.AfterValue, c.State, c.RequestedBy, c.RequestedVia, c.ApprovedBy, c.DecidedDate }),
             previousSha256 = previous,

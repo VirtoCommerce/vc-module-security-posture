@@ -4,72 +4,93 @@
     v-if="people.length || count > 0"
     class="sp-gimpact"
   >
-    <div class="sp-gimpact__text">
-      <b v-if="people.length">{{ title }}</b>
-      <span>{{ detail }}</span>
+    <div class="sp-gimpact__head">
+      <div class="sp-gimpact__text">
+        <!-- the names repeat in the picker, so the open picker leaves them out here -->
+        <p
+          v-if="people.length && !picking"
+          class="sp-gimpact__title"
+        >
+          {{ title }}
+        </p>
+        <p class="sp-gimpact__detail">{{ detail }}</p>
+      </div>
+      <VcButton
+        v-if="canGive && pickable.length && !picking"
+        variant="outline"
+        size="sm"
+        icon="lucide-user-plus"
+        @click="openPicker"
+        >{{ t("SECURITY_POSTURE.GUARD.MAKE_OPERATORS") }}</VcButton
+      >
     </div>
-    <VcButton
-      v-if="canGive && pickable.length && !picking"
-      variant="outline"
-      size="sm"
-      icon="lucide-user-plus"
-      @click="openPicker"
-      >{{ t("SECURITY_POSTURE.GUARD.MAKE_OPERATORS") }}</VcButton
-    >
 
     <fieldset
       v-if="picking"
       class="sp-gimpact__pick"
     >
-      <legend>{{ t("SECURITY_POSTURE.GUARD.PICK_TITLE") }}</legend>
-      <label class="sp-gimpact__check sp-gimpact__check--all">
-        <input
-          type="checkbox"
-          :checked="allPicked"
-          :indeterminate.prop="picked.length > 0 && !allPicked"
-          :disabled="busy"
-          @change="toggleAll"
-        />
-        <span>{{ t("SECURITY_POSTURE.GUARD.PICK_ALL") }}</span>
-      </label>
-      <label
-        v-for="p in pickable"
-        :key="p.actor"
-        class="sp-gimpact__check"
-      >
-        <input
-          type="checkbox"
-          :checked="picked.includes(p.actor)"
-          :disabled="busy"
-          @change="toggle(p.actor)"
-        />
-        <span>{{ p.actor }}</span>
-        <span class="sp-note">{{ t("SECURITY_POSTURE.GUARD.PICK_CHANGES", { count: p.count }) }}</span>
-      </label>
+      <legend class="sp-gimpact__legend">{{ t("SECURITY_POSTURE.GUARD.PICK_TITLE") }}</legend>
+      <p class="sp-gimpact__help">{{ t("SECURITY_POSTURE.GUARD.PICK_NOTE") }}</p>
 
-      <!-- how long: the same three choices as the temporary operator form; a day by default, enough to switch and check -->
-      <div
-        class="sp-gimpact__hours"
-        role="radiogroup"
-        :aria-label="t('SECURITY_POSTURE.GUARD.ACCESS_HOURS')"
-      >
-        <span class="sp-gimpact__label">{{ t("SECURITY_POSTURE.GUARD.ACCESS_HOURS") }}</span>
+      <!-- a small table: who, and how many risky changes they made last week -->
+      <div class="sp-gimpact__table">
+        <label class="sp-gimpact__row sp-gimpact__row--head">
+          <input
+            type="checkbox"
+            :checked="allPicked"
+            :indeterminate.prop="picked.length > 0 && !allPicked"
+            :disabled="busy"
+            @change="toggleAll"
+          />
+          <span class="sp-gimpact__name">{{ t("SECURITY_POSTURE.GUARD.PICK_ALL") }}</span>
+          <span class="sp-gimpact__count">{{ t("SECURITY_POSTURE.GUARD.PICK_COUNT_HEADER") }}</span>
+        </label>
         <label
-          v-for="h in GUARD_ACCESS_HOURS"
-          :key="h"
-          class="sp-gimpact__hour"
-          :class="{ 'sp-gimpact__hour--on': hours === h }"
+          v-for="p in pickable"
+          :key="p.actor"
+          class="sp-gimpact__row"
+          :class="{ 'is-picked': picked.includes(p.actor) }"
         >
           <input
-            type="radio"
-            :name="`sp-gimpact-hours-${uid}`"
-            :value="h"
-            :checked="hours === h"
+            type="checkbox"
+            :checked="picked.includes(p.actor)"
             :disabled="busy"
-            @change="hours = h"
+            @change="toggle(p.actor)"
           />
-          <span>{{ durationLabel(h) }}</span>
+          <span class="sp-gimpact__name">{{ p.actor }}</span>
+          <span class="sp-gimpact__count">{{ p.count }}</span>
         </label>
+      </div>
+
+      <!-- how long: the same three choices as the temporary operator form; a day by default, enough to switch and check -->
+      <div class="sp-gimpact__field">
+        <span
+          :id="`sp-gimpact-hours-label-${uid}`"
+          class="sp-gimpact__label"
+          >{{ t("SECURITY_POSTURE.GUARD.ACCESS_HOURS") }}</span
+        >
+        <div
+          class="sp-gimpact__hours"
+          role="radiogroup"
+          :aria-labelledby="`sp-gimpact-hours-label-${uid}`"
+        >
+          <label
+            v-for="h in GUARD_ACCESS_HOURS"
+            :key="h"
+            class="sp-gimpact__hour"
+            :class="{ 'sp-gimpact__hour--on': hours === h }"
+          >
+            <input
+              type="radio"
+              :name="`sp-gimpact-hours-${uid}`"
+              :value="h"
+              :checked="hours === h"
+              :disabled="busy"
+              @change="hours = h"
+            />
+            <span>{{ durationLabel(h) }}</span>
+          </label>
+        </div>
       </div>
 
       <VcInput
@@ -80,14 +101,13 @@
         required
       />
 
-      <p class="sp-note sp-gimpact__warn">{{ t("SECURITY_POSTURE.GUARD.PICK_NOTE") }}</p>
       <div class="sp-gimpact__actions">
         <VcButton
           size="sm"
           :loading="busy"
           :disabled="busy || !picked.length || !reasonText"
           @click="apply"
-          >{{ t("SECURITY_POSTURE.GUARD.PICK_APPLY") }}</VcButton
+          >{{ picked.length ? t("SECURITY_POSTURE.GUARD.PICK_APPLY_COUNT", { count: picked.length }) : t("SECURITY_POSTURE.GUARD.PICK_APPLY") }}</VcButton
         >
         <VcButton
           variant="outline"
@@ -99,7 +119,12 @@
       </div>
     </fieldset>
 
-    <p class="sp-note sp-gimpact__hint">{{ t("SECURITY_POSTURE.GUARD.PERMANENT_HINT") }}</p>
+    <p
+      v-if="!picking"
+      class="sp-gimpact__hint"
+    >
+      {{ t("SECURITY_POSTURE.GUARD.PERMANENT_HINT") }}
+    </p>
 
     <p
       v-if="outcome"
@@ -158,17 +183,18 @@ const title = computed(() => {
     people: rest > 0 ? `${names} ${t("SECURITY_POSTURE.GUARD.WOULD_STOP_MORE", { count: rest })}` : names,
   });
 });
-const detail = computed(() =>
-  people.value.length
-    ? t("SECURITY_POSTURE.GUARD.WOULD_STOP", { count: count.value })
-    : t("SECURITY_POSTURE.GUARD.WOULD_STOP_COUNT", { count: count.value }),
-);
 
 const picking = ref(false);
 const picked = ref<string[]>([]);
 const hours = ref<number>(24);
 const reason = ref<string | number | Date | null | undefined>("");
 const reasonText = computed(() => String(reason.value ?? "").trim());
+// "Their changes" needs the names above it; with the picker open (no names) the count stands alone
+const detail = computed(() =>
+  people.value.length && !picking.value
+    ? t("SECURITY_POSTURE.GUARD.WOULD_STOP", { count: count.value })
+    : t("SECURITY_POSTURE.GUARD.WOULD_STOP_COUNT", { count: count.value }),
+);
 const busy = ref(false);
 const outcome = ref<{ tone: "success" | "info" | "danger"; text: string }>();
 const allPicked = computed(() => pickable.value.length > 0 && picked.value.length === pickable.value.length);
@@ -213,22 +239,41 @@ async function apply() {
 </script>
 
 <style lang="scss">
-// what Protect would block, with the way to make those people temporary operators
+// what Protect would block, with the way to make those people temporary operators.
+// A plain card inside the warning step: the step's color says "attention", the card holds the details.
 .sp-gimpact {
+  --gi-border: var(--neutrals-200, #e5e7eb);
+  --gi-subtle: var(--neutrals-50, #fafafa);
+  --gi-text: var(--neutrals-900, #111827);
+  --gi-text-2: var(--neutrals-600, #4b5563);
+  --gi-text-3: var(--neutrals-500, #6b7280);
+  --gi-primary: var(--primary-500, #319ed4);
+
   flex: 1 1 100%;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 8px 10px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--gi-border);
   border-radius: 8px;
-  background: var(--bg-surface, #fff);
-  border: 1px dashed var(--color-warning-300, #f0c674);
+  background: var(--additional-50, #fff);
   font-size: 13px;
   line-height: 1.45;
+  color: var(--gi-text-2);
+
+  p {
+    margin: 0;
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 12px;
+  }
 
   &__text {
-    flex: 1 1 220px;
+    flex: 1 1 260px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -236,112 +281,172 @@ async function apply() {
     overflow-wrap: anywhere;
   }
 
+  &__title {
+    font-weight: 600;
+    color: var(--gi-text);
+  }
+
+  // the picker: a form under the summary, separated by a rule
   &__pick {
-    flex: 1 1 100%;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 12px;
     min-width: 0;
-    margin: 4px 0 0;
-    padding: 8px 0 0;
+    margin: 0;
+    padding: 12px 0 0;
     border: 0;
-    border-top: 1px solid var(--border-subtle, #e5e7eb);
+    border-top: 1px solid var(--gi-border);
+  }
 
-    legend {
-      padding: 0;
-      margin-bottom: 4px;
-      font-weight: 600;
+  &__legend {
+    float: left; // keeps the legend inside the fieldset's flow, so the gap applies
+    width: 100%;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gi-text);
+
+    + * {
+      clear: both;
     }
   }
 
-  &__check {
+  &__help {
+    margin-top: -8px !important;
+    color: var(--gi-text-3);
+  }
+
+  // who to make a temporary operator: rows with the count in its own right-aligned column
+  &__table {
+    border: 1px solid var(--gi-border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  &__row {
     display: flex;
-    align-items: baseline;
-    gap: 8px;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-top: 1px solid var(--gi-border);
+    color: var(--gi-text);
     cursor: pointer;
+
+    &:first-child {
+      border-top: 0;
+    }
 
     input {
       flex: none;
+      width: 16px;
+      height: 16px;
       margin: 0;
-      transform: translateY(2px);
+      accent-color: var(--gi-primary);
     }
 
-    &--all {
-      padding-bottom: 4px;
-      border-bottom: 1px solid var(--border-subtle, #e5e7eb);
+    &:hover {
+      background: var(--gi-subtle);
+    }
+
+    &.is-picked {
+      background: var(--primary-50, #eef7fc);
+    }
+
+    &--head {
+      min-height: 32px;
+      background: var(--gi-subtle);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gi-text-2);
     }
   }
 
-  // "How long: (1 hour) (4 hours) (1 day)"
-  &__hours {
+  &__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__count {
+    flex: none;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    color: var(--gi-text-2);
+  }
+
+  // a label above its control, like the Why field below it
+  &__field {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     gap: 6px;
-    margin-top: 4px;
   }
 
   &__label {
+    font-size: 13px;
     font-weight: 600;
-    margin-inline-end: 4px;
+    color: var(--gi-text);
+  }
+
+  &__hours {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   &__hour {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 32px;
-    padding: 4px 12px;
-    border: 1px solid var(--border-default, #ebebeb);
-    border-radius: 999px;
-    background: var(--bg-surface, #fff);
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--gi-border);
+    border-radius: 6px;
+    background: var(--additional-50, #fff);
+    color: var(--gi-text);
     cursor: pointer;
 
     input {
       margin: 0;
+      accent-color: var(--gi-primary);
     }
 
     &--on {
-      border-color: var(--color-primary-500, #319ed4);
-      box-shadow: 0 0 0 1px var(--color-primary-500, #319ed4);
-      background: var(--color-primary-50, #eef7fc);
-      font-weight: 600;
+      border-color: var(--gi-primary);
+      background: var(--primary-50, #eef7fc);
     }
 
     &:focus-within {
-      outline: 2px solid var(--color-primary-500, #319ed4);
+      outline: 2px solid var(--gi-primary);
       outline-offset: 2px;
     }
   }
 
-  &__warn {
-    margin: 2px 0 0;
-  }
-
-  &__hint {
-    flex: 1 1 100%;
-  }
-
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
-  &__result {
-    flex: 1 1 100%;
-    margin: 0;
+  &__hint {
+    font-size: 12px;
+    color: var(--gi-text-3);
+  }
 
+  &__result {
     &--success {
-      color: var(--color-success-700, #15803d);
+      color: var(--success-700, #2b6141);
     }
 
     &--info {
-      color: var(--color-warning-700, #b5751a);
+      color: var(--warning-700, #8a5a07);
       font-weight: 600;
     }
 
     &--danger {
-      color: var(--color-danger-700, #b91c1c);
+      color: var(--danger-600, #ed2020);
     }
   }
 }

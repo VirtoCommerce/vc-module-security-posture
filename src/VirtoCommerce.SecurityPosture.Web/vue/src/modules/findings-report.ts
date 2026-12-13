@@ -3,7 +3,6 @@
 import { api, type Control, type Finding, type FindingSearch, type Severity } from "./api";
 import { CATEGORY_LABELS, daysUntil, formatDate, STATE_LABELS } from "./format";
 import { locale, t } from "./i18n";
-import { loadPreviewFeatures, previewFeatures } from "./preview";
 
 const MAX_FINDINGS = 1000;
 const SEVERITY_ORDER: Severity[] = ["Critical", "High", "Medium", "Low"];
@@ -45,13 +44,12 @@ function dueText(f: Finding): string {
   return date;
 }
 
-function buildHtml(findings: Finding[], controls: Map<string, Control>, scope: string, environment: string | undefined, owners: boolean): string {
+function buildHtml(findings: Finding[], controls: Map<string, Control>, scope: string, environment: string | undefined): string {
   const today = new Date();
   const title = t("SECURITY_POSTURE.REPORT.TITLE");
   const fileTitle = `${title} ${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const counts = SEVERITY_ORDER.map((s) => ({ s, n: findings.filter((f) => f.severity === s).length }));
   const late = findings.filter((f) => f.isPastDue).length;
-  const noOwner = findings.filter((f) => f.isOpen && !f.ownerId).length;
 
   const rows = findings
     .map((f, i) => {
@@ -62,7 +60,6 @@ function buildHtml(findings: Finding[], controls: Map<string, Control>, scope: s
   <td class="what"><b>${esc(f.title)}</b>
     <span class="meta">${esc(f.controlId)} · ${esc(f.assetName)} · ${esc(CATEGORY_LABELS[f.category] ?? f.category)}</span>
     ${guidance ? `<span class="fix"><i>${esc(t("SECURITY_POSTURE.REPORT.HOW_TO_FIX"))}:</i> ${esc(guidance)}</span>` : ""}</td>
-  ${owners ? `<td class="nw">${esc(f.ownerName ?? t("SECURITY_POSTURE.REPORT.NO_OWNER"))}</td>` : ""}
   <td class="nw${f.isPastDue ? " late" : ""}">${esc(dueText(f))}</td>
   <td class="nw">${esc(STATE_LABELS[f.state] ?? f.state)}</td>
 </tr>`;
@@ -113,14 +110,13 @@ function buildHtml(findings: Finding[], controls: Map<string, Control>, scope: s
       .map((c) => `<li><b>${c.n}</b>${esc(t(SEVERITY_KEYS[c.s]))}</li>`)
       .join("")}
     <li><b>${late}</b>${esc(t("SECURITY_POSTURE.REPORT.PAST_DUE"))}</li>
-    ${owners ? `<li><b>${noOwner}</b>${esc(t("SECURITY_POSTURE.REPORT.WITHOUT_OWNER"))}</li>` : ""}
   </ul>
   ${
     findings.length
       ? `<table>
     <thead><tr>
       <th>#</th><th>${esc(t("SECURITY_POSTURE.REPORT.COL_SEVERITY"))}</th><th>${esc(t("SECURITY_POSTURE.REPORT.COL_FINDING"))}</th>
-      ${owners ? `<th>${esc(t("SECURITY_POSTURE.REPORT.COL_OWNER"))}</th>` : ""}<th>${esc(t("SECURITY_POSTURE.REPORT.COL_DUE"))}</th><th>${esc(t("SECURITY_POSTURE.REPORT.COL_STATE"))}</th>
+      <th>${esc(t("SECURITY_POSTURE.REPORT.COL_DUE"))}</th><th>${esc(t("SECURITY_POSTURE.REPORT.COL_STATE"))}</th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table>`
@@ -137,7 +133,6 @@ function buildHtml(findings: Finding[], controls: Map<string, Control>, scope: s
  */
 export async function printFindingsReport(options: ReportOptions = {}): Promise<number> {
   const criteria: FindingSearch = { onlyOpen: true, ...options.criteria, skip: 0, take: MAX_FINDINGS };
-  await loadPreviewFeatures();
   const [found, controls, summary] = await Promise.all([
     api.findings(criteria),
     api.controls().catch(() => [] as Control[]),
@@ -146,7 +141,7 @@ export async function printFindingsReport(options: ReportOptions = {}): Promise<
   const findings = [...found.results].sort(
     (a, b) => severityRank(a.severity) - severityRank(b.severity) || Number(b.isPastDue) - Number(a.isPastDue) || a.title.localeCompare(b.title),
   );
-  const html = buildHtml(findings, new Map(controls.map((c) => [c.id, c])), options.scope ?? t("SECURITY_POSTURE.REPORT.SCOPE_OPEN"), summary?.environment, previewFeatures.value);
+  const html = buildHtml(findings, new Map(controls.map((c) => [c.id, c])), options.scope ?? t("SECURITY_POSTURE.REPORT.SCOPE_OPEN"), summary?.environment);
 
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");

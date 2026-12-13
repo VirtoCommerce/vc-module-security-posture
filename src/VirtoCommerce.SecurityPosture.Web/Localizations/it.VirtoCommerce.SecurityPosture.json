@@ -3,7 +3,7 @@
     "security-posture:access": "Aprire la sezione Sicurezza",
     "security-posture:read": "Visualizzare postura di sicurezza, rilievi, conformità e regole",
     "security-posture:assess": "Eseguire una valutazione",
-    "security-posture:remediate": "Richiedere correzioni e assegnare rilievi",
+    "security-posture:remediate": "Richiedere correzioni",
     "security-posture:approve": "Approvare o rifiutare correzioni e accettazioni del rischio",
     "security-posture:accept-risk": "Richiedere un'accettazione del rischio",
     "security-posture:evidence": "Creare ed esportare evidenze di conformità",
@@ -78,10 +78,6 @@
           "title": "Modifiche di sicurezza al minuto",
           "description": "In modalità Proteggi: modifiche a utenti, ruoli, chiavi API e applicazioni consentite per utente al minuto."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Funzionalità in anteprima",
-        "description": "Mostra funzionalità ancora in sviluppo: I miei rilievi, responsabili e scadenze, approvatori temporanei. Disattivato per impostazione predefinita."
       }
     }
   }

@@ -81,11 +81,22 @@
               </thead>
               <tbody>
                 <tr v-if="!rows.length">
-                  <td
-                    colspan="3"
-                    class="sp-empty"
-                  >
-                    {{ t("SECURITY_POSTURE.COMPLIANCE.NO_MATCH") }}
+                  <td colspan="3">
+                    <EmptyState
+                      v-if="filtered"
+                      icon="lucide-search-x"
+                      :title="t('SECURITY_POSTURE.COMPLIANCE.NO_MATCH')"
+                      :text="t('SECURITY_POSTURE.COMPLIANCE.NO_MATCH_TEXT')"
+                      :action-label="t('SECURITY_POSTURE.EMPTY.CLEAR_FILTERS')"
+                      action-icon="lucide-filter-x"
+                      @action="clearFilters"
+                    />
+                    <EmptyState
+                      v-else
+                      icon="lucide-list-checks"
+                      :title="t('SECURITY_POSTURE.COMPLIANCE.NO_REQUIREMENTS')"
+                      :text="t('SECURITY_POSTURE.COMPLIANCE.NO_REQUIREMENTS_TEXT')"
+                    />
                   </td>
                 </tr>
                 <tr
@@ -118,12 +129,12 @@
             <h3>{{ t("SECURITY_POSTURE.COMPLIANCE.EVIDENCE_PACKS") }}</h3>
             <span class="sp-note">{{ t("SECURITY_POSTURE.COMPLIANCE.HASH_CHAINED") }}</span>
           </header>
-          <p
+          <EmptyState
             v-if="!packs.length"
-            class="sp-empty"
-          >
-            {{ t("SECURITY_POSTURE.COMPLIANCE.NO_PACKS") }}
-          </p>
+            icon="lucide-file-archive"
+            :title="t('SECURITY_POSTURE.COMPLIANCE.NO_PACKS')"
+            :text="t('SECURITY_POSTURE.COMPLIANCE.NO_PACKS_TEXT')"
+          />
           <div
             v-for="p in packs"
             :key="p.id"
@@ -170,6 +181,7 @@
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref, watch } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, type EvidencePack, type FrameworkCoverage, type RequirementCoverage } from "../api";
 import { formatDate } from "../format";
 import { t } from "../i18n";
@@ -227,6 +239,16 @@ const rows = computed(() => {
       (!search || item.ref.toLowerCase().includes(search) || item.controlIds.some((id) => id.toLowerCase().includes(search))),
   );
 });
+
+const filtered = computed(() => {
+  const status = bar.value.values.status;
+  return !!bar.value.search.trim() || (Array.isArray(status) ? status.length > 0 : !!status);
+});
+
+/** the search and the status go; the framework stays */
+function clearFilters() {
+  bar.value = { search: "", values: selected.value ? { framework: selected.value } : {} };
+}
 
 const counts = computed(() => {
   const status: Record<string, number> = {};

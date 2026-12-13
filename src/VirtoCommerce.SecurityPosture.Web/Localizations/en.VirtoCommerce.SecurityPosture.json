@@ -3,7 +3,7 @@
     "security-posture:access": "Open the Security section",
     "security-posture:read": "View security posture, findings, compliance and rules",
     "security-posture:assess": "Run an assessment",
-    "security-posture:remediate": "Request fixes and assign findings",
+    "security-posture:remediate": "Request fixes",
     "security-posture:approve": "Approve or reject fixes and risk acceptances",
     "security-posture:accept-risk": "Request a risk acceptance",
     "security-posture:evidence": "Create and export compliance evidence",
@@ -78,10 +78,6 @@
           "title": "Security changes per minute",
           "description": "In Protect mode: changes to users, roles, API keys and applications allowed per user per minute."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Preview features",
-        "description": "Shows features still being shaped: My findings, owners and due dates, temporary approvers. Off by default."
       }
     }
   }

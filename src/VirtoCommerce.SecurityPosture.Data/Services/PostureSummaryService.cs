@@ -126,7 +126,6 @@ public class PostureSummaryService(
         var soon = now.AddDays(ExpiringExceptionDays);
         summary.ExpiringExceptions = await db.RiskAcceptances.CountAsync(x => x.State == nameof(RiskAcceptanceState.Approved) && x.ExpiresDate < soon);
         summary.RuleUpdatesWaiting = await db.RulePackVersions.CountAsync(x => x.State == nameof(RulePackState.Staged));
-        summary.PreviewFeatures = await settingsManager.GetValueAsync<bool>(ModuleConstants.Settings.General.PreviewFeatures);
     }
 
     private static void FillFromLatestAssessment(PostureSummary summary, AssessmentRow latest, AssessmentRow weekAgo)
@@ -202,7 +201,7 @@ public class PostureSummaryService(
             {
                 FindingId = x.Id, ControlId = x.ControlId, Title = x.Title, Severity = x.Severity, AssetName = x.AssetName,
                 Points = ScoreCalculator.Points(x.Severity), RemediationKind = x.RemediationKind, State = x.State, DueDate = x.DueDate,
-                OwnerName = x.OwnerName, Regressed = x.State == FindingState.Regressed, PastDue = x.IsPastDue,
+                Regressed = x.State == FindingState.Regressed, PastDue = x.IsPastDue,
             }).ToList();
 
     private static string GetRequirementStatus(List<string> controlIds, HashSet<string> failing, HashSet<string> accepted)

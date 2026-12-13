@@ -103,7 +103,6 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<IRuleSourceService, RuleSourceService>();
         serviceCollection.AddTransient<IEvidenceService, EvidenceService>();
         serviceCollection.AddTransient<IUxMetricsService, UxMetricsService>();
-        serviceCollection.AddTransient<IApproverGrantService, ApproverGrantService>();
         serviceCollection.AddTransient<ISetupStatusService, SetupStatusService>();
         serviceCollection.AddSingleton<PostureChangeHandler>();
 

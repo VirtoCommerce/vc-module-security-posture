@@ -14,11 +14,15 @@
     </VcBanner>
 
     <!-- One plain grid: when, why, score, what changed. Scans that changed nothing are hidden unless asked for. -->
+    <!-- the tour's anchor: VcDataTable doesn't pass data-* attributes to its root -->
+    <div
+      class="sp-history-anchor"
+      data-tour="history"
+    >
     <VcDataTable
       ref="gridEl"
       class="sp-history-grid"
       :show-all-columns="!narrow"
-      data-tour="history"
       :items="pageItems"
       data-key="id"
       :loading="loading"
@@ -28,9 +32,25 @@
       :pull-to-refresh="false"
       :pagination="pagination"
       :total-count="visible.length"
-      :empty-state="{ title: t('SECURITY_POSTURE.HISTORY.NO_SCANS') }"
       @pagination-click="page = $event"
     >
+      <template #empty>
+        <EmptyState
+          v-if="rows.length"
+          icon="lucide-search-x"
+          :title="t('SECURITY_POSTURE.HISTORY.ALL_QUIET')"
+          :text="t('SECURITY_POSTURE.HISTORY.ALL_QUIET_TEXT')"
+          :action-label="t('SECURITY_POSTURE.EMPTY.CLEAR_FILTERS')"
+          action-icon="lucide-filter-x"
+          @action="showQuiet = true"
+        />
+        <EmptyState
+          v-else
+          icon="lucide-history"
+          :title="t('SECURITY_POSTURE.HISTORY.NO_SCANS')"
+          :text="t('SECURITY_POSTURE.HISTORY.NO_SCANS_TEXT')"
+        />
+      </template>
       <template #header>
         <label class="sp-history-grid__toggle">
           <input
@@ -136,12 +156,14 @@
         </template>
       </VcColumn>
     </VcDataTable>
+    </div>
   </VcBlade>
 </template>
 
 <script setup lang="ts">
 import { VcBanner, VcBlade, VcColumn, VcDataTable } from "@vc-shell/framework/ui";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, type Assessment } from "../api";
 import { formatDateTime } from "../format";
 import { t } from "../i18n";
@@ -255,7 +277,18 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <style lang="scss">
+
 @use "../styles/shared";
+
+// a real box (the tour measures it) that still lets the table fill the blade
+.sp-history-anchor {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
 
 .sp-late {
   color: var(--color-danger-600, #ed2020);

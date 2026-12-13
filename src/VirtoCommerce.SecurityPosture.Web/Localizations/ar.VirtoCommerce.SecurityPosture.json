@@ -3,7 +3,7 @@
     "security-posture:access": "فتح قسم الأمان",
     "security-posture:read": "عرض الوضع الأمني والنتائج والامتثال والقواعد",
     "security-posture:assess": "تشغيل تقييم",
-    "security-posture:remediate": "طلب إصلاحات وتعيين النتائج",
+    "security-posture:remediate": "طلب إصلاحات",
     "security-posture:approve": "الموافقة على الإصلاحات وحالات قبول المخاطر أو رفضها",
     "security-posture:accept-risk": "طلب قبول المخاطر",
     "security-posture:evidence": "إنشاء أدلة الامتثال وتصديرها",
@@ -78,10 +78,6 @@
           "title": "تغييرات الأمان في الدقيقة",
           "description": "في وضع الحماية: عدد تغييرات المستخدمين والأدوار ومفاتيح API والتطبيقات المسموح بها لكل مستخدم في الدقيقة."
         }
-      },
-      "PreviewFeatures": {
-        "title": "ميزات المعاينة",
-        "description": "تعرض ميزات لا تزال قيد التطوير: نتائجي، والمسؤولون والمواعيد، والموافِقون المؤقتون. معطّلة افتراضيًا."
       }
     }
   }

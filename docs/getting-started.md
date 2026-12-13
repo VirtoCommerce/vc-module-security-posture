@@ -40,13 +40,12 @@ Create two roles. Keep requester and approver in separate roles: the module refu
 
 Notes:
 
-* `SecurityPosture.PreviewFeatures` (off by default) shows My findings, owners and due dates, and temporary approvers. Turn it on only to try them.
-* The owner picker for assignment lists administrators and users of type Administrator or Manager.
+* Only `security-posture:approve` lets a person approve. There are no approvers for a limited time.
 * The MCP tool `investigate_signins` also needs the platform permission `platform:security:sign_in_log:read`.
 
 ## 3. Set up Security Guard
 
-Security Guard checks risky security operations before they run: making someone an administrator, privileged roles, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation. A new installation starts in **Observe**, so setting the installation up isn't blocked. Do the following in this order, then turn Protect on in **Security › Guard**:
+Security Guard checks risky security operations before they run: making someone an administrator, privileged roles, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation. A new installation starts in **Observe**, so setting the installation up isn't blocked. Do the following in this order, then turn Protect on in **Security › Security Guard**:
 
 1. **Name the permanent operators**: the people who always make security changes (one or two administrators). Put them in the server configuration, then restart the platform: `"SecurityPosture": { "Guard": { "Operators": ["admin"] } }` in `appsettings.json`, or `SecurityPosture__Guard__Operators__0=admin` as an environment variable. The Guard screen shows them read-only. Everybody else becomes a temporary operator when needed; the Guard screen shows who made the changes of the last week that Protect would stop, and you can make those people temporary operators from the confirmation dialog.
 2. **Give the roles from step 2 to two different people.** In Protect, a Backoffice user becomes a temporary operator for 1 hour to 1 day: a security officer (`manage` or `approve`) makes them one at once, or they ask for it themselves and another person with `security-posture:approve` approves it in **Approvals**. With one person, nobody could approve.
@@ -70,12 +69,15 @@ Where these calls aren't allowed, disable both sources and use a local mirror; s
 
 ## 5. Run the first assessment
 
-Open **Security › Security posture** and select **Scan now** (needs `security-posture:assess`). The overview shows:
+Open **Security › Security posture** and select **Scan now** (needs `security-posture:assess`). The home shows, from the top:
 
-* the score against the target (`SecurityPosture.ScoreTarget`, default 85) and its change over the last week;
-* open findings by severity, regressions and findings past their due date;
-* the top actions, ranked by the points each fix adds;
-* the score per category.
+* **Setup**: three stages (Watch: first scan, updates, tour; Second person: security officer, approver; Security Guard: operators, Protect mode), in their own section at the top while they aren't done;
+* **What needs you**: what waits for this person, regressions, findings past their due date, rule updates, and Security Guard alerts (emergency access, changes stopped in the last 7 days, temporary operators now);
+* **Security score**: the score against the target (`SecurityPosture.ScoreTarget`, default 85) and its change over the last week, open findings by severity as chips, and a Security Guard status chip;
+* **Start here**: the fixes that add the most points, risks that are worse together first;
+* **Who can approve**: whether a second person holds `security-posture:approve`.
+
+**Download PDF**, next to **Scan now** and **Scan history** in the toolbar, prints the open findings for the team.
 
 Open a finding to see why it matters, the evidence the check saw, the fix and the history.
 
@@ -108,12 +110,12 @@ See [Configuration › Profile](configuration.md#profile).
 
 Walk the security officer through the weekly routine:
 
-1. **Overview**: score, what regressed, what is late.
-1. **Security Guard**: what needs a person now, and the operations blocked or sent for approval this week.
-2. **Findings**: assign owners, request automatic fixes, accept risks with an end date.
-3. **Approvals**: the approver decides on fixes and risk acceptances.
-4. **Compliance**: coverage per framework and evidence packs for auditors.
-5. **Rules**: review staged rule updates before activating them.
+1. **Security posture**: what needs you, the score, what regressed, what is late.
+2. **Security Guard**: what needs a person now, and what was blocked or recorded in the last 7 days.
+3. **Findings**: request automatic fixes, accept risks with an end date.
+4. **Approvals**: the approver decides on fixes, risk acceptances and Security Guard requests.
+5. **Compliance**: coverage per framework and evidence packs for auditors.
+6. **Rules**: review staged rule updates before activating them.
 
 The built-in **Demo tour** (the **Take the tour** step on the Security posture home) shows the same path in 19 steps. See [Lab and demo](lab-and-demo.md).
 

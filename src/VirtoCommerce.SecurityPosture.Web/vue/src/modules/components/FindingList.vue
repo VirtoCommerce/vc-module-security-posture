@@ -19,7 +19,6 @@
           <span class="sp-findings__title">{{ item.title }}</span>
           <span class="sp-findings__meta">
             <span>{{ item.asset }}</span>
-            <span v-if="item.owner">{{ item.owner }}</span>
             <span
               v-if="item.due"
               :class="{ 'sp-findings__late': item.pastDue }"
@@ -51,7 +50,6 @@ export interface FindingListItem {
   title: string;
   severity: Severity;
   asset: string;
-  owner?: string;
   due?: string;
   pastDue?: boolean;
   regressed?: boolean;

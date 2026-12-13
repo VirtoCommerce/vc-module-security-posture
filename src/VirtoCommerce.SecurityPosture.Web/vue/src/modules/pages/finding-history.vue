@@ -23,8 +23,14 @@
       :resizable-columns="false"
       :column-switcher="false"
       :pull-to-refresh="false"
-      :empty-state="{ title: t('SECURITY_POSTURE.FINDING.NO_EVENTS') }"
     >
+      <template #empty>
+        <EmptyState
+          icon="lucide-history"
+          :title="t('SECURITY_POSTURE.FINDING.NO_EVENTS')"
+          :text="t('SECURITY_POSTURE.FINDING.NO_EVENTS_TEXT')"
+        />
+      </template>
       <VcColumn
         id="when"
         :title="t('SECURITY_POSTURE.FINDING.COL_WHEN')"
@@ -80,6 +86,7 @@
 import { useBlade } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcColumn, VcDataTable } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref, watch } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, type FindingDetails } from "../api";
 import { eventLabel, eventTone } from "../finding-events";
 import { formatDateTime } from "../format";

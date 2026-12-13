@@ -1,6 +1,5 @@
 export { default as SecurityPostureOverview } from "./overview.vue";
 export { default as SecurityPostureFindings } from "./findings.vue";
-export { default as SecurityPostureMyFindings } from "./my-findings.vue";
 export { default as SecurityPostureFinding } from "./finding.vue";
 export { default as SecurityPostureFindingHistory } from "./finding-history.vue";
 export { default as SecurityPostureApprovals } from "./approvals.vue";

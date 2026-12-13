@@ -143,8 +143,6 @@ namespace VirtoCommerce.SecurityPosture.Data.SqlServer.Migrations
                     AssetKey = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     AssetName = table.Column<string>(type: "nvarchar(512)", maxLength: 512, nullable: true),
                     State = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
-                    OwnerId = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
-                    OwnerName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     DueDate = table.Column<DateTime>(type: "datetime2", nullable: true),
                     FirstSeenDate = table.Column<DateTime>(type: "datetime2", nullable: false),
                     LastSeenDate = table.Column<DateTime>(type: "datetime2", nullable: false),

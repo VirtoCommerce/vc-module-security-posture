@@ -47,6 +47,18 @@ through in Protect; an operation that matches a rule is recorded with reason `tr
 
 Customer accounts created by the storefront (registration) are never guarded.
 
+## The Guard screen
+
+**Admin Shell › Security › Security Guard**, from the top:
+
+1. **Mode**: Off, Observe or Protect. Switching opens a confirmation dialog; the dialog for Protect lists the people who would be blocked and can make them temporary operators.
+2. **Last 7 days**: blocked and recorded operations; each tile opens those events.
+3. **What needs you**: shown only when something needs a person, such as emergency access or a request waiting for you.
+4. **Operators**: permanent ones read-only, with a folded **How to change them** hint; temporary ones with **Revoke**; **Add a temporary operator**.
+5. **What Security Guard watches**: each rule labelled **Only operators** or **Only recorded** for Protect.
+
+The Security posture home shows Security Guard alerts in **What needs you** (emergency access, changes stopped in the last 7 days, temporary operators now) and the mode as a chip next to the score.
+
 ## Operations and context
 
 Guard rules are CEL expressions over: `op`, `actor`, `client`, `target` (string), `old`, `new` (maps; on create `old` has the

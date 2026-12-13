@@ -94,68 +94,25 @@
             </div>
           </div>
 
-          <!-- who fixes it and by when; Change opens the same form as Assign -->
+          <!-- by when -->
           <div
             v-if="f.isOpen"
             class="sp-finding__who"
           >
-            <span
-              v-if="previewFeatures"
-              class="sp-finding__avatar"
-              :class="{ 'sp-finding__avatar--none': !f.ownerName }"
-              aria-hidden="true"
-              >{{ f.ownerName ? f.ownerName[0].toUpperCase() : "?" }}</span
-            >
-            <span
-              v-if="previewFeatures"
-              class="sp-finding__who-text"
-            >
-              <span class="sp-finding__who-label">{{ t("SECURITY_POSTURE.FINDING.OWNER") }}</span>
-              <b v-if="f.ownerName">{{ f.ownerName }}<template v-if="isMine"> ({{ t("SECURITY_POSTURE.FINDING.YOU") }})</template></b>
-              <b
-                v-else
-                class="sp-finding__who-none"
-                >{{ t("SECURITY_POSTURE.FINDING.NO_OWNER") }}</b
-              >
-            </span>
             <span class="sp-finding__who-text">
               <span class="sp-finding__who-label">{{ t("SECURITY_POSTURE.FINDING.DUE") }}</span>
               <b :class="{ 'sp-late': f.isPastDue }">{{ dueText }}</b>
             </span>
-            <button
-              v-if="previewFeatures && canRemediate && f.ownerName && !panel"
-              type="button"
-              class="sp-link sp-finding__change"
-              @click="panel = 'assign'"
-            >
-              {{ t("SECURITY_POSTURE.FINDING.CHANGE") }}
-            </button>
           </div>
 
           <div
-            v-if="f.isOpen && !panel && ((previewFeatures && !f.ownerName) || (details.canAutoFix && canRemediate))"
+            v-if="f.isOpen && !panel && details.canAutoFix && canRemediate"
             class="sp-actions"
           >
             <VcButton
-              v-if="details.canAutoFix && canRemediate"
               icon="lucide-wand-sparkles"
               @click="openFix"
               >{{ t("SECURITY_POSTURE.FINDING.REQUEST_FIX") }}</VcButton
-            >
-            <VcButton
-              v-if="previewFeatures && canRemediate && !f.ownerName"
-              :variant="details.canAutoFix && canRemediate ? 'secondary' : undefined"
-              icon="lucide-user-check"
-              :loading="busy"
-              @click="assignToMe"
-              >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_TO_ME") }}</VcButton
-            >
-            <VcButton
-              v-if="previewFeatures && canRemediate && !f.ownerName"
-              variant="outline"
-              icon="lucide-users"
-              @click="panel = 'assign'"
-              >{{ t("SECURITY_POSTURE.FINDING.ASSIGN_ELLIPSIS") }}</VcButton
             >
           </div>
           <p
@@ -217,43 +174,6 @@
                 :loading="busy"
                 @click="submitFix"
                 >{{ t("SECURITY_POSTURE.FINDING.SUBMIT_REQUEST") }}</VcButton
-              >
-              <VcButton
-                variant="ghost"
-                @click="panel = undefined"
-                >{{ t("SECURITY_POSTURE.FINDING.CANCEL") }}</VcButton
-              >
-            </div>
-          </div>
-        </VcCard>
-
-        <!-- Assign -->
-        <VcCard
-          v-if="panel === 'assign'"
-          :header="t('SECURITY_POSTURE.FINDING.ASSIGN')"
-          icon="lucide-users"
-        >
-          <div class="sp-form sp-card-body">
-            <VcSelect
-              v-model="ownerId"
-              :label="t('SECURITY_POSTURE.FINDING.OWNER')"
-              :options="ownerOptions"
-              option-value="id"
-              option-label="userName"
-              :placeholder="t('SECURITY_POSTURE.FINDING.OWNER_PLACEHOLDER')"
-              searchable
-            />
-            <VcInput
-              v-model="dueInput"
-              type="date"
-              :label="t('SECURITY_POSTURE.FINDING.DUE_DATE')"
-            />
-            <div class="sp-actions">
-              <VcButton
-                :disabled="!ownerId"
-                :loading="busy"
-                @click="assign"
-                >{{ t("SECURITY_POSTURE.FINDING.SAVE") }}</VcButton
               >
               <VcButton
                 variant="ghost"
@@ -485,8 +405,8 @@
 </template>
 
 <script setup lang="ts">
-import { notification, useBlade, useBladeWidgets, usePermissions, useUser, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcCard, VcContainer, VcInput, VcSelect, VcStatus, VcTextarea } from "@vc-shell/framework/ui";
+import { notification, useBlade, useBladeWidgets, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
+import { VcBanner, VcBlade, VcButton, VcCard, VcContainer, VcInput, VcStatus, VcTextarea } from "@vc-shell/framework/ui";
 import { computed, ref, watch } from "vue";
 import { api, type ChangeRequest, type FindingDetails } from "../api";
 import {
@@ -503,7 +423,6 @@ import {
 import { expectationsFromCel, expectedText, frameworkLabel, meets } from "../evidence-check";
 import { advisoryUrl, componentName, contactVirto, copySupportDetails, fixPlanOf, isVirtoAdvisory, ownerName } from "../fix-plan";
 import { t } from "../i18n";
-import { loadPreviewFeatures, previewFeatures } from "../preview";
 import { useRefreshOnReturn } from "../refresh-on-return";
 
 // ---- a vulnerable package: who updates which component, to which release ----
@@ -558,20 +477,16 @@ defineBlade({ url: "/security-finding", name: "SecurityPostureFinding", permissi
 
 const { param, callParent, openBlade } = useBlade();
 const { hasAccess } = usePermissions();
-const { user } = useUser();
 
 const details = ref<FindingDetails>();
 const loading = ref(false);
 const busy = ref(false);
-const panel = ref<"fix" | "assign" | "risk">();
+const panel = ref<"fix" | "risk">();
 const preview = ref<ChangeRequest>();
 const reason = ref("");
-const ownerId = ref<string>();
-const dueInput = ref<string>("");
 const riskReason = ref("");
 const riskCompensating = ref("");
 const riskUntil = ref("");
-const ownerOptions = ref<{ id: string; userName: string }[]>([]);
 
 const f = computed(() => details.value!.finding);
 // The reason behind the control; nothing when the only text available would repeat the title.
@@ -612,7 +527,6 @@ async function markFalsePositive() {
     busy.value = false;
   }
 }
-const isMine = computed(() => !!f.value.ownerName && f.value.ownerName === user.value?.userName);
 
 const dueText = computed(() => {
   const days = daysUntil(f.value.dueDate);
@@ -717,31 +631,6 @@ async function submitFix() {
   }
 }
 
-async function assignToMe() {
-  busy.value = true;
-  try {
-    await api.assign(f.value.id, { ownerId: user.value?.id, ownerName: user.value?.userName });
-    await afterChange(t("SECURITY_POSTURE.FINDING.ASSIGNED_TO_YOU"));
-  } catch (error) {
-    notification.error((error as Error).message);
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function assign() {
-  const owner = ownerOptions.value.find((o) => o.id === ownerId.value);
-  busy.value = true;
-  try {
-    await api.assign(f.value.id, { ownerId: owner?.id, ownerName: owner?.userName, dueDate: dueInput.value ? new Date(dueInput.value).toISOString() : undefined });
-    await afterChange(t("SECURITY_POSTURE.FINDING.ASSIGNED_TO", { user: owner?.userName }));
-  } catch (error) {
-    notification.error((error as Error).message);
-  } finally {
-    busy.value = false;
-  }
-}
-
 function openRisk() {
   const until = new Date(Date.now() + 30 * 86_400_000);
   riskUntil.value = until.toISOString().slice(0, 10);
@@ -775,12 +664,6 @@ async function rollback(id: string) {
   }
 }
 
-watch(panel, async (value) => {
-  if (value === "assign" && !ownerOptions.value.length) {
-    ownerOptions.value = await api.owners().catch(() => []);
-  }
-});
-
 const toolbar = computed<IBladeToolbar[]>(() => [
   {
     id: "scan",
@@ -802,7 +685,6 @@ const toolbar = computed<IBladeToolbar[]>(() => [
   },
 ]);
 
-void loadPreviewFeatures();
 watch(param, load, { immediate: true });
 
 useRefreshOnReturn(load);
@@ -941,26 +823,6 @@ useBladeWidgets([
     border: 1px solid var(--primary-100, #dbe8fa);
   }
 
-  &__avatar {
-    flex: none;
-    width: 28px;
-    height: 28px;
-    margin-inline-end: -12px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--primary-700, #1d4f99);
-    background: var(--primary-100, #dbe8fa);
-
-    &--none {
-      color: var(--neutrals-500, #6b7280);
-      background: var(--neutrals-100, #f3f4f6);
-    }
-  }
-
   &__who-text {
     display: inline-flex;
     flex-direction: column;
@@ -977,21 +839,6 @@ useBladeWidgets([
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--neutrals-500, #6b7280);
-  }
-
-  &__who-none {
-    color: var(--neutrals-500, #6b7280);
-  }
-
-  [dir] &__change,
-  &__change {
-    margin-inline-start: auto;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
   }
 
   &__fix-kind {

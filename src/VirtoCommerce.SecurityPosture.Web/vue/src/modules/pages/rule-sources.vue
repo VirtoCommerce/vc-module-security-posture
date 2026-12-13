@@ -86,12 +86,15 @@
           </div>
         </VcCard>
 
-        <p
-          v-if="!loading && !sources.length"
-          class="sp-empty"
-        >
-          {{ t("SECURITY_POSTURE.RULES.NO_SOURCES") }}
-        </p>
+        <EmptyState
+          v-if="!loading && !sources.length && !editing"
+          icon="lucide-database"
+          :title="t('SECURITY_POSTURE.RULES.NO_SOURCES')"
+          :text="t('SECURITY_POSTURE.RULES.NO_SOURCES_TEXT')"
+          :action-label="canManage ? t('SECURITY_POSTURE.RULES.ADD_SOURCE') : undefined"
+          action-icon="lucide-plus"
+          @action="startNew()"
+        />
 
         <section
           v-for="group in groups"
@@ -165,6 +168,7 @@
 import { notification, useBlade, usePermissions, usePopup, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade, VcButton, VcCard, VcContainer, VcHint, VcInput, VcSelect, VcStatus, VcSwitch } from "@vc-shell/framework/ui";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, type RuleSource } from "../api";
 import { relative } from "../format";
 import { t } from "../i18n";

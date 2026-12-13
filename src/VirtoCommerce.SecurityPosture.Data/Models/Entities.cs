@@ -97,8 +97,6 @@ public class FindingEntity : AuditableEntity, IDataEntity<FindingEntity, Finding
     [StringLength(256)] public string AssetKey { get; set; }
     [StringLength(512)] public string AssetName { get; set; }
     [StringLength(32)] public string State { get; set; }
-    [StringLength(128)] public string OwnerId { get; set; }
-    [StringLength(256)] public string OwnerName { get; set; }
     public DateTime? DueDate { get; set; }
     public DateTime FirstSeenDate { get; set; }
     public DateTime LastSeenDate { get; set; }
@@ -120,7 +118,7 @@ public class FindingEntity : AuditableEntity, IDataEntity<FindingEntity, Finding
         model.Id = Id; model.CreatedBy = CreatedBy; model.CreatedDate = CreatedDate; model.ModifiedBy = ModifiedBy; model.ModifiedDate = ModifiedDate;
         model.Fingerprint = Fingerprint; model.ControlId = ControlId; model.Title = Title; model.Category = Category;
         model.Severity = (Severity)Severity; model.AssetType = AssetType; model.AssetKey = AssetKey; model.AssetName = AssetName;
-        model.State = Enum.Parse<FindingState>(State); model.OwnerId = OwnerId; model.OwnerName = OwnerName; model.DueDate = DueDate;
+        model.State = Enum.Parse<FindingState>(State); model.DueDate = DueDate;
         model.FirstSeenDate = FirstSeenDate; model.LastSeenDate = LastSeenDate; model.ResolvedDate = ResolvedDate;
         model.LastAssessmentId = LastAssessmentId;
         model.RemediationKind = Enum.TryParse<RemediationKind>(RemediationKind, out var kind) ? kind : Core.Models.RemediationKind.Guided;
@@ -137,7 +135,7 @@ public class FindingEntity : AuditableEntity, IDataEntity<FindingEntity, Finding
         Id = model.Id; CreatedBy = model.CreatedBy; CreatedDate = model.CreatedDate; ModifiedBy = model.ModifiedBy; ModifiedDate = model.ModifiedDate;
         Fingerprint = model.Fingerprint; ControlId = model.ControlId; Title = model.Title; Category = model.Category;
         Severity = (int)model.Severity; AssetType = model.AssetType; AssetKey = model.AssetKey; AssetName = model.AssetName;
-        State = model.State.ToString(); OwnerId = model.OwnerId; OwnerName = model.OwnerName; DueDate = model.DueDate;
+        State = model.State.ToString(); DueDate = model.DueDate;
         FirstSeenDate = model.FirstSeenDate; LastSeenDate = model.LastSeenDate; ResolvedDate = model.ResolvedDate;
         LastAssessmentId = model.LastAssessmentId; RemediationKind = model.RemediationKind.ToString(); Detail = model.Detail;
         EvidenceJson = Json.Write(model.Evidence); FrameworksJson = Json.Write(model.Frameworks); AdvisoryIdsJson = Json.Write(model.AdvisoryIds);
@@ -149,7 +147,7 @@ public class FindingEntity : AuditableEntity, IDataEntity<FindingEntity, Finding
     public void Patch(FindingEntity target)
     {
         target.Title = Title; target.Category = Category; target.Severity = Severity; target.AssetName = AssetName; target.State = State;
-        target.OwnerId = OwnerId; target.OwnerName = OwnerName; target.DueDate = DueDate; target.LastSeenDate = LastSeenDate;
+        target.DueDate = DueDate; target.LastSeenDate = LastSeenDate;
         target.ResolvedDate = ResolvedDate; target.LastAssessmentId = LastAssessmentId; target.RemediationKind = RemediationKind;
         target.Detail = Detail; target.EvidenceJson = EvidenceJson; target.FrameworksJson = FrameworksJson; target.AdvisoryIdsJson = AdvisoryIdsJson;
         target.Exploited = Exploited; target.ExternalKey = ExternalKey; target.ExternalUrl = ExternalUrl; target.RegressionCount = RegressionCount;
@@ -400,22 +398,4 @@ public class UxEventEntity : Entity
     [StringLength(32)] public string Type { get; set; }
     [StringLength(512)] public string Target { get; set; }
     public DateTime CreatedDate { get; set; }
-}
-
-public class ApproverGrantEntity : AuditableEntity
-{
-    [StringLength(128)] public string UserId { get; set; }
-    [StringLength(256)] public string UserName { get; set; }
-    public DateTime ValidUntil { get; set; }
-    [StringLength(1024)] public string Reason { get; set; }
-    [StringLength(256)] public string GrantedBy { get; set; }
-    public DateTime? RevokedDate { get; set; }
-    [StringLength(256)] public string RevokedBy { get; set; }
-
-    public ApproverGrant ToModel() => new()
-    {
-        Id = Id, CreatedBy = CreatedBy, CreatedDate = CreatedDate, ModifiedBy = ModifiedBy, ModifiedDate = ModifiedDate,
-        UserId = UserId, UserName = UserName, ValidUntil = ValidUntil, Reason = Reason, GrantedBy = GrantedBy,
-        RevokedDate = RevokedDate, RevokedBy = RevokedBy,
-    };
 }

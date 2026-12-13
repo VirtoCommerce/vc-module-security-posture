@@ -1,5 +1,5 @@
 // Data for the Security posture home (/security-posture), all from the module's API.
-import { api, guardModeOf, type ApproverGrant, type GuardMode, type Control, type Finding, type GuardStatus, type PostureSummary, type RuleSource, type SecurityRoleCounts, type SetupStatus } from "../api";
+import { api, guardModeOf, type GuardMode, type Control, type Finding, type GuardStatus, type PostureSummary, type RuleSource, type SecurityRoleCounts, type SetupStatus } from "../api";
 
 export interface Me {
   id?: string;
@@ -62,52 +62,43 @@ export interface HomeData {
   sources: RuleSource[];
   open: Finding[];
   regressed: Finding[];
-  mine: Finding[];
   pendingChanges: { id: string; number: string; title: string; requestedBy: string; createdDate: string }[];
   pendingRisks: { id: string; title: string; requestedBy: string; createdDate: string }[];
   pendingGuard: { id: string; number: string; title: string; requestedBy: string; createdDate: string }[];
   roles: SecurityRoleCounts;
   setup: SetupStatus;
-  /** temporary approvers in force (preview features only) */
-  grants: ApproverGrant[];
   combos: Combo[];
   impacts: Map<string, Impact>;
   me: Me;
 }
 
-const NO_SETUP: SetupStatus = { roles: { officers: 0, approvers: 0, separateApprover: false, rolesWithManageAndApprove: 0 }, activeGrants: 0, canApprove: false };
-
-export const loadGrants = (previewFeatures: boolean) => (previewFeatures ? api.approverGrants().catch(() => [] as ApproverGrant[]) : Promise.resolve([] as ApproverGrant[]));
+const NO_SETUP: SetupStatus = { roles: { officers: 0, approvers: 0, separateApprover: false, rolesWithManageAndApprove: 0 }, canApprove: false };
 
 export async function loadHome(): Promise<HomeData> {
   const me = await loadMe();
-  const [summary, guard, sources, open, regressed, mine, changes, risks, guardRequests, setup, controls] = await Promise.all([
+  const [summary, guard, sources, open, regressed, changes, risks, guardRequests, setup, controls] = await Promise.all([
     api.summary(),
     api.guardStatus().catch(() => undefined),
     api.sources().catch(() => [] as RuleSource[]),
     api.findings({ onlyOpen: true, take: 200 }).then((r) => r.results),
     api.findings({ states: ["Regressed"], take: 20 }).then((r) => r.results),
-    me.id ? api.findings({ onlyOpen: true, ownerId: me.id, take: 50 }).then((r) => r.results) : Promise.resolve([] as Finding[]),
     api.changes(["PendingApproval"]).catch(() => ({ results: [] })),
     api.risks(["Pending"]).catch(() => ({ results: [] })),
     api.guardRequests({ states: ["Pending"], take: 100 }).catch(() => ({ results: [] })),
     api.setup().catch(() => NO_SETUP),
     api.controls().catch(() => [] as Control[]),
   ]);
-  const grants = await loadGrants(!!summary.previewFeatures);
   return {
     summary,
     guard,
     sources,
     open,
     regressed,
-    mine,
     pendingChanges: changes.results.map((c) => ({ id: c.id, number: c.number, title: c.title, requestedBy: c.requestedBy, createdDate: c.createdDate })),
     pendingRisks: risks.results.map((r) => ({ id: r.id, title: r.findingTitle, requestedBy: r.requestedBy, createdDate: r.createdDate })),
     pendingGuard: guardRequests.results.map((g) => ({ id: g.id, number: g.number, title: g.summary ?? g.targetName ?? g.operation ?? g.number, requestedBy: g.requestedBy, createdDate: g.createdDate })),
     roles: setup.roles,
     setup,
-    grants,
     combos: combosOf(controls),
     impacts: impactsOf(controls),
     me,

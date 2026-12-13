@@ -24,9 +24,8 @@ Errors from a business rule (for example "another person must approve it") retur
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `POST` | `/findings/search` | `read` | Search by states, severities, categories, control, owner, asset type, framework, open only, past due, keyword; `take` up to 200 |
+| `POST` | `/findings/search` | `read` | Search by states, severities, categories, control, asset type, framework, open only, past due, keyword; `take` up to 200 |
 | `GET` | `/findings/{id}` | `read` | Finding with control, history, change requests, risk acceptances, advisories |
-| `POST` | `/findings/{id}/assign` | `remediate` | Set owner and due date |
 | `POST` | `/findings/{id}/false-positive` | `approve` | Mark an open finding as false positive with a comment. The due date becomes a review date 180 days ahead; an assessment after it reopens the finding (event `FalsePositiveExpired`) when the check still fails |
 | `POST` | `/findings/{id}/reopen` | `remediate` | Open again with a new SLA due date. Reopening a `RiskAccepted` finding revokes its risk acceptance |
 | `GET` | `/findings/{id}/fix-preview` | `read` | What the automatic fix would change: target, before, after, blast radius, risk. Only for an `Open`, `InProgress` or `Regressed` finding; never for an imported one |
@@ -39,8 +38,8 @@ Errors from a business rule (for example "another person must approve it") retur
 | `POST` | `/changes` | `remediate` | Request the automatic fix of a finding (`findingId`, `reason`). Returns the pending request if one exists. Same finding rules as `fix-preview`. Numbers (`CR-0001`) continue from the highest one given |
 | `POST` | `/changes/search` | `read` | Change requests by state or finding; `take` up to 200 |
 | `GET` | `/changes/{id}` | `read` | One change request |
-| `POST` | `/changes/{id}/approve` | `approve`, or a temporary approver (see below) | Approve, apply and verify. Not by the requester. If the verifying assessment fails, the change stays `Applied` and the next assessment verifies it |
-| `POST` | `/changes/{id}/reject` | `approve`, or a temporary approver (see below) | Reject with a comment |
+| `POST` | `/changes/{id}/approve` | `approve` | Approve, apply and verify. Not by the requester. If the verifying assessment fails, the change stays `Applied` and the next assessment verifies it |
+| `POST` | `/changes/{id}/reject` | `approve` | Reject with a comment |
 | `POST` | `/changes/{id}/rollback` | `approve` | Restore the previous value of an applied change. Refused when the target no longer holds the value the change set (the setting was changed, the key activated, the user unlocked) |
 
 States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejected`, `RolledBack`, `Expired` (pending for more than 7 days).
@@ -51,8 +50,8 @@ States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejecte
 |---|---|---|---|
 | `POST` | `/risk-acceptances` | `accept-risk` | Request (`findingId`, `reason`, `compensatingControl`, `expiresDate` within 90 days) |
 | `POST` | `/risk-acceptances/search` | `read` | By state, finding, or approved ones expiring within N days; `take` up to 200 |
-| `POST` | `/risk-acceptances/{id}/approve` | `approve`, or a temporary approver (see below) | Approve; the finding becomes `RiskAccepted`. Not by the requester |
-| `POST` | `/risk-acceptances/{id}/reject` | `approve`, or a temporary approver (see below) | Reject |
+| `POST` | `/risk-acceptances/{id}/approve` | `approve` | Approve; the finding becomes `RiskAccepted`. Not by the requester |
+| `POST` | `/risk-acceptances/{id}/reject` | `approve` | Reject |
 | `POST` | `/risk-acceptances/{id}/revoke` | `accept-risk` | Revoke; the finding opens again |
 
 ## Rules and sources
@@ -111,27 +110,11 @@ Request numbers (`GR-0001`) continue from the highest one given. Kinds: `access`
 | `GET` | `/profile` | `read` | The default profile |
 | `PUT` | `/profile` | `manage` | Save overrides and days to fix; see [Configuration](configuration.md#profile) |
 
-## Setup and temporary approvers
+## Setup
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `GET` | `/setup` | `read` | What the home's setup stages read: who holds the Security Posture roles (`roles`: officers, approvers, `separateApprover`, roles with both manage and approve; administrators aren't counted), the number of temporary approvers in force, whether the signed-in user holds `approve` and their own grant |
-| `GET` | `/approver-grants` | `read` | Temporary approvers in force. Empty while `SecurityPosture.PreviewFeatures` is off |
-| `POST` | `/approver-grants` | `manage` | Let a backoffice user approve for a while (`userId`, `days` 1 to 30, `reason`). Not oneself. A new grant replaces the person's grant in force. Refused while preview features are off |
-| `POST` | `/approver-grants/{id}/revoke` | `manage` | End a grant at once |
-
-A temporary approver may approve or reject, without the `approve` permission:
-
-* change requests (fixes);
-* risk acceptances that end at most 30 days from now.
-
-Never a Security Guard request (access, mode), a rollback, a false positive or a rule pack, and never what the person who granted the rights asked for. The module reads the grant on each decision, so a grant works and ends at once, without a new sign-in. Grants are a preview feature: while `SecurityPosture.PreviewFeatures` is off, none counts.
-
-## Owners
-
-| Method | Endpoint | Permission | Purpose |
-|---|---|---|---|
-| `GET` | `/owners?keyword=` | `remediate` | Up to 20 back-office users (administrators, Administrator or Manager type) to assign |
+| `GET` | `/setup` | `read` | What the home's setup stages read: who holds the Security Posture roles (`roles`: officers, approvers, `separateApprover`, roles with both manage and approve; administrators aren't counted) and whether the signed-in user holds `approve` |
 
 ## Emulator and timing
 
@@ -154,7 +137,7 @@ The module publishes these domain events through the platform event bus. The Web
 
 | Event | Published when | Payload |
 |---|---|---|
-| `FindingStateChangedEvent` | An assessment opens, resolves or regresses a finding; a finding is assigned, marked false positive or reopened; a risk acceptance is approved | `Finding`, `FromState` (null for a new finding) |
+| `FindingStateChangedEvent` | An assessment opens, resolves or regresses a finding; a finding is marked false positive or reopened; a risk acceptance is approved | `Finding`, `FromState` (null for a new finding) |
 | `AssessmentCompletedEvent` | A stored assessment completes or fails | `Assessment` |
 | `ChangeRequestStateChangedEvent` | A fix is requested, approved (applied or failed), rejected or rolled back | `ChangeRequest` |
 | `RulePackActivatedEvent` | A rule pack version is activated | `PackVersion` |

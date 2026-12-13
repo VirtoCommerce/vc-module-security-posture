@@ -3,7 +3,7 @@
     "security-posture:access": "Abrir a seção Segurança",
     "security-posture:read": "Ver postura de segurança, achados, conformidade e regras",
     "security-posture:assess": "Executar uma avaliação",
-    "security-posture:remediate": "Solicitar correções e atribuir achados",
+    "security-posture:remediate": "Solicitar correções",
     "security-posture:approve": "Aprovar ou rejeitar correções e aceitações de risco",
     "security-posture:accept-risk": "Solicitar uma aceitação de risco",
     "security-posture:evidence": "Criar e exportar evidências de conformidade",
@@ -78,10 +78,6 @@
           "title": "Alterações de segurança por minuto",
           "description": "No modo Proteger: alterações de usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Recursos em prévia",
-        "description": "Mostra recursos ainda em desenvolvimento: Minhas constatações, responsáveis e prazos, aprovadores temporários. Desativado por padrão."
       }
     }
   }

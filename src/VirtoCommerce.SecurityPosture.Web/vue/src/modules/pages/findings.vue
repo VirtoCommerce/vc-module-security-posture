@@ -29,12 +29,21 @@
             :active-id="activeChildParam"
             @open="openFinding"
           />
-          <p
+          <EmptyState
+            v-else-if="!loading && nothingOpen"
+            icon="lucide-shield-check"
+            :title="t('SECURITY_POSTURE.FINDINGS.NO_OPEN')"
+            :text="t('SECURITY_POSTURE.FINDINGS.NO_OPEN_TEXT')"
+          />
+          <EmptyState
             v-else-if="!loading"
-            class="sp-empty"
-          >
-            {{ nothingOpen ? t("SECURITY_POSTURE.FINDINGS.NO_OPEN") : t("SECURITY_POSTURE.FINDINGS.NO_MATCH") }}
-          </p>
+            icon="lucide-search-x"
+            :title="t('SECURITY_POSTURE.FINDINGS.NO_MATCH')"
+            :text="t('SECURITY_POSTURE.FINDINGS.NO_MATCH_TEXT')"
+            :action-label="t('SECURITY_POSTURE.EMPTY.CLEAR_FILTERS')"
+            action-icon="lucide-filter-x"
+            @action="clearFilters"
+          />
           <button
             v-if="items.length < total"
             type="button"
@@ -54,6 +63,7 @@ import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework"
 import { VcBlade, VcContainer, VcSearchBar, type SearchBarField, type SearchBarState, type SearchBarValue, type SearchBarView } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import { api, type Finding, type FindingSearch, type FindingState, type Severity } from "../api";
+import EmptyState from "../components/EmptyState.vue";
 import FindingList from "../components/FindingList.vue";
 import { CATEGORIES, CATEGORY_LABELS, daysUntil } from "../format";
 import { printFindingsReport } from "../findings-report";
@@ -143,6 +153,11 @@ const nothingOpen = computed(
   () => state.value === "Open" && !bar.value.search && Object.entries(bar.value.values).every(([id, v]) => id === "state" || !list(v).length),
 );
 
+/** back to the open findings, with no search */
+function clearFilters() {
+  bar.value = { search: "", values: { state: "Open" } };
+}
+
 function criteria(skip: number): FindingSearch {
   const v = bar.value.values;
   const c: FindingSearch = { skip, take: PAGE, keyword: bar.value.search.trim() || undefined };
@@ -207,7 +222,6 @@ const rows = computed(() =>
       title: f.title,
       severity: f.severity,
       asset: `${f.assetName} · ${CATEGORY_LABELS[f.category] ?? f.category}`,
-      owner: f.ownerName,
       due: f.isOpen ? dueLabel(days) : undefined,
       pastDue: f.isPastDue,
       regressed: f.state === "Regressed",

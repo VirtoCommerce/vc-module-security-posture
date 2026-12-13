@@ -86,12 +86,21 @@
               </tbody>
             </table>
           </div>
-          <p
+          <EmptyState
+            v-else-if="!eventsLoading && filtered"
+            icon="lucide-search-x"
+            :title="t('SECURITY_POSTURE.GUARD.EVENTS_NO_MATCH')"
+            :text="t('SECURITY_POSTURE.GUARD.EVENTS_NO_MATCH_TEXT')"
+            :action-label="t('SECURITY_POSTURE.GUARD.EVENTS_CLEAR')"
+            action-icon="lucide-filter-x"
+            @action="clearFilters"
+          />
+          <EmptyState
             v-else-if="!eventsLoading"
-            class="sp-empty"
-          >
-            {{ filtered ? t("SECURITY_POSTURE.GUARD.EVENTS_NO_MATCH") : t("SECURITY_POSTURE.GUARD.EVENTS_EMPTY") }}
-          </p>
+            icon="lucide-shield-check"
+            :title="t('SECURITY_POSTURE.GUARD.EVENTS_EMPTY')"
+            :text="t('SECURITY_POSTURE.GUARD.EVENTS_EMPTY_TEXT')"
+          />
           <button
             v-if="events.length < total"
             type="button"
@@ -112,6 +121,7 @@ import { notification, useBlade, type IBladeToolbar } from "@vc-shell/framework"
 import { VcBlade, VcContainer, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState, type SearchBarValue } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref, watch } from "vue";
 import { api, GUARD_ACTIONS, GUARD_OPERATIONS, type GuardAction, type GuardEvent, type GuardEventSearch, type GuardRequest, type GuardStatus } from "../api";
+import EmptyState from "../components/EmptyState.vue";
 import { formatDateTime, relative } from "../format";
 import { actionVariant, eventLabel, modeName, operationLabel, ruleKey } from "../guard-format";
 import { t } from "../i18n";
@@ -165,6 +175,10 @@ const eventsLoading = ref(false);
 function list(v: SearchBarValue): string[] {
   if (Array.isArray(v)) return v.map(String);
   return typeof v === "string" && v ? [v] : [];
+}
+
+function clearFilters() {
+  bar.value = { search: "", values: {} };
 }
 
 const filtered = computed(() => !!bar.value.search.trim() || Object.values(bar.value.values).some((v) => list(v).length));

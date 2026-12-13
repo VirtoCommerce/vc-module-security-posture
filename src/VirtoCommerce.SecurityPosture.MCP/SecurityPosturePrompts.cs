@@ -26,14 +26,14 @@ public static class SecurityPosturePrompts
         Then write the review for me:
         - First line: the score, its change this week and the target.
         - Regressions first: each one with what changed and when.
-        - Late findings: owner and how late.
+        - Late findings: how late each one is.
         - At most three next actions, each with the points it adds and whether it can be fixed automatically.
 
         Do not change anything. Ask me which actions to take; fixes are requested for another person's approval.
         """;
 
     [McpServerPrompt(Name = "triage_critical")]
-    [Description("Explain the open critical and high findings and propose owners and fixes.")]
+    [Description("Explain the open critical and high findings and propose fixes.")]
     public static string TriageCritical() => // NOSONAR S3400: an MCP prompt must be a method the SDK finds by its attribute
         """
         Triage my critical and high findings.
@@ -41,8 +41,8 @@ public static class SecurityPosturePrompts
         1. Call list_findings with severity Critical, then with severity High.
         2. For each of the first five, call get_finding.
 
-        For each finding write two lines: what is wrong and why it matters, then the fix (automatic, guided or hosting) and who should own it.
-        Ask me before assigning anyone or requesting any fix.
+        For each finding write two lines: what is wrong and why it matters, then the fix (automatic, guided or hosting) and its due date.
+        Ask me before requesting any fix.
         """;
 
     [McpServerPrompt(Name = "investigate_regression")]

@@ -47,7 +47,6 @@ public interface IFindingService
 {
     Task<GenericSearchResult<Finding>> SearchAsync(FindingSearchCriteria criteria);
     Task<FindingDetails> GetDetailsAsync(string id);
-    Task<Finding> AssignAsync(string id, AssignRequest request, string actor, ActorType actorType, string client = null);
     Task<Finding> MarkFalsePositiveAsync(string id, string comment, string actor);
     Task<Finding> ReopenAsync(string id, string comment, string actor);
     Task AddEventAsync(FindingEvent findingEvent);
@@ -148,18 +147,7 @@ public class SystemClock : ISecurityPostureClock
     public DateTime UtcNow => DateTime.UtcNow;
 }
 
-/// <summary>Temporary approvers: who may approve for a while without the approve permission.</summary>
-public interface IApproverGrantService
-{
-    /// <summary>Grants in force now.</summary>
-    Task<IList<ApproverGrant>> GetActiveAsync();
-    /// <summary>The user's grant in force now, or null; null too while preview features are off.</summary>
-    Task<ApproverGrant> GetActiveForUserAsync(string userId);
-    Task<ApproverGrant> GrantAsync(ApproverGrantRequest request, string grantedById, string grantedBy);
-    Task<ApproverGrant> RevokeAsync(string id, string revokedBy);
-}
-
-/// <summary>The setup stages of the home: roles, temporary approvers, the signed-in user's approval rights.</summary>
+/// <summary>The setup stages of the home: roles and the signed-in user's approval right.</summary>
 public interface ISetupStatusService
 {
     Task<SecurityRoleCounts> GetRoleCountsAsync();

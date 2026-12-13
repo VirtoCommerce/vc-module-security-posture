@@ -3,7 +3,7 @@
     "security-posture:access": "Åpne Sikkerhet-delen",
     "security-posture:read": "Vise sikkerhetsstatus, funn, samsvar og regler",
     "security-posture:assess": "Kjøre en vurdering",
-    "security-posture:remediate": "Be om utbedringer og tildele funn",
+    "security-posture:remediate": "Be om utbedringer",
     "security-posture:approve": "Godkjenne eller avvise utbedringer og risikoaksepter",
     "security-posture:accept-risk": "Be om risikoaksept",
     "security-posture:evidence": "Opprette og eksportere samsvarsdokumentasjon",
@@ -78,10 +78,6 @@
           "title": "Sikkerhetsendringer per minutt",
           "description": "I Beskytt-modus: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Forhåndsvisningsfunksjoner",
-        "description": "Viser funksjoner under utvikling: Mine funn, ansvarlige og frister, midlertidige godkjennere. Av som standard."
       }
     }
   }

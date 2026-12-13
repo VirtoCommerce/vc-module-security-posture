@@ -9,14 +9,14 @@ Clicks counted from the planned UI path of each emulator scenario step (`src/Vir
 | Scenario | Task | UI clicks | Budget (desktop) | MCP calls | MCP budget |
 |---|---|---|---|---|---|
 | fresh-install | T1 Is anything new or critical? | 1 | 1 | 1 | ≤ 2 |
-| fresh-install | T2 Triage the seeded admin finding and assign it | 3 | 4 | 3 | ≤ 3 |
+| fresh-install | T2 Triage the seeded admin finding | 2 | 4 | 2 | ≤ 3 |
 | fresh-install | T10 Weekly brief for the CIO | 2 | 2 | 3 | ≤ 4 |
 | post-deploy-regression | T1 Notice the regression | 1 | 1 | 1 | ≤ 2 |
 | post-deploy-regression | T6 What changed, when and who | 3 | 3 | 2 | ≤ 3 |
 | post-deploy-regression | T3 Request the MFA fix | 3 | 3 | 1 | ≤ 2 |
 | post-deploy-regression | T4 Approve the change (second person) | 3 | 3 | — | UI only (four-eyes) |
 | advisory-published | T1 See the new advisory | 1 | 1 | 1 | ≤ 2 |
-| advisory-published | T2 Triage it and assign the platform team | 3 | 4 | 3 | ≤ 3 |
+| advisory-published | T2 Triage it | 2 | 4 | 2 | ≤ 3 |
 | stale-integrations | T2 Triage the API key findings | 3 | 4 | 2 | ≤ 3 |
 | stale-integrations | T3 Deactivate the unused key | 3 | 3 | 1 | ≤ 2 |
 | stale-integrations | T5 Accept the ERP app risk for 30 days | 4 | 4 | 1 | ≤ 2 |
@@ -39,7 +39,7 @@ i1 was the visual pass in the Admin Shell at 1440 px, in a narrow blade, at 375 
 | Task | Budget desktop / phone | UI clicks (i2) | MCP calls, time |
 |---|---|---|---|
 | T1 Is anything new or critical? | 1 / 2 | 1, same on phone | 1, 78 ms |
-| T2 Triage and assign | 4 / 5 | 3 | 3, 292 ms |
+| T2 Triage (it still included assigning an owner, since removed) | 4 / 5 | 3 | 3, 292 ms |
 | T3 Request an automatic fix | 3 / 4 | 3 | 1 (not timed) |
 | T4 Approve (second person) | 3 / 3 | requester blocked; Tomas approved through the API | UI only |
 | T5 Accept a risk | 4 / 5 | 3 + typing | not for Elena's role |

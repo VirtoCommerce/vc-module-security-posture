@@ -84,15 +84,6 @@ public static class ModuleConstants
                 DefaultValue = DefaultRetentionDays,
             };
 
-            /// <summary>Shows screens still being shaped (My findings, owners and due dates, approvers for a while); off by default.</summary>
-            public static SettingDescriptor PreviewFeatures { get; } = new()
-            {
-                Name = "SecurityPosture.PreviewFeatures",
-                GroupName = "Security Posture|General",
-                ValueType = SettingValueType.Boolean,
-                DefaultValue = false,
-            };
-
             public static IEnumerable<SettingDescriptor> AllGeneralSettings
             {
                 get
@@ -103,7 +94,6 @@ public static class ModuleConstants
                     yield return ChangeWatchMinutes;
                     yield return ScoreTarget;
                     yield return RetentionDays;
-                    yield return PreviewFeatures;
                 }
             }
         }

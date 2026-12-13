@@ -34,13 +34,9 @@ The tasks (T1–T10) and their click budgets are described in [Persona, tasks an
 
 ### Timing a task
 
-Each scenario lists its tasks with the planned UI path and the prompt for an agent. To measure one:
+Each scenario lists its tasks with the planned UI path and the prompt for an agent (`GET /emulator`). There is no timing screen: a test records the clicks and seconds of a task with `POST /api/security-posture/ux/events`, tagged with the task and an iteration label such as `R1-i1`.
 
-1. Enter an **Iteration label**, for example `R1-i1`.
-2. Select **Time it** on a task. The Lab counts clicks and seconds on the Security screens.
-3. Do the task, then select **Done** (or **Cancel**).
-
-Agent tool calls are counted the same way (channel `mcp`). `GET /api/security-posture/ux/metrics` returns the average clicks and seconds per task, iteration, device and channel next to the budget. Results are kept in [UX metrics](ux-metrics.md). `DELETE /api/security-posture/ux/events?iteration=` deletes the events of one iteration.
+Agent tool calls are counted on their own (channel `mcp`). `GET /api/security-posture/ux/metrics` returns the average clicks and seconds per task, iteration, device and channel next to the budget. Results are kept in [UX metrics](ux-metrics.md). `DELETE /api/security-posture/ux/events?iteration=` deletes the events of one iteration.
 
 ## Demo tour
 
@@ -48,28 +44,27 @@ The Security posture home offers the tour once, on the first visit in a browser,
 
 | # | Screen | Shows |
 |---|---|---|
-| 1 | Security posture | What needs you: fix critical and high findings, decide on requests, then setup in three stages (Watch, Second person, Guard) |
-| 2 | Security posture | What needs you: critical and past-due findings, approvals waiting for you |
-| 3 | Security posture | Start here: the fixes that matter most, risks worse together first |
-| 4 | Security posture | The score and the categories |
+| 1 | Security posture | Setup in three stages: Watch, Second person, Security Guard |
+| 2 | Security posture | What needs you: critical and overdue findings, requests waiting for your approval, Security Guard alerts |
+| 3 | Security posture | Start here: the fixes that raise the score the most |
+| 4 | Security posture | The security score: target, critical and high findings, Security Guard's mode, open areas |
 | 5 | Findings | Filters and the list (cards on a phone) |
 | 6 | Finding | Severity, state, regressions, points |
-| 7 | Finding | Request a fix, assign, accept the risk |
+| 7 | Finding | Request a fix or accept the risk; a second person approves either one |
 | 8 | Finding | Why it matters and how to fix it |
-| 9 | Finding | The history: who found, assigned, fixed and verified it |
+| 9 | Finding | The history: who found, fixed and checked it |
 | 10 | Approvals | Four-eyes approval with before and after |
-| 11 | Approvals | Security Guard requests: risky operations waiting for a second person |
-| 12 | Security Guard | The mode in force in one sentence; changing it shows its effect first, Custom included |
-| 13 | Security Guard | What needs you, with one step for each item |
-| 14 | Security Guard | The last 7 days; each count opens those events and how their requests ended |
-| 15 | Security Guard | Guard rules: any two modes compared, each rule in plain words |
-| 16 | Compliance | Coverage per framework |
-| 17 | Compliance | Hash-chained evidence packs |
-| 18 | Rules › Updates | Rule packs as code, staged with a dry-run diff |
-| 19 | Rules › Sources | A GitHub repository as a rule source; advisories from GitHub, OSV and KEV |
-| 20 | Scan history | Every run with its trigger |
+| 11 | Approvals | Security Guard requests: becoming a temporary operator, turning Protect off |
+| 12 | Security Guard | The modes: Off, Observe, Protect |
+| 13 | Security Guard | Operators: permanent from the server configuration, temporary for 1 hour, 4 hours or a day |
+| 14 | Security Guard | What needs you, with the step that settles each item |
+| 15 | Compliance | Coverage per framework |
+| 16 | Compliance | Sealed evidence packs |
+| 17 | Rules | The active packs; a new version shows what it would change and another person turns it on |
+| 18 | Rules › Sources | A GitHub repository as a rule source; vulnerability databases |
+| 19 | Scan history | Every scan with what started it |
 
-The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when there is no GitHub repository source, step 19 shows the first source.
+The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when nothing needs you in Security Guard, step 14 shows the modes; when there is no GitHub repository source, step 18 shows the first source.
 
 Controls:
 
@@ -89,7 +84,7 @@ Preparation, on a demo or staging installation (not production):
 
 1. Install Security Posture with the Admin Shell and the MCP module (and the Store module, for the store MFA check).
 2. Create two users: a **security officer** with every `security-posture:*` permission except `approve`, and an **approver** with `security-posture:access`, `security-posture:read` and `security-posture:approve`.
-3. Add a `GitHubRepository` source so step 14 shows it: a repository with the layout of the module's `rules/` folder (see [Authoring rules](authoring-rules.md#publish-a-pack-to-a-github-repository)). Leave **auto-activate** off: a pack that is not newer than the active one is stored as rejected, a newer one waits in **Rules › Updates**, so nothing changes during the demo.
+3. Add a `GitHubRepository` source so step 18 shows it: a repository with the layout of the module's `rules/` folder (see [Authoring rules](authoring-rules.md#publish-a-pack-to-a-github-repository)). Leave **auto-activate** off: a pack that is not newer than the active one is stored as rejected, a newer one waits in **Rules › Updates**, so nothing changes during the demo.
 4. Add an `Osv` source and check it, so real advisories are present.
 5. As the officer, start the scenario `post-deploy-regression`: `POST /api/security-posture/emulator/scenarios/post-deploy-regression/activate`.
 

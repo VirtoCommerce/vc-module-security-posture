@@ -3,7 +3,7 @@
     "security-posture:access": "Abrir la sección Seguridad",
     "security-posture:read": "Ver la postura de seguridad, los hallazgos, el cumplimiento y las reglas",
     "security-posture:assess": "Ejecutar una evaluación",
-    "security-posture:remediate": "Solicitar correcciones y asignar hallazgos",
+    "security-posture:remediate": "Solicitar correcciones",
     "security-posture:approve": "Aprobar o rechazar correcciones y aceptaciones del riesgo",
     "security-posture:accept-risk": "Solicitar una aceptación del riesgo",
     "security-posture:evidence": "Crear y exportar evidencias de cumplimiento",
@@ -78,10 +78,6 @@
           "title": "Cambios de seguridad por minuto",
           "description": "En el modo Proteger: cambios de usuarios, roles, claves de API y aplicaciones permitidos por usuario y minuto."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Funciones en vista previa",
-        "description": "Muestra funciones aún en desarrollo: Mis hallazgos, responsables y plazos, aprobadores temporales. Desactivado por defecto."
       }
     }
   }

@@ -3,7 +3,7 @@
     "security-posture:access": "セキュリティセクションを開く",
     "security-posture:read": "セキュリティ態勢、検出事項、コンプライアンス、ルールを表示",
     "security-posture:assess": "評価を実行",
-    "security-posture:remediate": "修正をリクエストし、検出事項を割り当てる",
+    "security-posture:remediate": "修正をリクエストする",
     "security-posture:approve": "修正とリスク受容を承認または却下",
     "security-posture:accept-risk": "リスク受容をリクエスト",
     "security-posture:evidence": "コンプライアンスのエビデンスを作成およびエクスポート",
@@ -78,10 +78,6 @@
           "title": "1 分あたりのセキュリティ変更数",
           "description": "保護モード: 1 人のユーザーに 1 分間で許可される、ユーザー・ロール・API キー・アプリケーションの変更数。"
         }
-      },
-      "PreviewFeatures": {
-        "title": "プレビュー機能",
-        "description": "開発中の機能を表示します：自分の検出事項、担当者と期限、一時的な承認者。既定ではオフです。"
       }
     }
   }

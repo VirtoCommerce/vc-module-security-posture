@@ -16,12 +16,23 @@
           :unfiltered-count="controls.length"
           :counts="counts"
         />
-        <p
-          v-if="!loading && !filteredControls.length"
-          class="sp-empty"
-        >
-          {{ controls.length ? t("SECURITY_POSTURE.RULES.NO_CONTROLS_MATCH") : t("SECURITY_POSTURE.RULES.NO_CONTROLS") }}
-        </p>
+        <template v-if="!loading && !filteredControls.length">
+          <EmptyState
+            v-if="controls.length"
+            icon="lucide-search-x"
+            :title="t('SECURITY_POSTURE.RULES.NO_CONTROLS_MATCH')"
+            :text="t('SECURITY_POSTURE.RULES.NO_CONTROLS_MATCH_TEXT')"
+            :action-label="t('SECURITY_POSTURE.EMPTY.CLEAR_FILTERS')"
+            action-icon="lucide-filter-x"
+            @action="filter = { search: '', values: {} }"
+          />
+          <EmptyState
+            v-else
+            icon="lucide-list-checks"
+            :title="t('SECURITY_POSTURE.RULES.NO_CONTROLS')"
+            :text="t('SECURITY_POSTURE.RULES.NO_CONTROLS_TEXT')"
+          />
+        </template>
         <div
           v-else
           class="sp-scroll"
@@ -75,6 +86,7 @@
 import { notification, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBlade, VcContainer, VcSearchBar, VcStatus, type SearchBarField, type SearchBarState, type SearchBarValue } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, type Control } from "../api";
 import { CATEGORIES, CATEGORY_LABELS } from "../format";
 import { t } from "../i18n";

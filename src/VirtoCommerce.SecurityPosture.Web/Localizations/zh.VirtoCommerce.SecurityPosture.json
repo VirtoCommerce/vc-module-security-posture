@@ -3,7 +3,7 @@
     "security-posture:access": "打开安全部分",
     "security-posture:read": "查看安全态势、发现项、合规和规则",
     "security-posture:assess": "运行评估",
-    "security-posture:remediate": "请求修复并指派发现项",
+    "security-posture:remediate": "请求修复",
     "security-posture:approve": "批准或拒绝修复和风险接受",
     "security-posture:accept-risk": "请求风险接受",
     "security-posture:evidence": "创建和导出合规证据",
@@ -78,10 +78,6 @@
           "title": "每分钟安全更改次数",
           "description": "保护模式下：每个用户每分钟允许对用户、角色、API 密钥和应用程序进行的更改次数。"
         }
-      },
-      "PreviewFeatures": {
-        "title": "预览功能",
-        "description": "显示仍在完善中的功能：我的发现、负责人和截止日期、临时审批人。默认关闭。"
       }
     }
   }

@@ -19,40 +19,8 @@
           {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ data.summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
         </VcBanner>
 
-        <!-- 1. What needs you: today's items first, then the setup still to do -->
-        <section
-          class="sp-panel"
-          data-tour="needs"
-        >
-          <header class="sp-panel__header">
-            <h3>{{ t("SECURITY_POSTURE.HOME.NEEDS_TITLE") }}</h3>
-            <span class="sp-note">{{ meLine }}</span>
-          </header>
-          <ul class="sp-hn-needs">
-            <li
-              v-for="(n, i) in needs"
-              :key="n.id"
-              class="sp-hn-row sp-hn-row--card"
-              :class="`is-${n.tone}`"
-            >
-              <VcIcon
-                class="sp-hn-row__icon"
-                :icon="n.icon"
-                size="m"
-              />
-              <span class="sp-hn-row__text">
-                <b>{{ n.title }}</b>
-                <span v-if="n.text">{{ n.text }}</span>
-              </span>
-              <VcButton
-                v-if="n.action"
-                class="sp-hn-row__action"
-                :variant="i === 0 && n.tone !== 'ok' ? 'primary' : 'outline'"
-                @click="n.action.run"
-                >{{ n.action.label }}</VcButton
-              >
-            </li>
-          </ul>
+        <!-- 1. Setup in three stages, its own section at the top while it isn't done -->
+        <section class="sp-panel sp-hn-setup-panel">
           <!-- setup in three stages that tick themselves off from the installation's state -->
           <div
             v-if="!setupDone || showSetup"
@@ -210,7 +178,43 @@
         </button>
         </section>
 
-        <!-- 2. State: the score and the counts, compact -->
+        <!-- 2. What needs you: today's items, most urgent first -->
+        <section
+          class="sp-panel"
+          data-tour="needs"
+        >
+          <header class="sp-panel__header">
+            <h3>{{ t("SECURITY_POSTURE.HOME.NEEDS_TITLE") }}</h3>
+            <span class="sp-note">{{ meLine }}</span>
+          </header>
+          <ul class="sp-hn-needs">
+            <li
+              v-for="(n, i) in needs"
+              :key="n.id"
+              class="sp-hn-row sp-hn-row--card"
+              :class="`is-${n.tone}`"
+            >
+              <VcIcon
+                class="sp-hn-row__icon"
+                :icon="n.icon"
+                size="m"
+              />
+              <span class="sp-hn-row__text">
+                <b>{{ n.title }}</b>
+                <span v-if="n.text">{{ n.text }}</span>
+              </span>
+              <VcButton
+                v-if="n.action"
+                class="sp-hn-row__action"
+                :variant="i === 0 && n.tone !== 'ok' ? 'primary' : 'outline'"
+                @click="n.action.run"
+                >{{ n.action.label }}</VcButton
+              >
+            </li>
+          </ul>
+        </section>
+
+        <!-- 3. State: the score and the counts, compact -->
         <section
           class="sp-panel sp-hn-state"
           data-tour="categories"
@@ -297,7 +301,7 @@
           </p>
         </section>
 
-        <!-- 3. Start here: risks that are worse together first, then the fixes that add the most -->
+        <!-- 4. Start here: risks that are worse together first, then the fixes that add the most -->
         <section
           v-if="startHere.length"
           class="sp-panel"
@@ -352,7 +356,7 @@
           </ol>
         </section>
 
-        <!-- 4. Who can approve: the roles, and approvers for a while (PIM-style), checked by the module itself -->
+        <!-- 5. Who can approve: the roles, checked by the module itself -->
         <section class="sp-panel">
           <header class="sp-panel__header">
             <h3>{{ t("SECURITY_POSTURE.HOME.APPROVERS_TITLE") }}</h3>
@@ -360,90 +364,6 @@
           <p class="sp-hn-approvers-line">
             {{ approversLine }}
           </p>
-          <ul
-            v-if="previewFeatures && grants.length"
-            class="sp-hn-grants"
-          >
-            <li
-              v-for="g in grants"
-              :key="g.id"
-              class="sp-hn-row sp-hn-row--card is-info"
-            >
-              <VcIcon
-                class="sp-hn-row__icon"
-                icon="lucide-user-round-check"
-                size="m"
-              />
-              <span class="sp-hn-row__text">
-                <b>{{ t("SECURITY_POSTURE.HOME.GRANT_LINE", { user: g.userName, date: formatDate(g.validUntil) }) }}</b>
-                <span class="sp-note">{{ g.reason }} · {{ t("SECURITY_POSTURE.HOME.GRANT_SCOPE_SHORT") }}</span>
-              </span>
-              <VcButton
-                class="sp-hn-row__action"
-                variant="outline"
-                @click="revokeGrant(g.id)"
-                >{{ t("SECURITY_POSTURE.HOME.GRANT_REVOKE") }}</VcButton
-              >
-            </li>
-          </ul>
-          <template v-if="previewFeatures && canManage">
-            <VcButton
-              v-if="!grantOpen"
-              class="sp-hn-self-start"
-              variant="outline"
-              icon="lucide-user-plus"
-              @click="grantOpen = true"
-              >{{ t("SECURITY_POSTURE.HOME.GRANT_OPEN") }}</VcButton
-            >
-            <form
-              v-else
-              class="sp-hn-grant-form"
-              @submit.prevent="addGrant"
-            >
-              <VcInput
-                v-model="grantUser"
-                :label="t('SECURITY_POSTURE.HOME.GRANT_WHO')"
-                :placeholder="t('SECURITY_POSTURE.HOME.GRANT_WHO_PLACEHOLDER')"
-                required
-              />
-              <VcInput
-                v-model="grantDays"
-                type="number"
-                :label="t('SECURITY_POSTURE.HOME.GRANT_DAYS')"
-                :hint="t('SECURITY_POSTURE.HOME.GRANT_DAYS_HINT')"
-                required
-              />
-              <VcInput
-                v-model="grantReason"
-                class="sp-hn-grant-form__wide"
-                :label="t('SECURITY_POSTURE.HOME.GRANT_WHY')"
-                :placeholder="t('SECURITY_POSTURE.HOME.GRANT_WHY_PLACEHOLDER')"
-                required
-              />
-              <p class="sp-note sp-hn-grant-form__wide">{{ t("SECURITY_POSTURE.HOME.GRANT_SCOPE") }}</p>
-              <p
-                v-if="grantError"
-                class="sp-hn-error sp-hn-grant-form__wide"
-                role="alert"
-              >
-                {{ grantError }}
-              </p>
-              <div class="sp-actions sp-hn-grant-form__wide">
-                <!-- VcButton doesn't submit the form; Enter in a field still does (@submit above) -->
-                <VcButton
-                  :loading="grantSaving"
-                  :disabled="grantSaving"
-                  @click="addGrant"
-                  >{{ t("SECURITY_POSTURE.HOME.GRANT_SAVE") }}</VcButton
-                >
-                <VcButton
-                  variant="ghost"
-                  @click="grantOpen = false"
-                  >{{ t("SECURITY_POSTURE.HOME.CANCEL") }}</VcButton
-                >
-              </div>
-            </form>
-          </template>
         </section>
       </div>
     </VcContainer>
@@ -454,16 +374,15 @@
 // Security posture home (/security-posture): setup in three stages that tick themselves off, what needs
 // this person now, where to start, what came back, who can approve, and the score last.
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
-import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcInput, VcStatus } from "@vc-shell/framework/ui";
+import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
 import { computed, getCurrentInstance, onMounted, ref } from "vue";
-import { api, type ApproverGrant, type Severity } from "../api";
+import { api, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
-import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, formatDateTime, relative, severityVariant } from "../format";
+import { CATEGORY_ICONS, CATEGORY_LABELS, formatDateTime, relative, severityVariant } from "../format";
 import { modeName } from "../guard-format";
 import { guardMode, loadHome, type HomeData } from "../home/data";
 import { printFindingsReport } from "../findings-report";
 import { componentName, fixPlanOf, VULN_CONTROL } from "../fix-plan";
-import { previewFeatures, setPreviewFeatures } from "../preview";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
 import { startTour } from "../tour/tour";
@@ -471,11 +390,9 @@ import { startTour } from "../tour/tour";
 defineBlade({ url: "/security-posture", name: "SecurityPostureOverview", isWorkspace: true, permissions: ["security-posture:read"] });
 
 const TOUR_KEY = "sp-tour-hint-seen";
-const MAX_GRANT_DAYS = 30;
 
 const { openBlade, activeChildParam } = useBlade();
 const { hasAccess } = usePermissions();
-const canManage = computed(() => hasAccess("security-posture:manage"));
 
 const data = ref<HomeData>();
 const loading = ref(false);
@@ -485,8 +402,6 @@ async function load() {
   loading.value = true;
   try {
     data.value = await loadHome();
-    setPreviewFeatures(data.value.summary.previewFeatures);
-    grants.value = data.value.grants;
   } catch (error) {
     notification.error((error as Error).message);
   } finally {
@@ -766,10 +681,9 @@ const needs = computed<Need[]>(() => {
   const me = d.me.userName?.toLowerCase();
   const mine = (by: string) => !!me && by.toLowerCase() === me;
   const all = [...d.pendingChanges, ...d.pendingRisks, ...d.pendingGuard];
-  // a temporary approver sees what waits too; the server decides which of it the grant covers
-  const forMe = hasAccess("security-posture:approve") || d.setup.myGrant ? all.filter((x) => !mine(x.requestedBy)) : [];
+  const forMe = hasAccess("security-posture:approve") ? all.filter((x) => !mine(x.requestedBy)) : [];
   const myRequests = all.filter((x) => mine(x.requestedBy));
-  const overdue = previewFeatures.value ? d.mine.filter((f) => f.isPastDue) : d.open.filter((f) => f.isPastDue);
+  const overdue = d.open.filter((f) => f.isPastDue);
   const list: Need[] = [];
 
   // Security Guard: emergency access is the first thing to look at; it is how an incident, or a stolen session, looks
@@ -787,7 +701,7 @@ const needs = computed<Need[]>(() => {
   }
 
   const noApprover = d.roles.approvers === 0 || !d.roles.separateApprover;
-  if (noApprover && grants.value.length === 0 && setupDone.value) {
+  if (noApprover && setupDone.value) {
     list.push({
       id: "solo",
       tone: "danger",
@@ -878,26 +792,13 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => (g.items.length === 1 ? openFinding(g.items[0].id) : openFindings({ controlId: VULN_CONTROL })) },
     });
   }
-  // owners are a preview feature
-  const criticalNoOwner = previewFeatures.value ? d.open.filter((f) => f.severity === "Critical" && !f.ownerId).length : 0;
-  if (criticalNoOwner && hasAccess("security-posture:remediate")) {
-    list.push({
-      id: "owners",
-      tone: "info",
-      icon: "lucide-user-plus",
-      title: t("SECURITY_POSTURE.HOME.NEED_OWNERS", { count: criticalNoOwner }),
-      action: { label: t("SECURITY_POSTURE.HOME.ASSIGN"), run: () => openFindings({ severity: "Critical" }) },
-    });
-  }
   if (overdue.length) {
     list.push({
       id: "overdue",
       tone: "warn",
       icon: "lucide-clock-alert",
-      title: t(previewFeatures.value ? "SECURITY_POSTURE.HOME.NEED_OVERDUE" : "SECURITY_POSTURE.HOME.NEED_OVERDUE_ALL", { count: overdue.length }),
-      action: previewFeatures.value
-        ? { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureMyFindings") }
-        : { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ pastDue: true }) },
+      title: t("SECURITY_POSTURE.HOME.NEED_OVERDUE_ALL", { count: overdue.length }),
+      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ pastDue: true }) },
     });
   }
   if (d.regressed.length) {
@@ -941,27 +842,7 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
     };
   }
-  const soon = grants.value.filter((g) => new Date(g.validUntil).getTime() - Date.now() < 2 * 86_400_000);
-  if (soon.length) {
-    list.push({
-      id: "grant-ends",
-      tone: "info",
-      icon: "lucide-calendar-clock",
-      title: t("SECURITY_POSTURE.HOME.NEED_GRANT_ENDS", { user: soon[0].userName, date: formatDate(soon[0].validUntil) }),
-    });
-  }
-  // setup still to do: its next step is the next thing to do, so the list is never "all quiet" before it is done
-  const nextTask = setupDone.value ? undefined : stages.value[currentStage.value]?.tasks.find((x) => !x.done && !x.optional);
-  if (nextTask) {
-    list.push({
-      id: "setup-next",
-      tone: "info",
-      icon: "lucide-list-checks",
-      title: nextTask.title,
-      text: t("SECURITY_POSTURE.HOME.NEED_SETUP_NEXT", { stage: stages.value[currentStage.value].title, n: currentStage.value + 1, total: stages.value.length }),
-      action: nextTask.action,
-    });
-  }
+  // the setup's next step is in the Setup section at the top, not repeated here
   if (!list.length) {
     list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.HOME.NEED_QUIET"), text: t("SECURITY_POSTURE.HOME.NEED_QUIET_TEXT") });
   }
@@ -1071,72 +952,15 @@ const startHere = computed(() => {
 
 // ---- 5. Approvers ---------------------------------------------------------------------------------------------------
 
-const grants = ref<ApproverGrant[]>([]);
-const grantSaving = ref(false);
-const grantOpen = ref(false);
-const grantUser = ref<string | number | Date | null | undefined>("");
-const grantDays = ref<string | number | Date | null | undefined>(7);
-const grantReason = ref<string | number | Date | null | undefined>("");
-const grantError = ref<string>();
-
 const approversLine = computed(() => {
   const r = data.value?.roles;
   if (!r) return "";
-  const base =
-    r.approvers === 0
-      ? t("SECURITY_POSTURE.HOME.APPROVERS_NONE")
-      : r.separateApprover
-        ? t("SECURITY_POSTURE.HOME.APPROVERS_OK")
-        : t("SECURITY_POSTURE.HOME.APPROVERS_SAME");
-  return grants.value.length ? `${base} ${t("SECURITY_POSTURE.HOME.APPROVERS_PLUS_GRANTS", { count: grants.value.length })}` : base;
+  return r.approvers === 0
+    ? t("SECURITY_POSTURE.HOME.APPROVERS_NONE")
+    : r.separateApprover
+      ? t("SECURITY_POSTURE.HOME.APPROVERS_OK")
+      : t("SECURITY_POSTURE.HOME.APPROVERS_SAME");
 });
-
-async function addGrant() {
-  const user = String(grantUser.value ?? "").trim();
-  const reason = String(grantReason.value ?? "").trim();
-  const days = Number(grantDays.value);
-  if (!user || !reason) {
-    grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_FIELDS");
-    return;
-  }
-  if (!Number.isInteger(days) || days < 1 || days > MAX_GRANT_DAYS) {
-    grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_DAYS", { max: MAX_GRANT_DAYS });
-    return;
-  }
-  if (data.value?.me.userName && user.toLowerCase() === data.value.me.userName.toLowerCase()) {
-    grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_SELF");
-    return;
-  }
-  grantError.value = undefined;
-  grantSaving.value = true;
-  try {
-    // the form takes a user name; the server wants the id
-    const found = (await api.owners(user)).find((o) => o.userName.toLowerCase() === user.toLowerCase());
-    if (!found) {
-      grantError.value = t("SECURITY_POSTURE.HOME.GRANT_ERROR_USER", { user });
-      return;
-    }
-    const grant = await api.grantApprover({ userId: found.id, days, reason });
-    grants.value = [...grants.value.filter((g) => g.userId !== grant.userId), grant];
-    grantOpen.value = false;
-    grantUser.value = "";
-    grantReason.value = "";
-    notification.success(t("SECURITY_POSTURE.HOME.GRANT_SAVED", { user: grant.userName, date: formatDate(grant.validUntil) }));
-  } catch (e) {
-    grantError.value = (e as Error).message;
-  } finally {
-    grantSaving.value = false;
-  }
-}
-
-async function revokeGrant(id: string) {
-  try {
-    await api.revokeApprover(id);
-    grants.value = grants.value.filter((g) => g.id !== id);
-  } catch (e) {
-    notification.error((e as Error).message);
-  }
-}
 
 // ---- 6. State ---------------------------------------------------------------------------------------------------
 
@@ -1465,6 +1289,12 @@ useRefreshOnReturn(load);
 }
 
 [dir] .sp-hn-setup-done,
+// at the top in its own panel: the panel draws the frame, so no rule above the setup
+.sp-hn-setup-panel .sp-hn-setup {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .sp-hn-setup-done {
   display: inline-flex;
   align-items: center;
@@ -1481,11 +1311,10 @@ useRefreshOnReturn(load);
   cursor: pointer;
 }
 
-// ---- Rows: tasks, what needs you, approvers — icon · text · action, one layout everywhere -------------------------
+// ---- Rows: tasks, what needs you — icon · text · action, one layout everywhere -------------------------
 
 .sp-hn-tasks,
 .sp-hn-needs,
-.sp-hn-grants,
 .sp-hn-back {
   display: flex;
   flex-direction: column;
@@ -1495,7 +1324,6 @@ useRefreshOnReturn(load);
 }
 
 .sp-hn-needs,
-.sp-hn-grants,
 .sp-hn-back {
   gap: 8px;
 }
@@ -1703,34 +1531,6 @@ useRefreshOnReturn(load);
   margin: 0;
   font-size: 13px;
   color: var(--hn-text-2);
-}
-
-.sp-hn-grant-form {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--hn-border);
-  border-radius: 8px;
-  background: var(--hn-subtle);
-
-  &__wide {
-    grid-column: 1 / -1;
-  }
-
-  .sp-note {
-    margin: 0;
-  }
-
-  @container (max-width: 480px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.sp-hn-error {
-  margin: 0;
-  font-size: 13px;
-  color: var(--danger-600, #ed2020);
 }
 
 // ---- State -----------------------------------------------------------------------------------------------------------

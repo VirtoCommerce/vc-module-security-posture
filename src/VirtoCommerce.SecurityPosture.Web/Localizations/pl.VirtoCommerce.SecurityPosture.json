@@ -3,7 +3,7 @@
     "security-posture:access": "Otwieranie sekcji Bezpieczeństwo",
     "security-posture:read": "Wyświetlanie stanu bezpieczeństwa, ustaleń, zgodności i reguł",
     "security-posture:assess": "Uruchamianie oceny",
-    "security-posture:remediate": "Zgłaszanie poprawek i przypisywanie ustaleń",
+    "security-posture:remediate": "Zgłaszanie poprawek",
     "security-posture:approve": "Zatwierdzanie lub odrzucanie poprawek i akceptacji ryzyka",
     "security-posture:accept-risk": "Zgłaszanie akceptacji ryzyka",
     "security-posture:evidence": "Tworzenie i eksportowanie dowodów zgodności",
@@ -78,10 +78,6 @@
           "title": "Zmiany bezpieczeństwa na minutę",
           "description": "W trybie Ochrona: dozwolone zmiany użytkowników, ról, kluczy API i aplikacji na użytkownika na minutę."
         }
-      },
-      "PreviewFeatures": {
-        "title": "Funkcje w wersji zapoznawczej",
-        "description": "Pokazuje funkcje w przygotowaniu: Moje ustalenia, osoby odpowiedzialne i terminy, tymczasowi zatwierdzający. Domyślnie wyłączone."
       }
     }
   }

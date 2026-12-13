@@ -17,8 +17,8 @@ Connection, sign-in and the approval queue belong to the MCP module; see its [RE
 
 | Tool | Permission | Kind | What it does |
 |---|---|---|---|
-| `get_posture_summary` | `security-posture:read` | Read | Score, weekly change and target, open findings by severity, regressions, past due, categories, top actions, what waits for approval |
-| `list_findings` | `security-posture:read` | Read | Findings by category, severity, state, past due, keyword or control id; paged |
+| `get_posture_summary` | `security-posture:read` | Read | Score, weekly change and target, open findings by severity, regressions, past due, categories, top actions, what waits for approval in **Security › Approvals** |
+| `list_findings` | `security-posture:read` | Read | Findings by category, severity, state, past due, keyword or control id, with their due dates; paged. A missing platform update is a finding of `VC-SC-003`, `VC-SC-004` or `VC-SC-005` that names the update, such as *Stable 16 (3.1076.28)* |
 | `get_finding` | `security-posture:read` | Read | One finding with evidence, history, fix, advisories, change requests and risk acceptances |
 | `explain_control` | `security-posture:read` | Read | What a control checks, why, the fix and the framework references |
 | `compare_assessments` | `security-posture:read` | Read | What started failing and what got fixed between two assessments |
@@ -26,12 +26,12 @@ Connection, sign-in and the approval queue belong to the MCP module; see its [RE
 | `investigate_signins` | `platform:security:sign_in_log:read` | Read | Failed sign-ins of the last 1–30 days, by user and reason |
 | `list_rule_updates` | `security-posture:read` | Read | Staged rule pack versions with their diff |
 | `run_assessment` | `security-posture:assess` | Confirmation | Runs an assessment now |
-| `assign_finding` | `security-posture:remediate` | Confirmation | Sets the owner (a back-office user name or `me`) and optionally the due date |
-| `propose_remediation` | `security-posture:remediate` | Confirmation | Requests the automatic fix of an open, in-progress or regressed finding, or with `preview_only` shows what would change. Imported findings have no automatic fix |
-| `request_risk_acceptance` | `security-posture:accept-risk` | Confirmation | Asks to accept a finding's risk until a date (at most 90 days) |
+| `propose_remediation` | `security-posture:remediate` | Confirmation | Requests the automatic fix of an open, in-progress or regressed finding, or with `preview_only` shows what would change. Another person approves it in **Security › Approvals**. Imported findings have no automatic fix |
+| `request_risk_acceptance` | `security-posture:accept-risk` | Confirmation | Asks to accept a finding's risk until a date (at most 90 days); another person approves it in **Security › Approvals** |
 | `draft_custom_rule` | `security-posture:manage` | Confirmation | Tests a CEL expression on the current facts; with `save`, stages it as a custom rule |
 | `activate_rule_pack` | `security-posture:manage` | Approval | Activates a staged rule pack version |
 | `export_evidence_pack` | `security-posture:evidence` | Confirmation | Creates an evidence pack for a framework and period (default: last 90 days) |
+| `guard_status` | `security-posture:read` | Read | Security Guard now: the mode (Off, Observe, Protect), `permanent_operators` (from the server configuration `SecurityPosture:Guard:Operators`), `temporary_operators` (Backoffice users a security officer gave 1 to 24 hours; emergency access is marked), trusted clients, requests waiting for a second person and the last 7 days |
 
 Kinds:
 
@@ -50,7 +50,7 @@ No tool lets an agent apply a change on its own:
 | Activate a custom rule | `draft_custom_rule` with `save` stages a version | Another person with `security-posture:manage` activates it in **Security › Rules**; the author can't |
 | Activate a rule pack | `activate_rule_pack` | A second person approves it in the MCP module's **Agent approvals** |
 
-There are no MCP tools to approve, reject or roll back a change or a risk acceptance, to mark a finding as false positive (an approver's decision, `security-posture:approve`), or to change sources, the profile or the Lab. These stay in the back office and the REST API.
+There are no MCP tools to approve, reject or roll back a change or a risk acceptance, to mark a finding as false positive (an approver's decision, `security-posture:approve`), or to change sources, the profile, Security Guard or the emulator. These stay in the back office and the REST API.
 
 Changes made through MCP are recorded in the finding's history with actor type `Agent` and the client (`MCP (<client id>)`).
 
@@ -61,11 +61,9 @@ The module adds four prompts; MCP clients offer them as slash commands. They nee
 | Prompt | Arguments | What it asks the agent to do |
 |---|---|---|
 | `weekly_posture_brief` | — | Summary, comparison and past-due findings, written as a weekly review with at most three next actions; changes nothing |
-| `triage_critical` | — | Explain the open Critical and High findings and propose owners and fixes; asks before acting |
+| `triage_critical` | — | Explain the open Critical and High findings and propose fixes; asks before acting |
 | `investigate_regression` | `finding_id` (optional) | What made a control fail again, when, and the fastest safe fix |
 | `prepare_audit` | `framework` (default `pci-dss-4.0.1`) | Coverage, gaps, accepted risks; asks before creating the evidence pack |
-
-The Overview screen also has an **Ask your AI agent** panel with ready prompts to copy.
 
 ## The agents as a control
 
@@ -77,4 +75,4 @@ The module also checks the agents' setup:
 
 ## Usage counts
 
-Each tool call is recorded as a Lab timing event (channel `mcp`, type `tool-call`) so the Lab can compare the agent with the UI. A failure to record never breaks the call. See [Lab and demo](lab-and-demo.md).
+Each tool call is recorded as a timing event (channel `mcp`, type `tool-call`) so the UX metrics can compare the agent with the UI. A failure to record never breaks the call. See [Lab and demo](lab-and-demo.md).

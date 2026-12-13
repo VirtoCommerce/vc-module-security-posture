@@ -33,7 +33,7 @@ Clicks count every click or tap from the Backoffice home (signed in) until the t
 | # | Task | Persona | UI budget (desktop) | UI budget (phone) | MCP budget |
 |---|---|---|---|---|---|
 | T1 | Morning check: is anything new or critical? | Elena | 1 | 2 | 1 prompt, ≤ 2 tool calls |
-| T2 | Triage a new Critical finding: understand it and assign an owner | Elena | 4 | 5 | 1 prompt, ≤ 3 tool calls |
+| T2 | Triage a new Critical finding: understand it and decide what to do | Elena | 4 | 5 | 1 prompt, ≤ 3 tool calls |
 | T3 | Request a fix for an automatic finding | Elena | 3 | 4 | 1 prompt, ≤ 2 tool calls (+ approval) |
 | T4 | Approve a requested change | Tomas | 3 | 3 | approval stays in the UI |
 | T5 | Accept a risk until a date with a reason | Elena | 4 | 5 | 1 prompt, ≤ 2 tool calls (+ approval) |

@@ -4,7 +4,7 @@
 
 ## Overview
 
-The Security Posture module finds security misconfigurations and vulnerable libraries in a Virto Commerce installation and helps fix them. It collects read-only facts about the platform (identity options, sessions, settings, API keys, modules, loaded libraries, configuration), evaluates them against versioned rule packs written in YAML with CEL expressions, and turns every failing check into a finding with an owner, a due date and a history. Fixes and risk acceptances follow a four-eyes flow: one person requests, another approves. The module keeps the evidence for PCI DSS and other audits and exposes the same posture to AI agents through the MCP module.
+The Security Posture module finds security misconfigurations and vulnerable libraries in a Virto Commerce installation and helps fix them. It collects read-only facts about the platform (identity options, sessions, settings, API keys, modules, loaded libraries, configuration), evaluates them against versioned rule packs written in YAML with CEL expressions, and turns every failing check into a finding with a due date and a history. Fixes and risk acceptances follow a four-eyes flow: one person requests, another approves. The module keeps the evidence for PCI DSS and other audits and exposes the same posture to AI agents through the MCP module.
 
 ## Key Features
 
@@ -18,7 +18,7 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Vulnerable library detection** — every loaded assembly, the .NET and ASP.NET Core runtime, and what the platform and modules ship, matched against OSV and GitHub advisories
 * **Compliance evidence** — framework coverage (PCI DSS 4.0.1, OWASP ASVS 5.0, ...) and hash-chained evidence packs exported as JSON, OSCAL or SARIF
 * **AI agents** — MCP tools and prompts on `/admin/mcp` when the MCP module is installed; changes always wait for a person
-* **Security Guard** — risky security operations (a customer made an administrator, privileged roles and permissions, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation) are checked before they run. Three modes: Off, Observe (only recorded) and Protect (only permanent operators from the server configuration, temporary operators a security officer or a second person approved, and trusted integrations, plus rate limits). See [Security Guard](docs/security-guard.md)
+* **Security Guard** — risky security operations (a customer made an administrator, privileged roles and permissions, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation) are checked before they run. Three modes: Off, Observe (only recorded) and Protect (only permanent operators from the server configuration, temporary operators a security officer gave 1 to 24 hours, and trusted integrations, plus rate limits; anyone else is refused). See [Security Guard](docs/security-guard.md)
 * **Emulator and demo tour** — emulated scenarios for tests and partner demos (API only), and a 19-step guided tour over the live screens
 * **Multi-database support** — SQL Server, MySQL and PostgreSQL via dedicated EF Core provider assemblies
 
@@ -33,7 +33,6 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 | `SecurityPosture.ScheduledAssessment.Cron` | Text | `0 3 * * *` | Schedule of the assessment (cron, UTC) |
 | `SecurityPosture.ChangeWatch.Minutes` | Integer | `10` | Registered, not used yet: the change watch runs every 10 minutes |
 | `SecurityPosture.ScoreTarget` | Integer | `85` | Target score shown on the overview |
-| `SecurityPosture.PreviewFeatures` | Boolean | `false` | Shows My findings, owners and due dates, and temporary approvers |
 | `SecurityPosture.RetentionDays` | Integer | `395` | Assessments and timing events older than this are deleted (minimum 30) |
 | `SecurityPosture.Rules.FeedCheck.Enabled` | Boolean | `true` | Checks rule and advisory sources on a schedule |
 | `SecurityPosture.Rules.FeedCheck.Cron` | Text | `0 * * * *` | Schedule of the source check (cron, UTC) |
@@ -49,11 +48,11 @@ See [Configuration](docs/configuration.md) for jobs, the change watch, the profi
 | `security-posture:access` | Open the Security section |
 | `security-posture:read` | View the posture, findings, compliance coverage and rules |
 | `security-posture:assess` | Run an assessment |
-| `security-posture:remediate` | Request fixes, assign findings, mark false positives |
-| `security-posture:approve` | Approve or reject fixes and risk acceptances, roll back fixes |
+| `security-posture:remediate` | Request fixes, reopen findings |
+| `security-posture:approve` | Approve or reject fixes and risk acceptances, roll back fixes, mark false positives |
 | `security-posture:accept-risk` | Request or revoke a risk acceptance |
 | `security-posture:evidence` | Create and export compliance evidence |
-| `security-posture:manage` | Manage rule sources, rule packs, custom rules, the profile, emulator scenarios and temporary approvers |
+| `security-posture:manage` | Manage rule sources, rule packs, custom rules, the profile and emulator scenarios |
 
 ## Architecture
 
@@ -103,17 +102,16 @@ See [Configuration](docs/configuration.md) for jobs, the change watch, the profi
 | `CelRuleEvaluator` | `IRuleEvaluator` | Evaluates CEL checks per asset |
 | `ControlRegistry` | `IControlRegistry` | Caches the controls of active packs |
 | `RuleSourceService` | `IRuleSourceService` | Reads sources, stages and activates pack versions, stores advisories |
-| `FindingService` | `IFindingService` | Searches findings, assignment, false positives, import |
+| `FindingService` | `IFindingService` | Searches findings, false positives, reopen, import |
 | `ChangeRequestService` | `IChangeRequestService` | Fix preview, four-eyes approval, apply, verify, roll back |
 | `RiskAcceptanceService` | `IRiskAcceptanceService` | Risk acceptances and their expiry |
 | `EvidenceService` | `IEvidenceService` | Evidence packs and their export |
 | `EmulatorService` | `IEmulatorService` | Emulator scenarios (fact overlays) |
-| `ApproverGrantService` | `IApproverGrantService` | Temporary approvers (preview) |
 | `SetupStatusService` | `ISetupStatusService` | Role counts for the home's setup stages |
 
 ### REST API
 
-Base route: `api/security-posture`. Main groups: `summary`, `coverage`, `assessments`, `findings`, `changes`, `risk-acceptances`, `controls`, `sources`, `packs`, `rules`, `facts`, `advisories`, `evidence`, `profile`, `emulator`, `ux`. See [REST API and events](docs/api.md) for every endpoint and its permission.
+Base route: `api/security-posture`. Main groups: `summary`, `coverage`, `assessments`, `findings`, `changes`, `risk-acceptances`, `controls`, `sources`, `packs`, `rules`, `facts`, `advisories`, `evidence`, `profile`, `setup`, `guard`, `emulator`, `ux`. See [REST API and events](docs/api.md) for every endpoint and its permission.
 
 ## Documentation
 

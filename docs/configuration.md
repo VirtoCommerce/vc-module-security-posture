@@ -12,8 +12,7 @@ All settings are global and live in **Settings › Security Posture**.
 | `SecurityPosture.ScheduledAssessment.Enabled` | Boolean | `true` | Turns the recurring job `SecurityPosture.ScheduledAssessment` on or off. |
 | `SecurityPosture.ScheduledAssessment.Cron` | Text | `0 3 * * *` | Schedule of the scheduled assessment, cron in UTC. One scheduled run per day is stored; a second run on the same day is skipped. |
 | `SecurityPosture.ChangeWatch.Minutes` | Integer | `10` | Registered but not read in this version. The change watch runs every 10 minutes. |
-| `SecurityPosture.ScoreTarget` | Integer | `85` | Target score shown on the overview and returned by `get_posture_summary`. |
-| `SecurityPosture.PreviewFeatures` | Boolean | `false` | Shows features still being shaped: My findings, owners and due dates on findings, and temporary approvers. While it is off, temporary approver grants don't count and none can be given. |
+| `SecurityPosture.ScoreTarget` | Integer | `85` | Target score shown on the Security posture home and returned by `get_posture_summary`. |
 | `SecurityPosture.RetentionDays` | Integer | `395` | The maintenance job deletes assessments and timing events older than this. Values below 30 are treated as 30. Findings, change requests, risk acceptances and evidence packs are kept. |
 
 ### Rules

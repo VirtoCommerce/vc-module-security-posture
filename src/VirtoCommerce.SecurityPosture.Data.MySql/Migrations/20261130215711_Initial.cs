@@ -209,10 +209,6 @@ namespace VirtoCommerce.SecurityPosture.Data.MySql.Migrations
                         .Annotation("MySql:CharSet", "utf8mb4"),
                     State = table.Column<string>(type: "varchar(32)", maxLength: 32, nullable: true)
                         .Annotation("MySql:CharSet", "utf8mb4"),
-                    OwnerId = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
-                    OwnerName = table.Column<string>(type: "varchar(256)", maxLength: 256, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
                     DueDate = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     FirstSeenDate = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     LastSeenDate = table.Column<DateTime>(type: "datetime(6)", nullable: false),

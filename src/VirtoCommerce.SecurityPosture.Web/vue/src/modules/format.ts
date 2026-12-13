@@ -75,7 +75,7 @@ export const STATE_LABELS: Record<string, string> = translatedLabels({
 // Prompts copied into an AI agent; the chip shows the prompt itself, so they stay in English like the agent's tools.
 export const ASK_AGENT_PROMPTS = [
   "Brief me on this week's security posture",
-  "Triage my critical findings and propose owners",
+  "Triage my critical findings and say what to fix first",
   "Why did a control regress, and when?",
   "Prepare me for the PCI DSS audit",
 ];

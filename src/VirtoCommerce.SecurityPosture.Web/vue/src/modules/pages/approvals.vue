@@ -23,12 +23,12 @@
           {{ t("SECURITY_POSTURE.APPROVALS.INTRO") }}
         </p>
 
-        <p
+        <EmptyState
           v-if="!pendingCount && !loading"
-          class="sp-empty"
-        >
-          {{ t("SECURITY_POSTURE.APPROVALS.EMPTY_ALL") }}
-        </p>
+          icon="lucide-check-check"
+          :title="t('SECURITY_POSTURE.APPROVALS.EMPTY_ALL')"
+          :text="t('SECURITY_POSTURE.APPROVALS.EMPTY_ALL_TEXT')"
+        />
 
         <!-- Security Guard: requests waiting for a second person, and access running now -->
         <section
@@ -46,12 +46,13 @@
               {{ t("SECURITY_POSTURE.APPROVALS.GUARD_OPEN") }}
             </button>
           </header>
-          <p
-            v-if="!pendingGuard.length && !runningAccess.length"
-            class="sp-empty"
-          >
-            {{ t("SECURITY_POSTURE.APPROVALS.GUARD_EMPTY") }}
-          </p>
+          <!-- with nothing waiting at all, the page says so once, above -->
+          <EmptyState
+            v-if="!pendingGuard.length && !runningAccess.length && pendingCount"
+            icon="lucide-shield-check"
+            :title="t('SECURITY_POSTURE.APPROVALS.GUARD_EMPTY')"
+            :text="t('SECURITY_POSTURE.APPROVALS.GUARD_EMPTY_TEXT')"
+          />
 
           <template
             v-for="group in guardGroups"
@@ -334,6 +335,7 @@
 import { notification, useBlade, usePermissions, usePopup, useUser, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
 import { computed, onMounted, ref } from "vue";
+import EmptyState from "../components/EmptyState.vue";
 import { api, GUARD_MODE_REQUEST, type ChangeRequest, type GuardRequest, type RiskAcceptance } from "../api";
 import { changeVariant, daysUntil, evidenceLabel, evidenceValue, formatDate, formatDateTime, relative, severityVariant, STATE_LABELS } from "../format";
 import { accessOf, requestSummary, sameUser } from "../guard-format";

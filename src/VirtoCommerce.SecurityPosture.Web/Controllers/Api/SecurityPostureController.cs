@@ -31,11 +31,8 @@ public class SecurityPostureController(
     IProfileService profileService,
     IEmulatorService emulator,
     IUxMetricsService uxMetrics,
-    IUserSearchService userSearchService,
-    IApproverGrantService grantService,
     ISetupStatusService setupService,
-    IAuthorizationService authorizationService,
-    ISecurityPostureClock clock) : Controller
+    IAuthorizationService authorizationService) : Controller
 {
     private const int MaxAssessmentTake = 100;
     private const int MaxSearchTake = 200;
@@ -46,26 +43,6 @@ public class SecurityPostureController(
     private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
 
     private async Task<bool> HasApprovePermissionAsync() => (await authorizationService.AuthorizeAsync(User, Permissions.Approve)).Succeeded;
-
-    /// <summary>
-    /// Approvals need security-posture:approve, or a temporary approver grant that covers the item. Null when the user may decide;
-    /// a 403 otherwise.
-    /// </summary>
-    private async Task<ActionResult> DenyUnlessApproverAsync(Func<ApproverGrant, Task<bool>> covers)
-    {
-        if (await HasApprovePermissionAsync())
-        {
-            return null;
-        }
-        var grant = await grantService.GetActiveForUserAsync(User.GetUserId());
-        return grant is not null && await covers(grant) ? null : Forbid();
-    }
-
-    private Task<ActionResult> DenyUnlessChangeApproverAsync(string id) =>
-        DenyUnlessApproverAsync(async g => ApproverGrantScope.CoversChange(g, await changeService.GetAsync(id)));
-
-    private Task<ActionResult> DenyUnlessRiskApproverAsync(string id) =>
-        DenyUnlessApproverAsync(async g => ApproverGrantScope.CoversRisk(g, await riskService.GetAsync(id), clock.UtcNow));
 
     private static TResult ToSearchResult<TResult, T>(GenericSearchResult<T> source)
         where TResult : GenericSearchResult<T>, new()
@@ -144,14 +121,6 @@ public class SecurityPostureController(
         return result is null ? NotFound() : Ok(result);
     }
 
-    [HttpPost("findings/{id}/assign")]
-    [Authorize(Permissions.Remediate)]
-    public async Task<ActionResult<Finding>> Assign(string id, [FromBody] AssignRequest request)
-    {
-        try { return Ok(await findingService.AssignAsync(id, request, UserName, ActorType.User, "Backoffice")); }
-        catch (InvalidOperationException ex) { return Problem(ex); }
-    }
-
     // an approver's decision, not the requester's; it holds for 180 days, then a check that still fails reopens the finding
     [HttpPost("findings/{id}/false-positive")]
     [Authorize(Permissions.Approve)]
@@ -215,25 +184,17 @@ public class SecurityPostureController(
     }
 
     [HttpPost("changes/{id}/approve")]
-    [Authorize(Permissions.Read)]
+    [Authorize(Permissions.Approve)]
     public async Task<ActionResult<ChangeRequest>> ApproveChange(string id, [FromBody] DecisionRequest request)
     {
-        if (await DenyUnlessChangeApproverAsync(id) is { } denied)
-        {
-            return denied;
-        }
         try { return Ok(await changeService.ApproveAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("changes/{id}/reject")]
-    [Authorize(Permissions.Read)]
+    [Authorize(Permissions.Approve)]
     public async Task<ActionResult<ChangeRequest>> RejectChange(string id, [FromBody] DecisionRequest request)
     {
-        if (await DenyUnlessChangeApproverAsync(id) is { } denied)
-        {
-            return denied;
-        }
         try { return Ok(await changeService.RejectAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
@@ -267,25 +228,17 @@ public class SecurityPostureController(
     }
 
     [HttpPost("risk-acceptances/{id}/approve")]
-    [Authorize(Permissions.Read)]
+    [Authorize(Permissions.Approve)]
     public async Task<ActionResult<RiskAcceptance>> ApproveRisk(string id, [FromBody] DecisionRequest request)
     {
-        if (await DenyUnlessRiskApproverAsync(id) is { } denied)
-        {
-            return denied;
-        }
         try { return Ok(await riskService.ApproveAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
     [HttpPost("risk-acceptances/{id}/reject")]
-    [Authorize(Permissions.Read)]
+    [Authorize(Permissions.Approve)]
     public async Task<ActionResult<RiskAcceptance>> RejectRisk(string id, [FromBody] DecisionRequest request)
     {
-        if (await DenyUnlessRiskApproverAsync(id) is { } denied)
-        {
-            return denied;
-        }
         try { return Ok(await riskService.RejectAsync(id, UserName, request?.Comment)); }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
@@ -298,47 +251,16 @@ public class SecurityPostureController(
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
-    // ---------- Setup and temporary approvers ----------
+    // ---------- Setup ----------
 
-    /// <summary>What the home's setup stages read: who holds the roles, temporary approvers, the signed-in user's approval rights.</summary>
+    /// <summary>What the home's setup stages read: who holds the roles and the signed-in user's approval right.</summary>
     [HttpGet("setup")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<SetupStatus>> GetSetup()
+    public async Task<ActionResult<SetupStatus>> GetSetup() => Ok(new SetupStatus
     {
-        var grants = await grantService.GetActiveAsync();
-        return Ok(new SetupStatus
-        {
-            Roles = await setupService.GetRoleCountsAsync(),
-            ActiveGrants = grants.Count,
-            CanApprove = await HasApprovePermissionAsync(),
-            MyGrant = await grantService.GetActiveForUserAsync(User.GetUserId()),
-        });
-    }
-
-    [HttpGet("approver-grants")]
-    [Authorize(Permissions.Read)]
-    public async Task<ActionResult<ApproverGrantList>> GetApproverGrants() => Ok(new ApproverGrantList { Results = await grantService.GetActiveAsync() });
-
-    /// <summary>Lets a backoffice user approve for 1 to 30 days (preview features only). Never oneself.</summary>
-    [HttpPost("approver-grants")]
-    [Authorize(Permissions.Manage)]
-    public async Task<ActionResult<ApproverGrant>> GrantApprover([FromBody] ApproverGrantRequest request)
-    {
-        if (request is null)
-        {
-            return BadRequest(new { message = "Choose the person and the days." });
-        }
-        try { return Ok(await grantService.GrantAsync(request, User.GetUserId(), UserName)); }
-        catch (InvalidOperationException ex) { return Problem(ex); }
-    }
-
-    [HttpPost("approver-grants/{id}/revoke")]
-    [Authorize(Permissions.Manage)]
-    public async Task<ActionResult<ApproverGrant>> RevokeApprover(string id)
-    {
-        try { return Ok(await grantService.RevokeAsync(id, UserName)); }
-        catch (InvalidOperationException ex) { return Problem(ex); }
-    }
+        Roles = await setupService.GetRoleCountsAsync(),
+        CanApprove = await HasApprovePermissionAsync(),
+    });
 
     // ---------- Rules ----------
 
@@ -501,17 +423,6 @@ public class SecurityPostureController(
 
         profile.IsDefault = true;
         return Ok(await profileService.SaveAsync(profile));
-    }
-
-    // ---------- People to assign ----------
-
-    [HttpGet("owners")]
-    [Authorize(Permissions.Remediate)]
-    public async Task<ActionResult> GetOwners([FromQuery] string keyword = null)
-    {
-        var result = await userSearchService.SearchUsersAsync(new UserSearchCriteria { Keyword = keyword, Take = 20 });
-        return Ok(result.Results.Where(u => u.IsAdministrator || u.UserType is "Administrator" or "Manager")
-            .Select(u => new { id = u.Id, userName = u.UserName, email = u.Email }));
     }
 
     // ---------- Emulator ----------
