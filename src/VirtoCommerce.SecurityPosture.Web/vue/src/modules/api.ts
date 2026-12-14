@@ -382,7 +382,10 @@ export const GUARD_MODE_REQUEST = "level";
 
 /** The mode given by name (any case) or by number; Observe, the default of a new installation, when it can't be read. */
 export function guardModeOf(mode: GuardMode | number | string | undefined | null): GuardMode {
-  if (typeof mode === "number") return mode < 0 ? "Off" : mode > 0 ? "Protect" : "Observe";
+  if (typeof mode === "number") {
+    if (mode < 0) return "Off";
+    return mode > 0 ? "Protect" : "Observe";
+  }
   return GUARD_MODES.find((m) => m.toLowerCase() === String(mode ?? "").toLowerCase()) ?? "Observe";
 }
 
@@ -636,6 +639,13 @@ function withEnumKeys(assessment: Assessment): Assessment {
   return { ...assessment, scoreByCategory: pascalKeys(assessment.scoreByCategory) };
 }
 
+/** the scans to compare: none (the latest two), `to` alone, or `to` and `from`; `from` without `to` is ignored */
+function compareQuery(from?: string, to?: string): string {
+  if (!to) return "";
+  const fromPart = from ? `&from=${encodeURIComponent(from)}` : "";
+  return `?to=${encodeURIComponent(to)}` + fromPart;
+}
+
 export const api = {
   summary: async () => {
     const summary = await request<PostureSummary>("GET", "/summary");
@@ -652,7 +662,7 @@ export const api = {
   compare: (from?: string, to?: string) =>
     request<{ from?: Assessment; to: Assessment; newlyFailing: { controlId: string; assetName: string }[]; newlyPassing: { controlId: string; assetName: string }[]; scoreChange: number }>(
       "GET",
-      "/assessments/compare" + (to ? `?to=${encodeURIComponent(to)}` + (from ? `&from=${encodeURIComponent(from)}` : "") : ""),
+      "/assessments/compare" + compareQuery(from, to),
     ),
   findings: (criteria: FindingSearch) => request<SearchResult<Finding>>("POST", "/findings/search", criteria),
   finding: (id: string) => request<FindingDetails>("GET", `/findings/${id}`),

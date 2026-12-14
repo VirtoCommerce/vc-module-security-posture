@@ -35,8 +35,15 @@ public class Control
     public string SourceId { get; set; }
 
     /// <summary>The finding's title for an asset: the problem with the asset's name, or the control's title when the pack gives no problem.</summary>
-    public string FindingTitle(string assetName) =>
-        string.IsNullOrWhiteSpace(Problem) ? Title : Problem.Replace("{asset}", string.IsNullOrEmpty(assetName) ? "?" : assetName, System.StringComparison.Ordinal);
+    public string FindingTitle(string assetName)
+    {
+        if (string.IsNullOrWhiteSpace(Problem))
+        {
+            return Title;
+        }
+        var asset = string.IsNullOrEmpty(assetName) ? "?" : assetName;
+        return Problem.Replace("{asset}", asset, System.StringComparison.Ordinal);
+    }
 
     public Severity GetSeverity() => Severity?.ToLowerInvariant() switch
     {

@@ -415,7 +415,6 @@ import {
   evidenceLabel,
   evidenceValue,
   formatDate,
-  formatDateTime,
   severityVariant,
   STATE_LABELS,
   stateVariant,

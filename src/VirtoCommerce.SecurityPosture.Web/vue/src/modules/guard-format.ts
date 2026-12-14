@@ -86,7 +86,11 @@ export function operationLabel(operation?: string): string {
 
 // ---- Requests ----------------------------------------------------------------------------------------------------
 
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === "string" && value ? value.split(",").map((x) => x.trim()) : []);
+function strings(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === "string" && value) return value.split(",").map((x) => x.trim());
+  return [];
+}
 
 /** A value of a request's `new` map by key in any case (the platform may camel-case dictionary keys). */
 export function requestValue(request: GuardRequest, key: string): unknown {
@@ -124,9 +128,8 @@ export function sameUser(a?: string, b?: string): boolean {
 }
 
 /** How long someone stays a temporary operator, in words: "1 hour", "4 hours", "1 day". */
-export const durationLabel = (hours: number) =>
-  hours === 24
-    ? t("SECURITY_POSTURE.GUARD.DURATION_DAY")
-    : hours === 1
-      ? t("SECURITY_POSTURE.GUARD.DURATION_HOUR")
-      : t("SECURITY_POSTURE.GUARD.DURATION_HOURS", { hours });
+export function durationLabel(hours: number) {
+  if (hours === 24) return t("SECURITY_POSTURE.GUARD.DURATION_DAY");
+  if (hours === 1) return t("SECURITY_POSTURE.GUARD.DURATION_HOUR");
+  return t("SECURITY_POSTURE.GUARD.DURATION_HOURS", { hours });
+}

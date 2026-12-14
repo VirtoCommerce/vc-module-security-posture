@@ -148,6 +148,11 @@ public static class RulePackParser
         {
             throw new InvalidOperationException($"Control {control.Id}: problem is longer than {MaxProblemLength} characters.");
         }
+        ValidateCombinations(control);
+    }
+
+    private static void ValidateCombinations(Control control)
+    {
         control.WorseWith ??= [];
         foreach (var combination in control.WorseWith)
         {

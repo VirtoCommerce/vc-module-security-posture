@@ -68,10 +68,10 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
         [GuardEndpointKind.ModuleInstall] = (_, a, _, k) => Task.FromResult(Single(ModuleChange(a, k))),
         [GuardEndpointKind.ModuleUpdate] = (_, a, _, k) => Task.FromResult(Single(ModuleChange(a, k))),
         [GuardEndpointKind.ModuleUninstall] = (_, a, _, k) => Task.FromResult(Single(ModuleChange(a, k))),
-        [GuardEndpointKind.SettingsSave] = (b, a, c, _) => b.SettingsAsync(SettingPairs(a), c),
-        [GuardEndpointKind.SettingsV2Save] = (b, a, c, _) => ReplacesAll(a)
+        [GuardEndpointKind.SettingsSave] = (b, a, _, _) => b.SettingsAsync(SettingPairs(a)),
+        [GuardEndpointKind.SettingsV2Save] = (b, a, _, _) => ReplacesAll(a)
             ? Task.FromResult(new GuardBuildResult { Refusal = ReplaceAllRefusal })
-            : b.SettingsAsync(SettingPairs(a), c),
+            : b.SettingsAsync(SettingPairs(a)),
     };
 
     /// <summary>settings v2 with replaceAll=true resets every setting it doesn't name, the guard's own included.</summary>
@@ -157,7 +157,7 @@ public partial class GuardContextBuilder(IGuardStateLoader loader)
         return values?.ToList() ?? [];
     }
 
-    private async Task<GuardBuildResult> SettingsAsync(IList<KeyValuePair<string, object>> pairs, GuardCaller caller)
+    private async Task<GuardBuildResult> SettingsAsync(IList<KeyValuePair<string, object>> pairs)
     {
         if (pairs.Count == 0)
         {

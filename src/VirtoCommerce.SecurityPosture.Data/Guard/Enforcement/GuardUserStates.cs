@@ -104,10 +104,13 @@ public static class GuardUserStates
     /// The guard never stops those.
     /// </summary>
     public static bool IsPlainCustomer(IDictionary<string, object> map) =>
-        map is not null
-        && GuardPrivileges.IsCustomer(map.TryGetValue(UserType, out var type) ? type as string : null)
-        && !(map.TryGetValue(IsAdministrator, out var admin) && admin is true)
-        && !(map.TryGetValue(Privileged, out var privileged) && privileged is true);
+        map is not null && GuardPrivileges.IsCustomer(TextOf(map, UserType)) && !IsTrue(map, IsAdministrator) && !IsTrue(map, Privileged);
+
+    private static string TextOf(IDictionary<string, object> map, string key) =>
+        map.TryGetValue(key, out var value) ? value as string : null;
+
+    private static bool IsTrue(IDictionary<string, object> map, string key) =>
+        map.TryGetValue(key, out var value) && value is true;
 
     public static string Describe(IDictionary<string, object> newMap, IDictionary<string, object> oldMap, string userName)
     {

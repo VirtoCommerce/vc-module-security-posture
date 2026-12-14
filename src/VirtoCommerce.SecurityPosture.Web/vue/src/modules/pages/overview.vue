@@ -675,6 +675,9 @@ const meLine = computed(() => {
   return parts.filter(Boolean).join(" · ");
 });
 
+type GuardAccessItem = NonNullable<HomeData["guard"]>["activeAccess"][number];
+type VulnGroup = (typeof vulnGroups.value)[number];
+
 const needs = computed<Need[]>(() => {
   const d = data.value;
   if (!d) return [];
@@ -683,65 +686,91 @@ const needs = computed<Need[]>(() => {
   const all = [...d.pendingChanges, ...d.pendingRisks, ...d.pendingGuard];
   const forMe = hasAccess("security-posture:approve") ? all.filter((x) => !mine(x.requestedBy)) : [];
   const myRequests = all.filter((x) => mine(x.requestedBy));
-  const overdue = d.open.filter((f) => f.isPastDue);
-  const list: Need[] = [];
-
+  const noApprover = d.roles.approvers === 0 || !d.roles.separateApprover;
   // Security Guard: emergency access is the first thing to look at; it is how an incident, or a stolen session, looks
   const access = d.guard?.activeAccess ?? [];
-  const emergency = access.filter((a) => a.emergency);
-  if (emergency.length) {
-    list.push({
-      id: "guard-emergency",
-      tone: "danger",
-      icon: "lucide-siren",
-      title: t("SECURITY_POSTURE.GUARD.STEP_EMERGENCY_TITLE", { users: emergency.flatMap((a) => a.users).join(", ") }),
-      text: t("SECURITY_POSTURE.HOME.NEED_EMERGENCY_TEXT", { date: formatDateTime(emergency[0].until) }),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
-    });
-  }
 
-  const noApprover = d.roles.approvers === 0 || !d.roles.separateApprover;
-  if (noApprover && setupDone.value) {
-    list.push({
-      id: "solo",
-      tone: "danger",
-      icon: "lucide-user-x",
-      title: t("SECURITY_POSTURE.HOME.NEED_SOLO"),
-      text: t("SECURITY_POSTURE.HOME.NEED_SOLO_TEXT", { count: myRequests.length }),
-      action: {
-        label: t("SECURITY_POSTURE.HOME.NEED_SOLO_ACTION"),
-        run: () => {
-          pickedStage.value = 1;
-          showSetup.value = true;
-          setupOpen.value = true;
-          showRoleHelp.value = true;
-        },
+  const list = [
+    emergencyNeed(access),
+    noApprover && setupDone.value ? soloNeed(myRequests.length) : undefined,
+    forMe.length ? decideNeed(forMe.length) : undefined,
+    blockedNeed(d.guard?.lastWeek?.Block ?? 0),
+    ...severityNeeds(d.summary.openBySeverity?.Critical ?? 0, d.summary.openBySeverity?.High ?? 0),
+    // vulnerable packages: one row per component to update (the platform, a module, the .NET runtime), most urgent first
+    ...vulnGroups.value.slice(0, 3).map(vulnNeed),
+    ...followUpNeeds(d, myRequests.length && !noApprover ? myRequests.length : 0),
+  ].filter((n): n is Need => !!n);
+
+  // who can make risky changes right now: a line for the picture, shown even when the list is full
+  const temporaryNeed = temporaryOperatorsNeed(access);
+  // the setup's next step is in the Setup section at the top, not repeated here
+  if (!list.length) {
+    list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.HOME.NEED_QUIET"), text: t("SECURITY_POSTURE.HOME.NEED_QUIET_TEXT") });
+  }
+  const shown = list.slice(0, 6);
+  if (temporaryNeed) {
+    shown.push(temporaryNeed);
+  }
+  return shown;
+});
+
+function emergencyNeed(access: GuardAccessItem[]): Need | undefined {
+  const emergency = access.filter((a) => a.emergency);
+  if (!emergency.length) return undefined;
+  return {
+    id: "guard-emergency",
+    tone: "danger",
+    icon: "lucide-siren",
+    title: t("SECURITY_POSTURE.GUARD.STEP_EMERGENCY_TITLE", { users: emergency.flatMap((a) => a.users).join(", ") }),
+    text: t("SECURITY_POSTURE.HOME.NEED_EMERGENCY_TEXT", { date: formatDateTime(emergency[0].until) }),
+    action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
+  };
+}
+
+function soloNeed(myRequests: number): Need {
+  return {
+    id: "solo",
+    tone: "danger",
+    icon: "lucide-user-x",
+    title: t("SECURITY_POSTURE.HOME.NEED_SOLO"),
+    text: t("SECURITY_POSTURE.HOME.NEED_SOLO_TEXT", { count: myRequests }),
+    action: {
+      label: t("SECURITY_POSTURE.HOME.NEED_SOLO_ACTION"),
+      run: () => {
+        pickedStage.value = 1;
+        showSetup.value = true;
+        setupOpen.value = true;
+        showRoleHelp.value = true;
       },
-    });
-  }
-  if (forMe.length) {
-    list.push({
-      id: "decide",
-      tone: "warn",
-      icon: "lucide-badge-check",
-      title: t("SECURITY_POSTURE.HOME.NEED_DECIDE", { count: forMe.length }),
-      text: t("SECURITY_POSTURE.HOME.NEED_DECIDE_TEXT"),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureApprovals") },
-    });
-  }
-  const blocked = d.guard?.lastWeek?.Block ?? 0;
-  if (blocked) {
-    list.push({
-      id: "guard-blocked",
-      tone: "warn",
-      icon: "lucide-ban",
-      title: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TITLE", { count: blocked }),
-      text: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TEXT"),
-      action: { label: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_ACTION"), run: openBlocked },
-    });
-  }
-  const critical = d.summary.openBySeverity?.Critical ?? 0;
-  const high = d.summary.openBySeverity?.High ?? 0;
+    },
+  };
+}
+
+function decideNeed(count: number): Need {
+  return {
+    id: "decide",
+    tone: "warn",
+    icon: "lucide-badge-check",
+    title: t("SECURITY_POSTURE.HOME.NEED_DECIDE", { count }),
+    text: t("SECURITY_POSTURE.HOME.NEED_DECIDE_TEXT"),
+    action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureApprovals") },
+  };
+}
+
+function blockedNeed(blocked: number): Need | undefined {
+  if (!blocked) return undefined;
+  return {
+    id: "guard-blocked",
+    tone: "warn",
+    icon: "lucide-ban",
+    title: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TITLE", { count: blocked }),
+    text: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_TEXT"),
+    action: { label: t("SECURITY_POSTURE.GUARD.STEP_BLOCKED_ACTION"), run: openBlocked },
+  };
+}
+
+function severityNeeds(critical: number, high: number): Need[] {
+  const list: Need[] = [];
   if (critical) {
     list.push({
       id: "critical",
@@ -762,36 +791,53 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ severity: "High" }) },
     });
   }
-  // vulnerable packages: one row per component to update (the platform, a module, the .NET runtime), most urgent first
-  for (const g of vulnGroups.value.slice(0, 3)) {
-    const name = componentName(g.component);
-    const names = g.items.slice(0, 2).map((v) => v.name).join(", ") + (g.items.length > 2 ? ` · ${t("SECURITY_POSTURE.HOME.VULNS_MORE", { count: g.items.length - 2 })}` : "");
-    const title =
-      g.status === "available"
-        ? t("SECURITY_POSTURE.HOME.VULN_UPDATE", { component: name, version: g.version ?? "" })
-        : g.status === "hosting"
-          ? g.version
-            ? t("SECURITY_POSTURE.HOME.VULN_UPDATE_DOTNET", { version: g.version })
-            : t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length })
-          : t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length });
-    const fixedCount = g.fixed;
-    const why =
-      g.status === "available"
-        ? t("SECURITY_POSTURE.HOME.VULN_FIXES", { count: fixedCount }) + (g.unfixed ? ` ${t("SECURITY_POSTURE.HOME.VULN_FIXES_REST", { count: g.unfixed })}` : "")
-        : g.status === "waiting"
-          ? t("SECURITY_POSTURE.HOME.VULN_WAITING")
-          : g.status === "author"
-            ? t("SECURITY_POSTURE.HOME.VULN_AUTHOR")
-            : t("SECURITY_POSTURE.HOME.VULN_HOSTING");
-    list.push({
-      id: `vulns-${g.key}`,
-      tone: g.exploited || g.severity === "Critical" ? "danger" : g.severity === "High" ? "warn" : "info",
-      icon: "lucide-package-x",
-      title,
-      text: `${why} ${names}`,
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => (g.items.length === 1 ? openFinding(g.items[0].id) : openFindings({ controlId: VULN_CONTROL })) },
-    });
+  return list;
+}
+
+function vulnNeed(g: VulnGroup): Need {
+  const more = g.items.length > 2 ? " · " + t("SECURITY_POSTURE.HOME.VULNS_MORE", { count: g.items.length - 2 }) : "";
+  const names = g.items.slice(0, 2).map((v) => v.name).join(", ") + more;
+  return {
+    id: `vulns-${g.key}`,
+    tone: vulnTone(g),
+    icon: "lucide-package-x",
+    title: vulnTitle(g),
+    text: `${vulnWhy(g)} ${names}`,
+    action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => (g.items.length === 1 ? openFinding(g.items[0].id) : openFindings({ controlId: VULN_CONTROL })) },
+  };
+}
+
+/** what to update to: the component's fixed release, the .NET version, or only where the vulnerable packages are */
+function vulnTitle(g: VulnGroup): string {
+  const name = componentName(g.component);
+  if (g.status === "available") return t("SECURITY_POSTURE.HOME.VULN_UPDATE", { component: name, version: g.version ?? "" });
+  if (g.status === "hosting" && g.version) return t("SECURITY_POSTURE.HOME.VULN_UPDATE_DOTNET", { version: g.version });
+  return t("SECURITY_POSTURE.HOME.VULN_IN", { component: name, count: g.items.length });
+}
+
+const VULN_WHY_KEYS = new Map([
+  ["waiting", "SECURITY_POSTURE.HOME.VULN_WAITING"],
+  ["author", "SECURITY_POSTURE.HOME.VULN_AUTHOR"],
+]);
+
+/** what the update fixes, or who the fix is waiting for */
+function vulnWhy(g: VulnGroup): string {
+  if (g.status === "available") {
+    const rest = g.unfixed ? " " + t("SECURITY_POSTURE.HOME.VULN_FIXES_REST", { count: g.unfixed }) : "";
+    return t("SECURITY_POSTURE.HOME.VULN_FIXES", { count: g.fixed }) + rest;
   }
+  return t(VULN_WHY_KEYS.get(g.status) ?? "SECURITY_POSTURE.HOME.VULN_HOSTING");
+}
+
+function vulnTone(g: VulnGroup): Need["tone"] {
+  if (g.exploited || g.severity === "Critical") return "danger";
+  return g.severity === "High" ? "warn" : "info";
+}
+
+/** overdue and reopened findings, the user's own requests waiting for an approver, and rule updates to review */
+function followUpNeeds(d: HomeData, myWaitingRequests: number): Need[] {
+  const list: Need[] = [];
+  const overdue = d.open.filter((f) => f.isPastDue);
   if (overdue.length) {
     list.push({
       id: "overdue",
@@ -810,12 +856,12 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openFindings({ state: "Regressed" }) },
     });
   }
-  if (myRequests.length && !noApprover) {
+  if (myWaitingRequests) {
     list.push({
       id: "mine",
       tone: "info",
       icon: "lucide-hourglass",
-      title: t("SECURITY_POSTURE.HOME.NEED_MINE", { count: myRequests.length }),
+      title: t("SECURITY_POSTURE.HOME.NEED_MINE", { count: myWaitingRequests }),
       text: t("SECURITY_POSTURE.HOME.NEED_MINE_TEXT"),
     });
   }
@@ -828,30 +874,22 @@ const needs = computed<Need[]>(() => {
       action: { label: t("SECURITY_POSTURE.HOME.OPEN"), run: () => openWorkspace("SecurityPostureRules") },
     });
   }
-  // who can make risky changes right now: a line for the picture, shown even when the list is full
+  return list;
+}
+
+function temporaryOperatorsNeed(access: GuardAccessItem[]): Need | undefined {
   const temporary = access.filter((a) => !a.emergency);
-  let temporaryNeed: Need | undefined;
-  if (temporary.length) {
-    const until = temporary.map((a) => a.until ?? "").filter(Boolean).sort()[0];
-    temporaryNeed = {
-      id: "guard-temporary",
-      tone: "info",
-      icon: "lucide-user-cog",
-      title: t("SECURITY_POSTURE.HOME.NEED_TEMP_OPERATORS", { users: [...new Set(temporary.flatMap((a) => a.users))].join(", ") }),
-      text: t("SECURITY_POSTURE.HOME.NEED_TEMP_OPERATORS_TEXT", { date: formatDateTime(until) }),
-      action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
-    };
-  }
-  // the setup's next step is in the Setup section at the top, not repeated here
-  if (!list.length) {
-    list.push({ id: "quiet", tone: "ok", icon: "lucide-circle-check", title: t("SECURITY_POSTURE.HOME.NEED_QUIET"), text: t("SECURITY_POSTURE.HOME.NEED_QUIET_TEXT") });
-  }
-  const shown = list.slice(0, 6);
-  if (temporaryNeed) {
-    shown.push(temporaryNeed);
-  }
-  return shown;
-});
+  if (!temporary.length) return undefined;
+  const until = temporary.map((a) => a.until ?? "").filter(Boolean).sort()[0];
+  return {
+    id: "guard-temporary",
+    tone: "info",
+    icon: "lucide-user-cog",
+    title: t("SECURITY_POSTURE.HOME.NEED_TEMP_OPERATORS", { users: [...new Set(temporary.flatMap((a) => a.users))].join(", ") }),
+    text: t("SECURITY_POSTURE.HOME.NEED_TEMP_OPERATORS_TEXT", { date: formatDateTime(until) }),
+    action: { label: t("SECURITY_POSTURE.HOME.OPEN_GUARD"), run: openGuard },
+  };
+}
 
 // ---- Vulnerable packages ----------------------------------------------------------------------------------------------
 
@@ -955,11 +993,8 @@ const startHere = computed(() => {
 const approversLine = computed(() => {
   const r = data.value?.roles;
   if (!r) return "";
-  return r.approvers === 0
-    ? t("SECURITY_POSTURE.HOME.APPROVERS_NONE")
-    : r.separateApprover
-      ? t("SECURITY_POSTURE.HOME.APPROVERS_OK")
-      : t("SECURITY_POSTURE.HOME.APPROVERS_SAME");
+  if (r.approvers === 0) return t("SECURITY_POSTURE.HOME.APPROVERS_NONE");
+  return r.separateApprover ? t("SECURITY_POSTURE.HOME.APPROVERS_OK") : t("SECURITY_POSTURE.HOME.APPROVERS_SAME");
 });
 
 // ---- 6. State ---------------------------------------------------------------------------------------------------
@@ -972,7 +1007,8 @@ const deltaText = computed(() => {
 });
 const deltaClass = computed(() => {
   const dlt = data.value?.summary.scoreDelta ?? 0;
-  return dlt > 0 ? "sp-hn-up" : dlt < 0 ? "sp-hn-down" : "sp-note";
+  if (dlt > 0) return "sp-hn-up";
+  return dlt < 0 ? "sp-hn-down" : "sp-note";
 });
 
 const stateChips = computed(() => {

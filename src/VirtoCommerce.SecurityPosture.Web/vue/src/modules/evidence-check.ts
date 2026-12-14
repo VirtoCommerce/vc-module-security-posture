@@ -16,25 +16,54 @@ export interface Expectation {
 
 type Token = { kind: "op" | "path" | "lit" | "punct"; text: string; value?: unknown };
 
+// One pattern per kind of token, tried in this order at the current position (sticky), after any whitespace.
+const SPACE = /\s*/y;
+const SYMBOL = /&&|\|\||[=!<>]=|[<>!()[\],]/y;
+const STRING = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/y;
+const NUMBER = /-?\d+(?:\.\d+)?/y;
+const WORD = /[A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\["[^"]*"\])*/y;
+const OPERATORS = ["&&", "||", "==", "!=", "<=", ">=", "<", ">", "!"];
+const COMPARISONS = ["==", "!=", "<=", ">=", "<", ">"];
+
+function matchAt(re: RegExp, text: string, at: number): string | undefined {
+  re.lastIndex = at;
+  return re.exec(text)?.[0];
+}
+
+function wordToken(word: string): Token {
+  if (word === "true" || word === "false") return { kind: "lit", text: word, value: word === "true" };
+  if (word === "in") return { kind: "op", text: "in" };
+  return { kind: "path", text: word.replace(/\["([^"]*)"\]/g, ".$1") };
+}
+
+/** the token at the position and how many characters it takes; undefined where no token starts */
+function tokenAt(cel: string, at: number): { token: Token; length: number } | undefined {
+  const symbol = matchAt(SYMBOL, cel, at);
+  if (symbol) return { token: { kind: OPERATORS.includes(symbol) ? "op" : "punct", text: symbol }, length: symbol.length };
+  const string = matchAt(STRING, cel, at);
+  if (string) return { token: { kind: "lit", text: string, value: string.slice(1, -1) }, length: string.length };
+  const number = matchAt(NUMBER, cel, at);
+  if (number) return { token: { kind: "lit", text: number, value: Number(number) }, length: number.length };
+  const word = matchAt(WORD, cel, at);
+  if (word) return { token: wordToken(word), length: word.length };
+  return undefined;
+}
+
 function tokenize(cel: string): Token[] {
   const out: Token[] = [];
-  const re = /\s*(?:(&&|\|\||==|!=|<=|>=|<|>|!|\(|\)|\[|\]|,)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(-?\d+(?:\.\d+)?)|([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*|\["[^"]*"\])*))/y;
-  let m: RegExpExecArray | null;
-  re.lastIndex = 0;
-  while (re.lastIndex < cel.length && (m = re.exec(cel))) {
-    if (m[1]) out.push({ kind: ["&&", "||", "==", "!=", "<=", ">=", "<", ">", "!"].includes(m[1]) ? "op" : "punct", text: m[1] });
-    else if (m[2]) out.push({ kind: "lit", text: m[2], value: m[2].slice(1, -1) });
-    else if (m[3]) out.push({ kind: "lit", text: m[3], value: Number(m[3]) });
-    else if (m[4]) {
-      const word = m[4];
-      if (word === "true" || word === "false") out.push({ kind: "lit", text: word, value: word === "true" });
-      else if (word === "in") out.push({ kind: "op", text: "in" });
-      else out.push({ kind: "path", text: word.replace(/\["([^"]*)"\]/g, ".$1") });
-    }
-    if (!m[0]) break;
+  let at = 0;
+  // stops at the end or at the first character no token starts with
+  while (at < cel.length) {
+    at += matchAt(SPACE, cel, at)?.length ?? 0;
+    const next = tokenAt(cel, at);
+    if (!next) break;
+    out.push(next.token);
+    at += next.length;
   }
   return out;
 }
+
+const isComparison = (tok?: Token): boolean => tok?.kind === "op" && COMPARISONS.includes(tok.text);
 
 /** reads the terms of a CEL expression; returns path → expectation for the terms it understands */
 export function expectationsFromCel(cel?: string): Map<string, Expectation> {
@@ -86,50 +115,66 @@ export function expectationsFromCel(cel?: string): Map<string, Expectation> {
       if (peek()?.text === ")") take();
       return;
     }
-    // size(path) <op> number
-    if (tok.kind === "path" && tok.text === "size" && tokens[i + 1]?.text === "(" && tokens[i + 2]?.kind === "path" && tokens[i + 3]?.text === ")") {
-      const path = tokens[i + 2].text;
-      i += 4;
-      const op = peek();
-      if (op?.kind === "op" && ["==", "!=", "<=", ">=", "<", ">"].includes(op.text) && tokens[i + 1]?.kind === "lit") {
-        take();
-        result.set(path, { op: op.text as Op, value: take().value, negated: neg, size: true });
-      }
+    if (isSizeCall(tok)) {
+      sizeTerm(neg);
       return;
     }
-    // "x" in path
-    if (tok.kind === "lit" && tokens[i + 1]?.text === "in" && tokens[i + 2]?.kind === "path") {
+    if (isLiteralIn(tok)) {
       i += 3;
       result.set(tokens[i - 1].text, { op: "in", value: tok.value, negated: neg });
       return;
     }
     if (tok.kind === "path") {
       take();
-      if (peek()?.text === "(") {
-        skipGroup(); // a function or macro call
-        return;
-      }
-      const op = peek();
-      if (op?.kind === "op" && ["==", "!=", "<=", ">=", "<", ">"].includes(op.text)) {
-        take();
-        const right = peek();
-        if (right?.kind === "lit") {
-          take();
-          result.set(tok.text, { op: op.text as Op, value: right.value, negated: neg });
-        } else if (right?.text === "[" || right?.text === "(") skipGroup();
-        else take(); // params.x and other paths: unknown at the client
-        return;
-      }
-      if (op?.text === "in") {
-        take();
-        if (peek()?.text === "[") skipGroup();
-        else take();
-        return;
-      }
-      result.set(tok.text, { op: "truthy", negated: neg });
+      pathTerm(tok, neg);
       return;
     }
     take();
+  }
+  // size(path) <op> number
+  function isSizeCall(tok: Token): boolean {
+    return tok.kind === "path" && tok.text === "size" && tokens[i + 1]?.text === "(" && tokens[i + 2]?.kind === "path" && tokens[i + 3]?.text === ")";
+  }
+  function sizeTerm(neg: boolean): void {
+    const path = tokens[i + 2].text;
+    i += 4;
+    const op = peek();
+    if (isComparison(op) && tokens[i + 1]?.kind === "lit") {
+      take();
+      result.set(path, { op: op.text as Op, value: take().value, negated: neg, size: true });
+    }
+  }
+  // "x" in path
+  function isLiteralIn(tok: Token): boolean {
+    return tok.kind === "lit" && tokens[i + 1]?.text === "in" && tokens[i + 2]?.kind === "path";
+  }
+  // after the path: a call, a comparison, `in`, or nothing (the path itself must be true)
+  function pathTerm(path: Token, neg: boolean): void {
+    const op = peek();
+    if (op?.text === "(") {
+      skipGroup(); // a function or macro call
+      return;
+    }
+    if (isComparison(op)) {
+      take();
+      comparedTo(path, op, neg);
+      return;
+    }
+    if (op?.text === "in") {
+      take();
+      if (peek()?.text === "[") skipGroup();
+      else take();
+      return;
+    }
+    result.set(path.text, { op: "truthy", negated: neg });
+  }
+  function comparedTo(path: Token, op: Token, neg: boolean): void {
+    const right = peek();
+    if (right?.kind === "lit") {
+      take();
+      result.set(path.text, { op: op.text as Op, value: right.value, negated: neg });
+    } else if (right?.text === "[" || right?.text === "(") skipGroup();
+    else take(); // params.x and other paths: unknown at the client
   }
 
   try {
@@ -181,36 +226,58 @@ export function meets(value: unknown, e: Expectation): boolean | undefined {
       ok = Array.isArray(actual) ? actual.includes(e.value) : undefined;
       break;
   }
-  return ok === undefined ? undefined : e.negated ? !ok : ok;
+  if (ok === undefined) return undefined;
+  return e.negated ? !ok : ok;
 }
 
 const yes = () => t("SECURITY_POSTURE.FORMAT.YES");
 const no = () => t("SECURITY_POSTURE.FORMAT.NO");
 
+function show(v: unknown): string {
+  if (typeof v === "boolean") return v ? yes() : no();
+  return String(v);
+}
+
+// a negated comparison is the opposite comparison
+const FLIP: Record<string, string> = { "==": "!=", "!=": "==", "<=": ">", ">=": "<", "<": ">=", ">": "<=" };
+const SYMBOLS: Record<string, string> = { "<=": "≤", ">=": "≥", "<": "<", ">": ">" };
+
+function containsText(e: Expectation): string {
+  const values = { value: show(e.value) };
+  return e.negated ? t("SECURITY_POSTURE.FINDING.EXPECT_NOT_CONTAINS", values) : t("SECURITY_POSTURE.FINDING.EXPECT_CONTAINS", values);
+}
+
+function equalsText(e: Expectation): string {
+  if (typeof e.value === "boolean") return show(e.value);
+  return e.size ? t("SECURITY_POSTURE.FINDING.EXPECT_ITEMS", { count: e.value as number }) : show(e.value);
+}
+
+function notEqualsText(e: Expectation): string {
+  if (typeof e.value === "boolean") return show(!e.value);
+  return t("SECURITY_POSTURE.FINDING.EXPECT_NOT", { value: show(e.value) });
+}
+
 /** the expectation in words: "no", "≤ 10", "not 200", "at least 1" */
 export function expectedText(e: Expectation): string {
-  const show = (v: unknown) => (typeof v === "boolean" ? (v ? yes() : no()) : String(v));
   if (e.op === "truthy") return e.negated ? no() : yes();
-  if (e.op === "in") return e.negated ? t("SECURITY_POSTURE.FINDING.EXPECT_NOT_CONTAINS", { value: show(e.value) }) : t("SECURITY_POSTURE.FINDING.EXPECT_CONTAINS", { value: show(e.value) });
-  // a negated comparison is the opposite comparison
-  const flip: Record<string, string> = { "==": "!=", "!=": "==", "<=": ">", ">=": "<", "<": ">=", ">": "<=" };
-  const op = e.negated ? flip[e.op] : e.op;
-  if (op === "==") {
-    if (typeof e.value === "boolean") return show(e.value);
-    return e.size ? t("SECURITY_POSTURE.FINDING.EXPECT_ITEMS", { count: e.value as number }) : show(e.value);
-  }
-  if (op === "!=") {
-    if (typeof e.value === "boolean") return show(!e.value);
-    return t("SECURITY_POSTURE.FINDING.EXPECT_NOT", { value: show(e.value) });
-  }
-  const symbol: Record<string, string> = { "<=": "≤", ">=": "≥", "<": "<", ">": ">" };
-  return `${symbol[op]} ${show(e.value)}${e.size ? ` ${t("SECURITY_POSTURE.FINDING.EXPECT_ITEMS_SUFFIX")}` : ""}`;
+  if (e.op === "in") return containsText(e);
+  const op = e.negated ? FLIP[e.op] : e.op;
+  if (op === "==") return equalsText(e);
+  if (op === "!=") return notEqualsText(e);
+  const suffix = e.size ? " " + t("SECURITY_POSTURE.FINDING.EXPECT_ITEMS_SUFFIX") : "";
+  return `${SYMBOLS[op]} ${show(e.value)}${suffix}`;
+}
+
+// numbers stay, short words are acronyms, longer ones are capitalized
+function frameworkWord(p: string): string {
+  if (/^\d/.test(p)) return p;
+  return p.length <= 5 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1);
 }
 
 /** "pci-dss-4.0.1" → "PCI DSS 4.0.1" */
 export function frameworkLabel(id: string): string {
   return id
     .split("-")
-    .map((p) => (/^\d/.test(p) ? p : p.length <= 5 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))
+    .map(frameworkWord)
     .join(" ");
 }

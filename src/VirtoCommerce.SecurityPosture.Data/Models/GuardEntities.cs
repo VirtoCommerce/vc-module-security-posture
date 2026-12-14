@@ -91,7 +91,10 @@ public class GuardRequestEntity : AuditableEntity
         Number = Number, Kind = Kind, Operation = Operation, RuleId = RuleId, RuleTitle = RuleTitle, Summary = Summary,
         TargetKey = TargetKey, TargetName = TargetName, RequestedBy = RequestedBy, Client = Client,
         State = Enum.Parse<GuardRequestState>(State), DecidedBy = DecidedBy, DecidedDate = DecidedDate, Comment = Comment,
-        ExpiresDate = ExpiresDate, UsedDate = UsedDate, Mode = (GuardMode?)Level, Old = ReadMap(OldJson), New = ReadMap(NewJson),
+        ExpiresDate = ExpiresDate, UsedDate = UsedDate, Mode = (GuardMode?)Level,
+        // no stored values stay null, so a request without them isn't saved back with an empty map
+        Old = string.IsNullOrEmpty(OldJson) ? null : ReadMap(OldJson),
+        New = string.IsNullOrEmpty(NewJson) ? null : ReadMap(NewJson),
     };
 
     public GuardRequestEntity FromModel(GuardRequest m)
@@ -110,10 +113,6 @@ public class GuardRequestEntity : AuditableEntity
 
     private static Dictionary<string, object> ReadMap(string json)
     {
-        if (string.IsNullOrEmpty(json))
-        {
-            return null;
-        }
         using var doc = JsonDocument.Parse(json);
         return FactJson.FromElement(doc.RootElement) as Dictionary<string, object>;
     }

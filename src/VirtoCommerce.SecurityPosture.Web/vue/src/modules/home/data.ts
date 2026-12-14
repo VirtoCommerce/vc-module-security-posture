@@ -42,7 +42,7 @@ export function combosOf(controls: Control[]): Combo[] {
   const list: Combo[] = [];
   for (const c of controls) {
     for (const w of c.worseWith ?? []) {
-      const pair = [c.id, w.control].sort() as [string, string];
+      const pair = [c.id, w.control].sort((a, b) => a.localeCompare(b)) as [string, string];
       const id = pair.join("|");
       if (seen.has(id)) continue;
       seen.add(id);

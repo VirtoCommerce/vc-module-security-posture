@@ -146,18 +146,30 @@ public partial class GuardContextBuilder
         var existing = await loader.FindRoleAsync(role.Id, string.IsNullOrEmpty(role.Id) ? role.Name : null);
         var state = existing is null ? GuardUserStates.Added : GuardUserStates.Modified;
         var oldPermissions = existing?.Permissions ?? [];
-        // no permissions posted: the platform keeps the stored ones
-        var newPermissions = role.Permissions?.Select(p => p?.Name).Where(n => !string.IsNullOrEmpty(n)).ToList() ?? oldPermissions.ToList();
+        var newPermissions = PostedPermissions(role, oldPermissions);
 
-        var oldMap = RoleMap(existing?.Name ?? string.Empty, oldPermissions, existing is null ? string.Empty : state);
+        var oldMap = StoredRoleMap(existing, oldPermissions, state);
         var newMap = RoleMap(role.Name ?? existing?.Name ?? string.Empty, newPermissions, state);
         var added = newPermissions.Except(oldPermissions, StringComparer.OrdinalIgnoreCase).Where(GuardPrivileges.IsPrivilegedPermission).ToList();
         newMap[AddedPrivilegedPermissionsKey] = List(added);
 
         var name = newMap[NameKey] as string;
-        var verb = existing is null ? "Create" : "Change";
+        return NewContext(name, oldMap, newMap, RoleSaveSummary(existing is null, name, added));
+    }
+
+    // no permissions posted: the platform keeps the stored ones
+    private static List<string> PostedPermissions(Role role, IList<string> oldPermissions) =>
+        role.Permissions?.Select(p => p?.Name).Where(n => !string.IsNullOrEmpty(n)).ToList() ?? oldPermissions.ToList();
+
+    // a new role has no stored state: an empty name and state
+    private static Dictionary<string, object> StoredRoleMap(GuardRoleInfo existing, IList<string> oldPermissions, string state) =>
+        RoleMap(existing?.Name ?? string.Empty, oldPermissions, existing is null ? string.Empty : state);
+
+    private static string RoleSaveSummary(bool isNew, string name, List<string> added)
+    {
+        var verb = isNew ? "Create" : "Change";
         var detail = added.Count == 0 ? string.Empty : $": add {string.Join(", ", added)}";
-        return NewContext(name, oldMap, newMap, $"{verb} role {name}{detail}");
+        return $"{verb} role {name}{detail}";
     }
 
     private async Task<IList<GuardContext>> RoleDeleteAsync(string[] ids)
@@ -194,9 +206,9 @@ public partial class GuardContextBuilder
             return null;
         }
         var stored = await loader.FindApiKeyAsync(key.Id);
-        var owner = await FindUserAsync(key.UserId ?? stored?.UserId, key.UserName ?? stored?.UserName);
+        var owner = await FindApiKeyOwnerAsync(key, stored);
         var ownerPrivileged = await IsPrivilegedAsync(owner);
-        var userName = owner?.UserName ?? key.UserName ?? stored?.UserName ?? string.Empty;
+        var userName = ApiKeyUserName(owner, key, stored);
 
         var oldMap = stored is null
             ? ApiKeyMap(string.Empty, false, false)
@@ -206,6 +218,13 @@ public partial class GuardContextBuilder
         // the key's owner is the target: a new key gets its id from the platform, so a repeated request after approval matches
         return NewContext(userName, oldMap, newMap, $"{verb} an API key of {userName}");
     }
+
+    // the posted key names its owner; a key saved without one keeps the stored owner
+    private Task<ApplicationUser> FindApiKeyOwnerAsync(UserApiKey key, UserApiKey stored) =>
+        FindUserAsync(key.UserId ?? stored?.UserId, key.UserName ?? stored?.UserName);
+
+    private static string ApiKeyUserName(ApplicationUser owner, UserApiKey key, UserApiKey stored) =>
+        owner?.UserName ?? key.UserName ?? stored?.UserName ?? string.Empty;
 
     private async Task<GuardContext> ApiKeyRegenerateAsync(string keyId)
     {

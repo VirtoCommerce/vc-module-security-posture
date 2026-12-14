@@ -82,7 +82,8 @@ const guardWaiting = ref(0);
 const waiting = computed(() => (summary.value ? summary.value.pendingChanges + summary.value.pendingRiskAcceptances + guardWaiting.value : 0));
 const deltaClass = computed(() => {
   const d = summary.value?.scoreDelta ?? 0;
-  return d > 0 ? "is-up" : d < 0 ? "is-down" : "is-flat";
+  if (d > 0) return "is-up";
+  return d < 0 ? "is-down" : "is-flat";
 });
 
 /** the score over time, scaled to the full height so a small change is still visible */

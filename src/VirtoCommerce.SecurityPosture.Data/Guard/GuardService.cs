@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Events;
@@ -69,7 +71,7 @@ public class GuardService(
             return new GuardDecision { Action = GuardAction.Allow, Mode = mode };
         }
         // Observe, a rule that only records, or a change that already happened: there is nothing to stop
-        if (mode == GuardMode.Observe || rule.Protect == GuardProtect.Notify || context.AfterTheFact)
+        if (OnlyRecords(mode, rule, context))
         {
             return await RecordAsync(context, Decide(GuardAction.Notify, mode, rule, GuardMessages.Recorded(context, rule)), rule, null, cancellationToken);
         }
@@ -87,14 +89,22 @@ public class GuardService(
         var access = (await ActiveAccessAsync(now, cancellationToken)).FirstOrDefault(a => Contains(a.Users, context.Actor));
         if (access is not null)
         {
-            var allowed = Decide(GuardAction.Allow, mode, rule, GuardMessages.ByAccess(access.Number));
-            allowed.PermitId = access.Id;
-            allowed.RequestNumber = access.Number;
-            var reason = $"{(access.Emergency ? ReasonEmergencyAccess : ReasonAccess)} {access.Number}";
-            return await RecordAsync(context, allowed, rule, reason, cancellationToken);
+            return await AllowByAccessAsync(context, mode, rule, access, cancellationToken);
         }
 
         return await RecordAsync(context, Decide(GuardAction.Block, mode, rule, GuardMessages.OnlyOperators(context)), rule, null, cancellationToken);
+    }
+
+    private static bool OnlyRecords(GuardMode mode, GuardRule rule, GuardContext context) =>
+        mode == GuardMode.Observe || rule.Protect == GuardProtect.Notify || context.AfterTheFact;
+
+    private Task<GuardDecision> AllowByAccessAsync(GuardContext context, GuardMode mode, GuardRule rule, GuardAccess access, CancellationToken cancellationToken)
+    {
+        var allowed = Decide(GuardAction.Allow, mode, rule, GuardMessages.ByAccess(access.Number));
+        allowed.PermitId = access.Id;
+        allowed.RequestNumber = access.Number;
+        var reason = $"{(access.Emergency ? ReasonEmergencyAccess : ReasonAccess)} {access.Number}";
+        return RecordAsync(context, allowed, rule, reason, cancellationToken);
     }
 
     private async Task<GuardRule> FindRuleAsync(GuardContext context)
@@ -148,7 +158,7 @@ public class GuardService(
     }
 
     /// <summary>An audit-trail entry of the guard's own changes: mode, operators, access.</summary>
-    private void AddAdminEvent(string operation, GuardMode mode, string actor, string targetKey, string targetName, string summary, string severity = null, string requestId = null)
+    private void AddAdminEvent(string operation, GuardMode mode, string actor, AdminTarget target, string summary, string severity = null, string requestId = null)
     {
         db.GuardEvents.Add(new GuardEventEntity
         {
@@ -159,12 +169,18 @@ public class GuardService(
             Level = (int)mode,
             Severity = severity,
             Actor = actor,
-            TargetKey = GuardColumns.Truncate(targetKey, GuardColumns.Name),
-            TargetName = GuardColumns.Truncate(targetName, GuardColumns.Title),
+            TargetKey = GuardColumns.Truncate(target.Key, GuardColumns.Name),
+            TargetName = GuardColumns.Truncate(target.Name, GuardColumns.Title),
             Summary = GuardColumns.Truncate(summary, GuardColumns.Summary),
             RequestId = requestId,
         });
     }
+
+    /// <summary>What an audit-trail entry of the guard's own changes is about.</summary>
+    private readonly record struct AdminTarget(string Key, string Name);
+
+    /// <summary>The access to create: who, for how long, why, and whether it is emergency access.</summary>
+    private sealed record AccessToCreate(IList<string> Users, int Hours, string Reason, bool Emergency);
 
     // integrators' handlers never break the guarded operation or the approval
     private async Task PublishAsync<TEvent>(TEvent @event) where TEvent : DomainEvent
@@ -223,9 +239,9 @@ public class GuardService(
     }
 
     /// <summary>Access (temporary operators): approved at once when someone gives it, pending when asked for.</summary>
-    private async Task<GuardRequestEntity> CreateAccessAsync(IList<string> users, int hours, string reason, bool emergency,
-        string actor, string approvedBy, DateTime now, CancellationToken cancellationToken)
+    private async Task<GuardRequestEntity> CreateAccessAsync(AccessToCreate access, string actor, string approvedBy, DateTime now, CancellationToken cancellationToken)
     {
+        var (users, hours, reason, emergency) = access;
         var approved = approvedBy is not null;
         var model = new GuardRequest
         {
@@ -255,7 +271,7 @@ public class GuardService(
         db.GuardRequests.Add(entity);
         if (approved)
         {
-            AddAdminEvent(GuardOperations.AccessChanging, GuardMode.Protect, actor, model.TargetKey, model.TargetName,
+            AddAdminEvent(GuardOperations.AccessChanging, GuardMode.Protect, actor, new AdminTarget(model.TargetKey, model.TargetName),
                 $"{model.Summary}, until {GuardMessages.Format(model.ExpiresDate.Value)} ({model.Number}). Reason: {model.Comment}",
                 emergency ? HighSeverity : null, model.Id);
         }
@@ -278,6 +294,35 @@ public class GuardService(
     {
         var config = await settingsStore.ReadAsync();
         var users = Normalize(request.Users);
+        ValidateAccessRequest(config, users, request);
+        var now = clock.UtcNow;
+
+        if (request.Emergency)
+        {
+            return await GiveEmergencyAccessAsync(users, request, actor, canGive, now);
+        }
+
+        if (request.Hours < 1 || request.Hours > GuardSettings.MaxAccessHours)
+        {
+            throw new InvalidOperationException($"Access lasts from 1 to {GuardSettings.MaxAccessHours} hours.");
+        }
+        if (Contains(users, actor))
+        {
+            // access for yourself always waits for another person
+            var pending = await CreateAccessAsync(new AccessToCreate(users, request.Hours, request.Reason, Emergency: false), actor, approvedBy: null, now, CancellationToken.None);
+            await SupersedeOwnRequestsAsync(actor, pending, now);
+            return pending.ToModel();
+        }
+        if (!canGive)
+        {
+            throw new InvalidOperationException("Only a security officer can make other people temporary operators; ask for yourself.");
+        }
+        var given = await CreateAccessAsync(new AccessToCreate(users, request.Hours, request.Reason, Emergency: false), actor, approvedBy: actor, now, CancellationToken.None);
+        return given.ToModel();
+    }
+
+    private static void ValidateAccessRequest(GuardConfig config, IList<string> users, GuardAccessRequest request)
+    {
         if (users.Count == 0)
         {
             throw new InvalidOperationException("Name at least one person.");
@@ -290,39 +335,20 @@ public class GuardService(
         {
             throw new InvalidOperationException("Say why the access is needed.");
         }
-        var now = clock.UtcNow;
+    }
 
-        if (request.Emergency)
+    private async Task<GuardRequest> GiveEmergencyAccessAsync(IList<string> users, GuardAccessRequest request, string actor, bool canGive, DateTime now)
+    {
+        if (users.Count != 1 || !Contains(users, actor))
         {
-            if (users.Count != 1 || !Contains(users, actor))
-            {
-                throw new InvalidOperationException("Emergency access is only for yourself.");
-            }
-            if (!canGive)
-            {
-                throw new InvalidOperationException("Only a security officer can open emergency access.");
-            }
-            var emergency = await CreateAccessAsync(users, GuardSettings.MaxEmergencyHours, request.Reason, emergency: true, actor, approvedBy: actor, now, CancellationToken.None);
-            return emergency.ToModel();
-        }
-
-        if (request.Hours < 1 || request.Hours > GuardSettings.MaxAccessHours)
-        {
-            throw new InvalidOperationException($"Access lasts from 1 to {GuardSettings.MaxAccessHours} hours.");
-        }
-        if (Contains(users, actor))
-        {
-            // access for yourself always waits for another person
-            var pending = await CreateAccessAsync(users, request.Hours, request.Reason, emergency: false, actor, approvedBy: null, now, CancellationToken.None);
-            await SupersedeOwnRequestsAsync(actor, pending, now);
-            return pending.ToModel();
+            throw new InvalidOperationException("Emergency access is only for yourself.");
         }
         if (!canGive)
         {
-            throw new InvalidOperationException("Only a security officer can make other people temporary operators; ask for yourself.");
+            throw new InvalidOperationException("Only a security officer can open emergency access.");
         }
-        var given = await CreateAccessAsync(users, request.Hours, request.Reason, emergency: false, actor, approvedBy: actor, now, CancellationToken.None);
-        return given.ToModel();
+        var emergency = await CreateAccessAsync(new AccessToCreate(users, GuardSettings.MaxEmergencyHours, request.Reason, Emergency: true), actor, approvedBy: actor, now, CancellationToken.None);
+        return emergency.ToModel();
     }
 
     /// <summary>
@@ -373,7 +399,7 @@ public class GuardService(
         entity.State = nameof(GuardRequestState.Revoked);
         entity.ModifiedBy = actor;
         entity.ModifiedDate = now;
-        AddAdminEvent(GuardOperations.AccessChanging, GuardMode.Protect, actor, entity.TargetKey, entity.TargetName,
+        AddAdminEvent(GuardOperations.AccessChanging, GuardMode.Protect, actor, new AdminTarget(entity.TargetKey, entity.TargetName),
             $"{actor} revoked {entity.Number}: {entity.Summary}.{CommentSuffix(comment)}", requestId: entity.Id);
         await db.SaveChangesAsync();
         var model = entity.ToModel();
@@ -407,7 +433,7 @@ public class GuardService(
             entity.ModifiedDate = now;
         }
         var config = await settingsStore.ReadAsync();
-        AddAdminEvent(GuardOperations.AccessChanging, config.Mode, actor, "guard-emergency", "Emergency stop",
+        AddAdminEvent(GuardOperations.AccessChanging, config.Mode, actor, new AdminTarget("guard-emergency", "Emergency stop"),
             $"{actor} stopped everything: {result.AccessRevoked} access revoked, {result.RequestsRejected} access requests rejected.{CommentSuffix(comment)}",
             HighSeverity);
         await db.SaveChangesAsync();
@@ -467,8 +493,9 @@ public class GuardService(
         }
         var notify = nameof(GuardAction.Notify);
         var counts = await db.GuardEvents.AsNoTracking()
-            .Where(x => x.CreatedDate >= since && x.Level == (int)GuardMode.Observe && x.Action == notify && !x.AfterTheFact
-                && x.Actor != null && x.RuleId != null && accessRules.Contains(x.RuleId))
+            .Where(x => x.CreatedDate >= since && x.Level == (int)GuardMode.Observe)
+            .Where(x => x.Action == notify && !x.AfterTheFact)
+            .Where(x => x.Actor != null && x.RuleId != null && accessRules.Contains(x.RuleId))
             .GroupBy(x => new { x.Actor, x.Client })
             .Select(g => new { g.Key.Actor, g.Key.Client, Count = g.Count() })
             .ToListAsync();
@@ -574,7 +601,7 @@ public class GuardService(
     private async Task ApplyModeAsync(GuardMode from, GuardMode to, string actor, string summary)
     {
         await settingsStore.WriteModeAsync(to);
-        AddAdminEvent(GuardOperations.ModeChanging, to, actor, ModeTargetKey, ModeTargetName, $"Guard mode {from} → {to}. {summary}",
+        AddAdminEvent(GuardOperations.ModeChanging, to, actor, new AdminTarget(ModeTargetKey, ModeTargetName), $"Guard mode {from} → {to}. {summary}",
             to < from ? HighSeverity : null);
         await db.SaveChangesAsync();
     }
@@ -616,7 +643,7 @@ public class GuardService(
             case GuardRequestKinds.Access:
                 var access = ToAccess(entity.ToModel());
                 entity.ExpiresDate = now.AddHours(Math.Clamp(access.Hours, 1, GuardSettings.MaxAccessHours));
-                AddAdminEvent(GuardOperations.AccessChanging, config.Mode, approver, entity.TargetKey, entity.TargetName,
+                AddAdminEvent(GuardOperations.AccessChanging, config.Mode, approver, new AdminTarget(entity.TargetKey, entity.TargetName),
                     $"{entity.Summary}, until {GuardMessages.Format(entity.ExpiresDate.Value)}. {note}", requestId: entity.Id);
                 await db.SaveChangesAsync();
                 break;
@@ -732,9 +759,22 @@ public class GuardService(
         return new GuardEventSearchResult { TotalCount = total, Results = items.Select(x => x.ToModel()).ToList() };
     }
 
-    private static IQueryable<GuardEventEntity> WithKeyword(IQueryable<GuardEventEntity> query, string keyword) =>
-        query.Where(x => x.Actor.Contains(keyword) || x.TargetKey.Contains(keyword) || x.TargetName.Contains(keyword)
-            || x.Summary.Contains(keyword) || x.RuleId.Contains(keyword) || x.Client.Contains(keyword));
+    // the keyword is looked for in six columns; the conditions are written in pairs and joined with OR into one filter
+    private static IQueryable<GuardEventEntity> WithKeyword(IQueryable<GuardEventEntity> query, string keyword)
+    {
+        Expression<Func<GuardEventEntity, bool>> byActorOrTarget = x => x.Actor.Contains(keyword) || x.TargetKey.Contains(keyword);
+        Expression<Func<GuardEventEntity, bool>> byTargetOrSummary = x => x.TargetName.Contains(keyword) || x.Summary.Contains(keyword);
+        Expression<Func<GuardEventEntity, bool>> byRuleOrClient = x => x.RuleId.Contains(keyword) || x.Client.Contains(keyword);
+        return query.Where(AnyOf(byActorOrTarget, byTargetOrSummary, byRuleOrClient));
+    }
+
+    private static Expression<Func<T, bool>> AnyOf<T>(params Expression<Func<T, bool>>[] conditions)
+    {
+        var parameter = conditions[0].Parameters[0];
+        var body = conditions.Skip(1).Aggregate(conditions[0].Body,
+            (left, next) => Expression.OrElse(left, ReplacingExpressionVisitor.Replace(next.Parameters[0], parameter, next.Body)));
+        return Expression.Lambda<Func<T, bool>>(body, parameter);
+    }
 
     public async Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria)
     {
@@ -764,8 +804,8 @@ public class GuardService(
     {
         var now = clock.UtcNow;
         var expired = await db.GuardRequests
-            .Where(x => x.ExpiresDate != null && x.ExpiresDate <= now
-                && (x.State == nameof(GuardRequestState.Pending) || (x.State == nameof(GuardRequestState.Approved) && x.Kind == GuardRequestKinds.Access)))
+            .Where(x => x.ExpiresDate != null && x.ExpiresDate <= now)
+            .Where(x => x.State == nameof(GuardRequestState.Pending) || (x.State == nameof(GuardRequestState.Approved) && x.Kind == GuardRequestKinds.Access))
             .ToListAsync();
         foreach (var entity in expired)
         {

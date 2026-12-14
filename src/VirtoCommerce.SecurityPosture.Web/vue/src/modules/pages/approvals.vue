@@ -387,8 +387,7 @@ const show = (v: unknown) => (v === "" || v === null || v === undefined ? "—" 
 /** what changes: a list gets "+ added" and "− removed", a value "before → after" */
 function guardDiff(g: GuardRequest) {
   // access: the heading already says who and for how long ("Access for alice for 4 h"); the reason follows it
-  if (g.kind === "access") return [];
-  if (g.kind === GUARD_MODE_REQUEST) return [];
+  if (g.kind === "access" || g.kind === GUARD_MODE_REQUEST) return [];
   const before = (g.old ?? {}) as Record<string, unknown>;
   const after = (g.new ?? {}) as Record<string, unknown>;
   const rows: { key: string; label: string; from?: string; to: string }[] = [];
@@ -397,15 +396,20 @@ function guardDiff(g: GuardRequest) {
     const a = before[key];
     const b = after[key];
     if (Array.isArray(a) || Array.isArray(b)) {
-      const was = (Array.isArray(a) ? a : []).map(String);
-      const now = (Array.isArray(b) ? b : []).map(String);
-      const parts = [...now.filter((x) => !was.includes(x)).map((x) => `+ ${x}`), ...was.filter((x) => !now.includes(x)).map((x) => `− ${x}`)];
+      const parts = listChanges(a, b);
       if (parts.length) rows.push({ key, label: fieldLabel(key), to: parts.join(", ") });
     } else {
       rows.push({ key, label: fieldLabel(key), from: show(a), to: show(b) });
     }
   }
   return rows;
+}
+
+/** a list's changes: "+ added" first, then "− removed"; a side that isn't a list counts as empty */
+function listChanges(a: unknown, b: unknown): string[] {
+  const was = (Array.isArray(a) ? a : []).map(String);
+  const now = (Array.isArray(b) ? b : []).map(String);
+  return [...now.filter((x) => !was.includes(x)).map((x) => `+ ${x}`), ...was.filter((x) => !now.includes(x)).map((x) => `− ${x}`)];
 }
 
 

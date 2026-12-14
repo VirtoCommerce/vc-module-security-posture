@@ -27,6 +27,8 @@ public class PlatformReleaseFactProvider(IConfiguration configuration, IHttpClie
     public const string SourceConfigKey = "SecurityPosture:StableReleasesUrl";
     public const string DefaultSource = "https://raw.githubusercontent.com/VirtoCommerce/vc-modules/master/bundles/stable.json";
 
+    // the major version goes to the high 32 bits, the minor to the low ones, so one number orders the lines
+    private const int MinorBits = 32;
     private static readonly TimeSpan CacheFor = TimeSpan.FromHours(12);
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
@@ -57,7 +59,7 @@ public class PlatformReleaseFactProvider(IConfiguration configuration, IHttpClie
         var latest = ordered[^1];
         var line = ordered.LastOrDefault(r => SameLine(r.Platform, current));
         var newer = ordered.Where(r => Line(r.Platform) > Line(current)).ToList();
-        var channel = line is not null ? "stable" : newer.Count == 0 ? "edge" : "between";
+        var channel = Channel(line, newer.Count);
         // the update to recommend: the latest Stable, or the latest build of the running Stable when it is the latest
         var target = newer.Count > 0 ? latest : line ?? latest;
         return new Dictionary<string, object>
@@ -72,11 +74,24 @@ public class PlatformReleaseFactProvider(IConfiguration configuration, IHttpClie
             ["nearestStable"] = (long)(newer.FirstOrDefault()?.Number ?? 0),
             ["behind"] = (long)newer.Count,
             ["latestBuild"] = line?.Platform.ToString() ?? "",
-            ["missingHotfix"] = line is not null && newer.Count == 0 && current < line.Platform,
+            ["missingHotfix"] = IsMissingHotfix(current, line, newer.Count),
         };
     }
 
-    private static long Line(Version v) => ((long)v.Major << 32) | (uint)v.Minor;
+    private static string Channel(StableRelease line, int newerCount)
+    {
+        if (line is not null)
+        {
+            return "stable";
+        }
+        return newerCount == 0 ? "edge" : "between";
+    }
+
+    // the latest Stable line, but not its latest hotfix build
+    private static bool IsMissingHotfix(Version current, StableRelease line, int newerCount) =>
+        line is not null && newerCount == 0 && current < line.Platform;
+
+    private static long Line(Version v) => ((long)v.Major << MinorBits) | (uint)v.Minor;
     private static bool SameLine(Version a, Version b) => a.Major == b.Major && a.Minor == b.Minor;
 
     private async Task<IList<StableRelease>> GetReleasesAsync(CancellationToken cancellationToken)
@@ -109,14 +124,20 @@ public class PlatformReleaseFactProvider(IConfiguration configuration, IHttpClie
                 logger.LogWarning(ex, "Couldn't read the Stable releases from {Source}", source);
                 releases = [];
             }
-            // an empty answer is tried again sooner than a good one
-            _cache = (source, DateTime.UtcNow + (releases.Count > 0 ? CacheFor : RetryAfter), releases);
+            Remember(source, releases);
             return releases;
         }
         finally
         {
             Gate.Release();
         }
+    }
+
+    // the cache is shared by all instances, so only a static method writes it
+    private static void Remember(string source, IList<StableRelease> releases)
+    {
+        // an empty answer is tried again sooner than a good one
+        _cache = (source, DateTime.UtcNow + (releases.Count > 0 ? CacheFor : RetryAfter), releases);
     }
 
     private async Task<IList<StableRelease>> LoadAsync(string source, CancellationToken cancellationToken)

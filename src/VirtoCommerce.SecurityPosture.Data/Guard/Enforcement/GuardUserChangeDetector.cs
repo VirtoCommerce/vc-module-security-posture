@@ -57,14 +57,10 @@ public class GuardUserChangeDetector(IServiceScopeFactory scopeFactory, IHttpCon
     {
         var state = StateOf(entry.EntryState);
         var user = entry.NewEntry ?? entry.OldEntry;
-        // no roles posted: the platform keeps the stored ones
-        var newRoles = await GuardUserStates.ResolveRolesAsync(loader, entry.NewEntry?.Roles ?? entry.OldEntry?.Roles);
-        var oldRoles = entry.EntryState == EntryState.Added
-            ? []
-            : await GuardUserStates.ResolveRolesAsync(loader, entry.OldEntry?.Roles);
+        var (oldRoles, newRoles) = await ResolveRolesAsync(loader, entry);
 
         var oldMap = entry.EntryState == EntryState.Added ? GuardUserStates.Empty() : GuardUserStates.ToMap(entry.OldEntry, oldRoles, state);
-        var newMap = GuardUserStates.ToMap(entry.NewEntry ?? entry.OldEntry, newRoles, state);
+        var newMap = GuardUserStates.ToMap(user, newRoles, state);
         GuardUserStates.AddRoleDiff(newMap, oldRoles, newRoles);
 
         if (IsCustomerNoise(entry.EntryState, oldMap, newMap))
@@ -72,7 +68,21 @@ public class GuardUserChangeDetector(IServiceScopeFactory scopeFactory, IHttpCon
             return null;
         }
 
-        return new GuardContext
+        return ToContext(httpContext, user, oldMap, newMap);
+    }
+
+    private static async Task<(IList<GuardRoleInfo> Old, IList<GuardRoleInfo> New)> ResolveRolesAsync(IGuardStateLoader loader, GenericChangedEntry<ApplicationUser> entry)
+    {
+        // no roles posted: the platform keeps the stored ones
+        var newRoles = await GuardUserStates.ResolveRolesAsync(loader, entry.NewEntry?.Roles ?? entry.OldEntry?.Roles);
+        var oldRoles = entry.EntryState == EntryState.Added
+            ? []
+            : await GuardUserStates.ResolveRolesAsync(loader, entry.OldEntry?.Roles);
+        return (oldRoles, newRoles);
+    }
+
+    private static GuardContext ToContext(HttpContext httpContext, ApplicationUser user, IDictionary<string, object> oldMap, IDictionary<string, object> newMap) =>
+        new()
         {
             Operation = GuardOperations.UserChanging,
             Actor = GuardRequestInfo.GetActor(httpContext?.User) ?? SystemActor,
@@ -85,7 +95,6 @@ public class GuardUserChangeDetector(IServiceScopeFactory scopeFactory, IHttpCon
             Summary = GuardUserStates.Describe(newMap, oldMap, user.UserName),
             AfterTheFact = true,
         };
-    }
 
     /// <summary>Storefront customers: a new or deleted customer account, or one that stays a plain customer.</summary>
     public static bool IsCustomerNoise(EntryState state, IDictionary<string, object> oldMap, IDictionary<string, object> newMap) => state switch
@@ -106,7 +115,11 @@ public class GuardUserChangeDetector(IServiceScopeFactory scopeFactory, IHttpCon
         {
             return true;
         }
-        var (o, n) = (entry.OldEntry, entry.NewEntry);
+        return FieldsChanged(entry.OldEntry, entry.NewEntry);
+    }
+
+    private static bool FieldsChanged(ApplicationUser o, ApplicationUser n)
+    {
         var flags = o.IsAdministrator != n.IsAdministrator || o.TwoFactorEnabled != n.TwoFactorEnabled || o.LockoutEnabled != n.LockoutEnabled;
         return flags || !string.Equals(o.UserType, n.UserType, StringComparison.OrdinalIgnoreCase) || RolesChanged(o, n);
     }

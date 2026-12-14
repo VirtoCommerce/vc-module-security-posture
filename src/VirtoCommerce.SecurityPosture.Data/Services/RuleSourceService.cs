@@ -281,8 +281,7 @@ public class RuleSourceService(
             CreatedBy = createdBy, CreatedDate = clock.UtcNow,
         };
         // the same pack another source already brought (Virto's repository publishes the pack the module ships): nothing to do
-        // (line endings differ between a git checkout and GitHub's raw files)
-        if (active is not null && (active.Sha256 == pack.Sha256 || active.Content?.ReplaceLineEndings("\n") == content?.ReplaceLineEndings("\n")))
+        if (IsSameAsActive(active, pack, content))
         {
             return $"{pack.Id} {pack.Version} is already active.";
         }
@@ -290,6 +289,16 @@ public class RuleSourceService(
         {
             return await RejectNotNewerAsync(entity, pack, active, cancellationToken);
         }
+        return await StageNewerAsync(source, entity, pack, active, cancellationToken);
+    }
+
+    // line endings differ between a git checkout and GitHub's raw files
+    private static bool IsSameAsActive(RulePackVersionEntity active, ParsedRulePack pack, string content) =>
+        active is not null && (active.Sha256 == pack.Sha256 || active.Content?.ReplaceLineEndings("\n") == content?.ReplaceLineEndings("\n"));
+
+    /// <summary>Stages a version newer than the active one (or the first one), then activates it when the source allows.</summary>
+    private async Task<string> StageNewerAsync(RuleSource source, RulePackVersionEntity entity, ParsedRulePack pack, RulePackVersionEntity active, CancellationToken cancellationToken)
+    {
         entity.State = nameof(RulePackState.Staged);
         var ignored = IgnoredVirtoControls(source, pack);
         entity.DiffJson = Json.Write(await ComputeDiffAsync(pack, active, ignored, cancellationToken));

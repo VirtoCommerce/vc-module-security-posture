@@ -739,10 +739,10 @@ public static class ScoreCalculator
 public static class AdvisoryMatcher
 {
     /// <summary>An installed package as the facts describe it.</summary>
-    private sealed record InstalledPackage(string Name, string Version, string Owner, string Source, List<IDictionary<string, object>> Others, string OthersText);
+    private sealed record InstalledPackage(string PackageName, string Version, string Owner, string Source, List<IDictionary<string, object>> Others, string OthersText);
 
     /// <summary>The vulnerable copy of a package a failed result is about.</summary>
-    private sealed record VulnerableCopy(string Name, string AssetName, string Version, string Owner, string Source, string OthersText);
+    private sealed record VulnerableCopy(string PackageName, string AssetName, string Version, string Owner, string Source, string OthersText);
 
     public static IList<CheckResult> Match(Control control, IDictionary<string, object> facts, IList<Advisory> advisories)
     {
@@ -822,12 +822,12 @@ public static class AdvisoryMatcher
     /// <summary>Reports only vulnerable packages, so the result list stays readable.</summary>
     private static CheckResult MatchRunningVersion(Control control, InstalledPackage installed, IList<Advisory> advisories, Installation installation)
     {
-        var hits = Hits(advisories, installed.Name, installed.Version);
+        var hits = Hits(advisories, installed.PackageName, installed.Version);
         if (hits.Count == 0)
         {
             return null;
         }
-        var copy = new VulnerableCopy(installed.Name, $"{installed.Name} {installed.Version}", installed.Version, installed.Owner, installed.Source, installed.OthersText);
+        var copy = new VulnerableCopy(installed.PackageName, $"{installed.PackageName} {installed.Version}", installed.Version, installed.Owner, installed.Source, installed.OthersText);
         var plan = PlanFix(copy, hits, advisories, installation);
         return Fail(control, copy, hits, hits.Max(h => h.Severity),
             string.Join("; ", hits.Select(h => $"{Advisory.DisplayId(h.Id)}: {h.Summary} (fixed in {h.Fixed ?? "no fixed version"})")) + " " + plan.Sentence, plan);
@@ -836,7 +836,7 @@ public static class AdvisoryMatcher
     /// <summary>A vulnerable copy that a module ships but doesn't run: low, it only runs if the load order changes.</summary>
     private static CheckResult MatchShippedCopies(Control control, InstalledPackage installed, IList<Advisory> advisories, Installation installation)
     {
-        var name = installed.Name;
+        var name = installed.PackageName;
         var version = installed.Version;
         foreach (var shipped in installed.Others)
         {
@@ -861,13 +861,13 @@ public static class AdvisoryMatcher
     {
         ControlId = control.Id,
         AssetType = "package",
-        AssetKey = copy.Name,
+        AssetKey = copy.PackageName,
         AssetName = copy.AssetName,
         Outcome = CheckOutcome.Fail,
         Detail = detail,
         Evidence = new Dictionary<string, object>
         {
-            ["package"] = copy.Name,
+            ["package"] = copy.PackageName,
             ["installedVersion"] = copy.Version,
             ["fixedIn"] = hits.Select(h => h.Fixed).Where(f => f is not null).OrderByDescending(f => f, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault(),
             ["advisory.ids"] = string.Join(", ", hits.Select(h => h.Id)),
@@ -940,7 +940,7 @@ public static class AdvisoryMatcher
             }
             foreach (var package in packages)
             {
-                _packages.TryAdd(package.Name, package);
+                _packages.TryAdd(package.PackageName, package);
             }
         }
 
@@ -973,15 +973,9 @@ public static class AdvisoryMatcher
         var componentVersion = component == ComponentRuntime ? copy.Version : installation.VersionOf(component);
         var owner = OwnerOf(component);
 
-        // An old copy a module ships next to the version that runs: the fix is a release of that module with a newer
-        // copy, which no advisory names; the module's author (Virto for its modules) knows it.
         if (copy.Source == "shipped")
         {
-            return owner == OwnerVirto
-                ? new FixPlan(component, componentVersion, owner, FixWaiting, null, null,
-                    $"Update {component} when a release ships a fixed copy, or remove the copy; Virto Commerce can say which release does.")
-                : new FixPlan(component, componentVersion, owner, FixAuthor, null, null,
-                    $"Ask the author of {component} for a release with a fixed copy, or remove the copy.");
+            return PlanShippedCopyFix(component, componentVersion, owner);
         }
 
         // the component's own advisories: the package is Virto's. Several can hold the version: the newest fixed release
@@ -992,15 +986,7 @@ public static class AdvisoryMatcher
             return Choose(component, componentVersion, owner, own);
         }
 
-        // a library: a Virto advisory that names the library's advisory and holds this component's installed version
-        var ids = hits.SelectMany(h => (h.Aliases ?? []).Append(Advisory.DisplayId(h.Id))).Where(x => x is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var linked = advisories
-            .Where(a => IsVirtoAdvisory(a) && a.Aliases?.Any(ids.Contains) == true)
-            .Select(a => (Advisory: a, Package: installation.Package(a.PackageName)))
-            .Where(x => x.Package is not null && string.Equals(x.Package.Owner ?? ComponentPlatform, component, StringComparison.OrdinalIgnoreCase))
-            .Where(x => IsIntroducedIn(x.Advisory, x.Package.Version) && IsUnfixedIn(x.Advisory, x.Package.Version))
-            .Select(x => x.Advisory)
-            .ToList();
+        var linked = LinkedAdvisories(hits, advisories, installation, component);
         if (linked.Count > 0)
         {
             return Choose(component, componentVersion, owner, linked);
@@ -1008,15 +994,45 @@ public static class AdvisoryMatcher
 
         if (owner == OwnerHosting)
         {
-            var dotnet = hits.Select(h => h.Fixed).Where(f => f is not null).OrderByDescending(f => f, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault();
-            return new FixPlan(component, componentVersion, owner, FixHosting, dotnet, null,
-                dotnet is null ? "Whoever hosts the platform updates .NET on the server when a fixed version is out." : $"Update .NET on the server to {dotnet} or later; whoever hosts the platform does it.");
+            return PlanRuntimeFix(component, componentVersion, owner, hits);
         }
         return owner == OwnerVirto
             ? new FixPlan(component, componentVersion, owner, FixWaiting, null, null,
                 $"No Virto Commerce release with the fix is registered for {Name(component)} {componentVersion} yet: contact Virto Commerce to learn when it's coming and how to reduce the risk meanwhile.")
             : new FixPlan(component, componentVersion, owner, FixAuthor, null, null,
                 $"Ask the author of {component} (usually your SI) for a release with the fixed package.");
+    }
+
+    /// <summary>
+    /// An old copy a module ships next to the version that runs: the fix is a release of that module with a newer
+    /// copy, which no advisory names; the module's author (Virto for its modules) knows it.
+    /// </summary>
+    private static FixPlan PlanShippedCopyFix(string component, string componentVersion, string owner) =>
+        owner == OwnerVirto
+            ? new FixPlan(component, componentVersion, owner, FixWaiting, null, null,
+                $"Update {component} when a release ships a fixed copy, or remove the copy; Virto Commerce can say which release does.")
+            : new FixPlan(component, componentVersion, owner, FixAuthor, null, null,
+                $"Ask the author of {component} for a release with a fixed copy, or remove the copy.");
+
+    /// <summary>A library: the Virto advisories that name the library's advisory and hold this component's installed version.</summary>
+    private static List<Advisory> LinkedAdvisories(List<Advisory> hits, IList<Advisory> advisories, Installation installation, string component)
+    {
+        var ids = hits.SelectMany(h => (h.Aliases ?? []).Append(Advisory.DisplayId(h.Id))).Where(x => x is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return advisories
+            .Where(a => IsVirtoAdvisory(a) && a.Aliases?.Any(ids.Contains) == true)
+            .Select(a => (Advisory: a, Package: installation.Package(a.PackageName)))
+            .Where(x => x.Package is not null && string.Equals(x.Package.Owner ?? ComponentPlatform, component, StringComparison.OrdinalIgnoreCase))
+            .Where(x => IsIntroducedIn(x.Advisory, x.Package.Version) && IsUnfixedIn(x.Advisory, x.Package.Version))
+            .Select(x => x.Advisory)
+            .ToList();
+    }
+
+    /// <summary>The .NET runtime: whoever hosts the platform updates it, to the newest fixed version when there is one.</summary>
+    private static FixPlan PlanRuntimeFix(string component, string componentVersion, string owner, List<Advisory> hits)
+    {
+        var dotnet = hits.Select(h => h.Fixed).Where(f => f is not null).OrderByDescending(f => f, Comparer<string>.Create(RulePackParser.CompareVersions)).FirstOrDefault();
+        return new FixPlan(component, componentVersion, owner, FixHosting, dotnet, null,
+            dotnet is null ? "Whoever hosts the platform updates .NET on the server when a fixed version is out." : $"Update .NET on the server to {dotnet} or later; whoever hosts the platform does it.");
     }
 
     /// <summary>
@@ -1031,7 +1047,8 @@ public static class AdvisoryMatcher
         var single = advisories.Select(a => Advisory.DisplayId(a.Id)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1 ? advisories[0] : null;
         if (newest is null)
         {
-            return Plan(component, componentVersion, owner, null, Advisory.DisplayId(unfixed.Id)) with { Summary = single?.Summary, Details = single?.Details };
+            // no advisory has a fix, so every one is unfixed: the first names the plan
+            return Plan(component, componentVersion, owner, null, Advisory.DisplayId(advisories[0].Id)) with { Summary = single?.Summary, Details = single?.Details };
         }
         var plan = Plan(component, componentVersion, owner, newest.Fixed, Advisory.DisplayId(newest.Id)) with { Summary = single?.Summary, Details = single?.Details };
         if (unfixed is null)
@@ -1048,14 +1065,21 @@ public static class AdvisoryMatcher
         };
     }
 
-    private static FixPlan Plan(string component, string componentVersion, string owner, string fixedVersion, string advisory) =>
-        fixedVersion is null
-            ? new FixPlan(component, componentVersion, owner, owner == OwnerVirto ? FixWaiting : FixAuthor, null, advisory,
-                owner == OwnerVirto
-                    ? $"{advisory} has no fix for {Name(component)} {componentVersion} yet: contact Virto Commerce to learn when it's coming and how to reduce the risk meanwhile."
-                    : $"{advisory} has no fixed release yet: ask the author of {component}.")
-            : new FixPlan(component, componentVersion, owner, FixAvailable, fixedVersion, advisory,
+    private static FixPlan Plan(string component, string componentVersion, string owner, string fixedVersion, string advisory)
+    {
+        if (fixedVersion is not null)
+        {
+            return new FixPlan(component, componentVersion, owner, FixAvailable, fixedVersion, advisory,
                 $"Update {Name(component)} to {fixedVersion} or later ({advisory}).");
+        }
+        if (owner == OwnerVirto)
+        {
+            return new FixPlan(component, componentVersion, owner, FixWaiting, null, advisory,
+                $"{advisory} has no fix for {Name(component)} {componentVersion} yet: contact Virto Commerce to learn when it's coming and how to reduce the risk meanwhile.");
+        }
+        return new FixPlan(component, componentVersion, owner, FixAuthor, null, advisory,
+            $"{advisory} has no fixed release yet: ask the author of {component}.");
+    }
 
     private static string Name(string component) => component == ComponentPlatform ? "the platform" : component;
 }

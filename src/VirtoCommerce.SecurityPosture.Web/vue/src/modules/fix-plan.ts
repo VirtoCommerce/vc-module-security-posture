@@ -46,16 +46,23 @@ export function fixPlanOf(f: Pick<Finding, "controlId" | "evidence">): FixPlan |
   };
 }
 
-export const componentName = (component: string) =>
-  component === "platform" ? t("SECURITY_POSTURE.FIX_PLAN.PLATFORM") : component === "runtime" ? t("SECURITY_POSTURE.FIX_PLAN.RUNTIME") : component;
+const COMPONENT_KEYS = new Map([
+  ["platform", "SECURITY_POSTURE.FIX_PLAN.PLATFORM"],
+  ["runtime", "SECURITY_POSTURE.FIX_PLAN.RUNTIME"],
+]);
+
+export const componentName = (component: string) => {
+  const key = COMPONENT_KEYS.get(component);
+  return key ? t(key) : component;
+};
 
 /** who does what: Virto releases the fix (or is preparing it), and the customer's developer or SI installs it */
-export const ownerName = (owner: FixOwner, status?: FixStatus) =>
-  owner === "virto"
-    ? t(status === "available" ? "SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO" : "SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO_WAITING")
-    : owner === "hosting"
-      ? t("SECURITY_POSTURE.FIX_PLAN.OWNER_HOSTING")
-      : t("SECURITY_POSTURE.FIX_PLAN.OWNER_PARTNER");
+export function ownerName(owner: FixOwner, status?: FixStatus) {
+  if (owner === "virto") {
+    return t(status === "available" ? "SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO" : "SECURITY_POSTURE.FIX_PLAN.OWNER_VIRTO_WAITING");
+  }
+  return t(owner === "hosting" ? "SECURITY_POSTURE.FIX_PLAN.OWNER_HOSTING" : "SECURITY_POSTURE.FIX_PLAN.OWNER_PARTNER");
+}
 
 export const isVirtoAdvisory = (id?: string) => !!id && id.toUpperCase().startsWith("VCSA-");
 
@@ -65,9 +72,10 @@ export const advisoryUrl = (id: string) => `${ADVISORY_REPOSITORY}/blob/main/adv
 export function supportDetails(f: Pick<Finding, "title" | "evidence" | "advisoryIds" | "controlId">): string {
   const e = f.evidence ?? {};
   const plan = fixPlanOf(f);
+  const fixedIn = text(e.fixedIn) ? " (fixed in " + text(e.fixedIn) + ")" : "";
   const lines = [
     `Security Posture finding: ${f.title}`,
-    `Package: ${text(e.package) ?? "?"} ${text(e.installedVersion) ?? ""}${text(e.fixedIn) ? ` (fixed in ${text(e.fixedIn)})` : ""}`.trim(),
+    `Package: ${text(e.package) ?? "?"} ${text(e.installedVersion) ?? ""}${fixedIn}`.trim(),
     `Advisories: ${(f.advisoryIds ?? []).map((id) => id.split("|")[0]).join(", ")}`,
   ];
   if (plan) lines.push(`Component: ${plan.component} ${plan.componentVersion ?? ""}`.trim());
