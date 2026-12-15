@@ -146,15 +146,15 @@ export async function printFindingsReport(options: ReportOptions = {}): Promise<
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  // the report is the frame's own document (srcdoc, same origin), so it prints without opening a window
+  const loaded = new Promise<void>((resolve) => frame.addEventListener("load", () => resolve(), { once: true }));
+  frame.srcdoc = html;
   document.body.appendChild(frame);
-  const doc = frame.contentDocument;
-  if (!doc || !frame.contentWindow) {
+  await loaded;
+  if (!frame.contentWindow) {
     frame.remove();
     throw new Error(t("SECURITY_POSTURE.REPORT.CANT_PRINT"));
   }
-  doc.open();
-  doc.write(html);
-  doc.close();
   // let the frame lay out before printing; remove it once the dialog is closed
   await new Promise((r) => setTimeout(r, 150));
   const win = frame.contentWindow;

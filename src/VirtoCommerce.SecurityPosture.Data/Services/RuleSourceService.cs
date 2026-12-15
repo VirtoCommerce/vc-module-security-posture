@@ -127,7 +127,7 @@ public class RuleSourceService(
         var token = source.Token?.Trim();
         // A SAS URL pasted as a feed's location: the query string is the credential, so it is kept with the token,
         // encrypted, and the location keeps only the address (locations are returned by the API and shown).
-        if (source.Kind == RuleSourceKind.Feed && VirtoFeeds.IsHttp(location) && location.Contains('?'))
+        if (source.Kind == RuleSourceKind.Feed && location is not null && VirtoFeeds.IsHttp(location) && location.Contains('?'))
         {
             var (url, query) = VirtoFeeds.SplitQuery(location);
             location = url;

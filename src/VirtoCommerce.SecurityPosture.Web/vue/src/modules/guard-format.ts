@@ -111,16 +111,13 @@ export function accessOf(request: GuardRequest) {
 /** What a request asks for, in a sentence people read. */
 export function requestSummary(request: GuardRequest): string {
   if (request.kind === GUARD_MODE_REQUEST) return t("SECURITY_POSTURE.GUARD.REQUEST_LEAVE_PROTECT", { mode: modeName(request.mode) });
-  switch (request.kind) {
-    case "access": {
-      const access = accessOf(request);
-      const values = { users: access.users.join(", ") || request.requestedBy, hours: access.hours ?? 1 };
-      return access.emergency ? t("SECURITY_POSTURE.GUARD.REQUEST_EMERGENCY_ACCESS", values) : t("SECURITY_POSTURE.GUARD.REQUEST_ACCESS", values);
-    }
-    default:
-      if (request.summary) return request.summary;
-      return [operationLabel(request.operation), request.targetName ?? request.targetKey].filter(Boolean).join(": ");
+  if (request.kind === "access") {
+    const access = accessOf(request);
+    const values = { users: access.users.join(", ") || request.requestedBy, hours: access.hours ?? 1 };
+    return access.emergency ? t("SECURITY_POSTURE.GUARD.REQUEST_EMERGENCY_ACCESS", values) : t("SECURITY_POSTURE.GUARD.REQUEST_ACCESS", values);
   }
+  if (request.summary) return request.summary;
+  return [operationLabel(request.operation), request.targetName ?? request.targetKey].filter(Boolean).join(": ");
 }
 
 export function sameUser(a?: string, b?: string): boolean {
