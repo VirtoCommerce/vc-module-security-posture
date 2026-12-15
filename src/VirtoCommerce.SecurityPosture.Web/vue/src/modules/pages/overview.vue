@@ -880,7 +880,10 @@ function followUpNeeds(d: HomeData, myWaitingRequests: number): Need[] {
 function temporaryOperatorsNeed(access: GuardAccessItem[]): Need | undefined {
   const temporary = access.filter((a) => !a.emergency);
   if (!temporary.length) return undefined;
-  const until = temporary.map((a) => a.until ?? "").filter(Boolean).sort()[0];
+  const until = temporary
+    .map((a) => a.until ?? "")
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b))[0];
   return {
     id: "guard-temporary",
     tone: "info",
