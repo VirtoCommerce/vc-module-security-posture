@@ -17,8 +17,12 @@ var updateExpected = args.Contains("--update-expected");
 var yaml = new DeserializerBuilder().Build();
 object? LoadYaml(string path) => Normalize(yaml.Deserialize<object>(File.ReadAllText(path)));
 
-// 1. Feed: verify signatures and hashes, and that the packaged pack equals the local one.
-Console.WriteLine(FeedVerifier.Verify(Path.Combine(rulesDir, "feeds", "virto-public"), Path.Combine(rulesDir, "packs")));
+// 1. Feed: verify signatures and hashes, and that the packaged pack equals the local one. The published feeds are built
+// and signed in VirtoCommerce/vc-security-advisories; a feed folder here is optional (for example one downloaded to check it).
+var feedDir = Path.Combine(rulesDir, "feeds", "virto-public");
+Console.WriteLine(Directory.Exists(feedDir)
+    ? FeedVerifier.Verify(feedDir, Path.Combine(rulesDir, "packs"))
+    : "Feed: no local feed in feeds/virto-public; the published feeds are built in vc-security-advisories (tools/build-feed.mjs).");
 
 // 2. Profile, packs, overrides.
 var profile = (Dictionary<string, object?>)LoadYaml(Path.Combine(rulesDir, "profiles", "vc-recommended-production.yaml"))!;

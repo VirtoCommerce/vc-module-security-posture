@@ -517,6 +517,8 @@ export interface GuardEmergencyResult {
   accessRevoked: number;
   requestsRejected: number;
   signedOut: number;
+  /** minutes an access token already given out keeps working; 0 = sessions ended at once */
+  accessTokensEndInMinutes?: number;
 }
 
 export interface GuardEventSearch {

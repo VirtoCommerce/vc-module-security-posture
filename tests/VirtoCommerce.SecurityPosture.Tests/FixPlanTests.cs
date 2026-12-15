@@ -146,14 +146,15 @@ public class FixPlanTests
     [Fact]
     public void AnOldCopyAModuleShips_IsNotSentToTheCopysOwnFix()
     {
-        // Cart ships Customer.Core 3.1028.0; the Customer advisory's fix (3.1029.3) is a Customer release, not a Cart one
+        // Cart ships Customer.Core 3.1028.0; the Customer advisory's fix (3.1029.3) is a Customer release, not a Cart one.
+        // Customer.Core isn't loaded yet (listed by deps.json), so Cart's copy may be the one that loads and counts
         var customer = new Advisory { Id = "VCSA-2026-0004|VirtoCommerce.CustomerModule.Core|3.1012.0|3.1029.3", PackageName = "VirtoCommerce.CustomerModule.Core", Introduced = "3.1012.0", Fixed = "3.1029.3", Severity = Severity.High };
         var facts = Facts("3.1107.0");
         facts["packages"] = new List<object>
         {
             new Dictionary<string, object>
             {
-                ["name"] = "VirtoCommerce.CustomerModule.Core", ["version"] = "3.1030.0", ["module"] = "VirtoCommerce.Customer", ["source"] = "loaded",
+                ["name"] = "VirtoCommerce.CustomerModule.Core", ["version"] = "3.1030.0", ["module"] = "VirtoCommerce.Customer", ["source"] = "deps",
                 ["otherVersions"] = new List<object> { new Dictionary<string, object> { ["version"] = "3.1028.0", ["module"] = "VirtoCommerce.Cart" } },
             },
         };

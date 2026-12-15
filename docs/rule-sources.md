@@ -8,7 +8,7 @@ A source is where the module gets rule packs (controls) or security advisories (
 |---|---|---|---|---|---|
 | `Builtin` | The pack `vc-best-practices` shipped inside the module | — | — | — | — |
 | `LocalFolder` | Packs and OSV advisories from a folder on the platform server | Folder path | — | — | — |
-| `Feed` | Packs and OSV advisories from a signed feed | `https://` URL or folder path | — | Trusted key id | — |
+| `Feed` | Packs and OSV advisories from a signed feed | `https://` URL or folder path | — | Trusted key id or fingerprint | SAS token (query string), optional |
 | `GitHubRepository` | Packs and OSV advisories listed in an `index.json` | `owner/repository` | Folder of `index.json` | Branch, tag or commit | Optional |
 | `GitHubAdvisories` | Advisories from the GitHub Advisory Database (NuGet) | — | — | — | Optional |
 | `Osv` | Advisories from OSV (NuGet ecosystem) | API base URL, default `https://api.osv.dev` | — | — | — |
@@ -50,7 +50,43 @@ A signed feed with the TUF role files `root.json`, `timestamp.json`, `snapshot.j
 3. checks that `snapshot.json` matches the hash in `timestamp.json` and `targets.json` matches the hash in `snapshot.json`;
 4. downloads each target and checks its SHA-256; `targets/packs/*` are rule packs, `targets/advisories/*` are OSV records.
 
-Any failure imports nothing. Set `ref` to the key id you trust; without it, any key the feed names is accepted. The feed must be re-signed before `timestamp.json` expires. `rules/tools/build-feed.mjs` builds a feed; see [rules/PUBLISHING.md](../rules/PUBLISHING.md).
+Any failure imports nothing. Set `ref` to the key you trust: its key id (16 hex characters) or its full fingerprint (SHA-256 of the public key PEM, 64 hex characters). The key id `root.json` names must be the start of the fingerprint of the key it carries, so a feed host can't put its own key under a trusted id. Without `ref`, any key the feed names is accepted. The feed must be re-signed before `timestamp.json` expires. Feeds are built with `tools/build-feed.mjs` in `VirtoCommerce/vc-security-advisories`; see [rules/PUBLISHING.md](../rules/PUBLISHING.md).
+
+**Token.** A feed's token is a SAS (Azure Blob Storage): it is sent as the query string of every request. Enter the query string (`sv=…&sig=…`, with or without `?`) or the whole SAS URL; a whole URL replaces the location's address. A SAS URL pasted into the location is split on save: the address stays in the location, the query string becomes the token. The token is stored encrypted (ASP.NET Core Data Protection), never returned by the API (only `hasToken`), and never written to the source status: an error says "the feed refused the token (403)", not the URL. The platform's HTTP client logs replace the query string with `*` (.NET 9 and later), unless `System.Net.Http.DisableUriRedaction` is turned on.
+
+### Virto's feeds
+
+Every installation has two system `Feed` sources. They can be turned off and edited (address, trusted key, token), but not deleted or changed to another kind.
+
+| Source | Id | Gives | Address | Token |
+|---|---|---|---|---|
+| **Virto Commerce rules (public)** | `virto-public` | Virto's rule packs (`vc-best-practices`, `vc-guard`), newer than the ones built into the module | `SecurityPosture:Feeds:PublicUrl`, default `https://security.virtocommerce.com/feeds/public/` | none |
+| **Virto Commerce security advisories (customers)** | `virto-private` | Virto security advisories (VCSA): which platform and module release fixes a vulnerability on each release line, and customer-only packs | `SecurityPosture:Feeds:PrivateUrl`, default `https://vcsecurityfeeds.blob.core.windows.net/private/` | the customer's SAS token |
+
+The private feed is off and shows **Needs a token** until a token is there. The SAS token is a secret; it is never kept in plain text, in platform settings or in a response of the API.
+
+**Recommended: a secret in the configuration.** Put the SAS token (the query string `sv=…&sig=…`, or the whole SAS URL) in `SecurityPosture:Feeds:PrivateSasToken` through a secret store, and restart. It turns the source on at start (unless a person has set the source up since) and wins over a token entered in the back office, so it is rotated in one place.
+
+| Where the platform runs | How |
+|---|---|
+| Any host, container, Kubernetes | Environment variable `SecurityPosture__Feeds__PrivateSasToken` from the secret store (Kubernetes `secretKeyRef`, Docker secret, CI/CD secret). The address, if not the default: `SecurityPosture__Feeds__PrivateUrl` |
+| Azure App Service | App setting `SecurityPosture__Feeds__PrivateSasToken` = `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/vc-private-feed-sas/)` (a Key Vault reference; the app's managed identity needs **Key Vault Secrets User**) |
+| Azure Key Vault as a configuration provider | Where the host adds `AddAzureKeyVault` to the configuration, a secret named `SecurityPosture--Feeds--PrivateSasToken` (`--` becomes `:`) |
+| Development | `dotnet user-secrets` or a local `appsettings.Development.json` that isn't committed |
+
+```bash
+az keyvault secret set --vault-name <vault> --name vc-private-feed-sas --value '<SAS from Virto Commerce>'
+az webapp config appsettings set -g <rg> -n <app> --settings \
+  "SecurityPosture__Feeds__PrivateSasToken=@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/vc-private-feed-sas/)"
+```
+
+**Or in the back office.** **Security › Rules › Sources › Virto Commerce security advisories (customers) › Enter token**, paste the token or the whole SAS URL, **Save and check**; entering it turns the source on. The field is write-only, like every source token: the value is encrypted with ASP.NET Core Data Protection (purpose `VirtoCommerce.SecurityPosture.RuleSourceToken`) before it is stored in the `RuleSources` table, the API returns only `hasToken`, and it is decrypted only to read the feed. On a multi-instance platform the Data Protection keys must be shared (they are in the platform's standard setup), or another instance can't decrypt it. A token from the configuration shows as saved too; its value is never returned.
+
+Without a token the private feed is never requested. When the token expires or is revoked, the check fails with "The feed refused the token (403 Forbidden)"; ask Virto Commerce for a new one.
+
+Both feeds are signed with Virto's key. `SecurityPosture:Feeds:TrustedKey` (the key id or fingerprint) is written into the `ref` of both sources on start; see [Configuration](configuration.md#configuration-keys). New pack versions from the public feed are staged for review like any other source unless `autoActivate` is turned on.
+
+Earlier builds had a `GitHubRepository` system source `virto-advisories` that read `VirtoCommerce/vc-security-advisories` on GitHub. That repository is private now: on start the module removes that source, moves its pack versions to `virto-public` (an active version stays active) and drops its advisories (the private feed brings them back).
 
 ### GitHubRepository
 
@@ -66,8 +102,6 @@ Paths in `index.json` are relative to `path`. Without a token the files are read
 |---|---|
 | Public | Not needed |
 | Private | A fine-grained personal access token with **Contents: Read-only** on that repository, or a classic token with `repo` |
-
-**Virto Commerce security advisories** is a system source of this kind on every installation: location `VirtoCommerce/vc-security-advisories`, ref `main`. It can be turned off (for example where GitHub isn't reachable and a mirror or the signed feed is used) but not deleted. See [Vulnerability scanning › Fixing](vulnerability-scanning.md#fixing).
 
 The module's own `rules/` folder has this layout: location `VirtoCommerce/vc-module-security-posture`, path `rules`, once that folder is on the branch you name in `ref`.
 
@@ -122,7 +156,7 @@ Versions are compared part by part (`2026.12.3` < `2027.01.1`, `1.2.0` < `1.10.0
 
 * **Check** (`POST /api/security-posture/sources/{id}/check`) reads the source now. The result is stored in `lastStatus`, `lastCheckedDate` and `lastCheckSucceeded`.
 * The job `SecurityPosture.FeedCheck` checks every enabled source except **Custom rules** on `SecurityPosture.Rules.FeedCheck.Cron` (hourly by default).
-* Errors are shown in the source status: a missing folder, a 404 with a hint about the branch and the token, 401/403 from GitHub, a broken feed signature.
+* Errors are shown in the source status: a missing folder, a 404 with a hint about the branch and the token, 401/403 from GitHub, a broken feed signature, a feed that refused its SAS token. The private Virto feed without a token isn't requested; its status says **Needs a token**.
 
 ## Deleting a source
 
@@ -132,12 +166,12 @@ Deleting a source removes its pack versions, **including the active ones**, and 
 
 The module works without internet access:
 
-1. **Rules.** The built-in pack needs nothing. For organization packs or newer Virto packs, use a `LocalFolder` source (a folder synced by your deployment) or a `Feed` source on an internal web server or folder. A mirrored feed keeps its signatures, so set `ref` to the trusted key id.
+1. **Rules.** The built-in pack needs nothing. For organization packs or newer Virto packs, use a `LocalFolder` source (a folder synced by your deployment) or a `Feed` source on an internal web server or folder. A mirrored feed keeps its signatures, so set `ref` to the trusted key id. Point `virto-public` and `virto-private` at the mirror (edit them, or set `SecurityPosture:Feeds:PublicUrl` and `PrivateUrl`), or turn them off.
 2. **Advisories.**
    * Put OSV JSON records in `<folder>/advisories/osv/` of a `LocalFolder` source; or include them in the feed.
    * Or point an `Osv` source at an internal OSV-compatible API.
    * Point a `Kev` source at a copy of the KEV JSON file on the server.
-3. **Turn off what can't connect.** `GitHubRepository` and `GitHubAdvisories` need `api.github.com`; don't add them, or turn them off.
+3. **Turn off what can't connect.** `GitHubRepository` and `GitHubAdvisories` need `api.github.com`, Virto's feeds their addresses; don't add them, or turn them off.
 4. **Endpoint probe.** It calls the installation itself; set `SecurityPosture:SelfUrl` if the listening address is not reachable from the process.
 
 Advisories from a local folder or a feed are added and updated; they are not removed when a file disappears. Delete and recreate the source to start over.

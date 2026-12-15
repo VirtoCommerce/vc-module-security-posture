@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using VirtoCommerce.Platform.Core.Caching;
@@ -206,12 +208,16 @@ internal sealed class GovernanceHarness : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    public GovernanceHarness()
+    public GovernanceHarness(IHttpClientFactory http = null, IConfiguration configuration = null)
     {
         var name = Guid.NewGuid().ToString("N");
         var services = new ServiceCollection();
         services.AddDbContext<SecurityPostureDbContext>(o => o.UseInMemoryDatabase(name));
-        services.AddTransient(_ => new SourceReader(null, null));
+        services.AddTransient(_ => new SourceReader(http, null));
+        if (configuration is not null)
+        {
+            services.AddSingleton(configuration);
+        }
         _provider = services.BuildServiceProvider();
         Db = new SecurityPostureDbContext(new DbContextOptionsBuilder<SecurityPostureDbContext>().UseInMemoryDatabase(name).Options);
     }

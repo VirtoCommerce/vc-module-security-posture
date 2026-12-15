@@ -50,10 +50,14 @@ export const severityOptions = () => SEVERITIES.map((s) => ({ value: s, label: s
 export const categoryOptions = () => CATEGORIES.map((c) => ({ value: c as string, label: CATEGORY_LABELS[c as string] ?? c }));
 
 /** A failed check counts only for an enabled source that was checked; the custom rules source has nothing to fetch. */
-export const sourceFailed = (s: RuleSource) => s.enabled && s.id !== "custom" && s.kind !== "Builtin" && s.lastCheckSucceeded === false && !!s.lastCheckedDate;
+export const sourceFailed = (s: RuleSource) => s.enabled && s.id !== "custom" && !(s.id === PRIVATE_FEED && !s.hasToken) && s.kind !== "Builtin" && s.lastCheckSucceeded === false && !!s.lastCheckedDate;
+
+/** Virto's private feed of security advisories: read with the customer's SAS token. */
+export const PRIVATE_FEED = "virto-private";
 
 // A source that was never checked isn't a failed one.
-export function sourceStatus(s: RuleSource): { label: string; variant: "info-dark" | "danger" | "success" | "info" } {
+export function sourceStatus(s: RuleSource): { label: string; variant: "info-dark" | "danger" | "success" | "info" | "warning" } {
+  if (s.id === PRIVATE_FEED && !s.hasToken) return { label: t("SECURITY_POSTURE.RULES.STATUS_NEEDS_TOKEN"), variant: "warning" };
   if (!s.enabled) return { label: t("SECURITY_POSTURE.RULES.STATUS_OFF"), variant: "info-dark" };
   if (s.id === "custom" || s.kind === "Builtin") return { label: t("SECURITY_POSTURE.RULES.STATUS_READY"), variant: "success" };
   if (!s.lastCheckedDate) return { label: t("SECURITY_POSTURE.RULES.STATUS_NOT_CHECKED"), variant: "info" };

@@ -189,8 +189,30 @@ public partial class PackageScanTests
         Assert.Equal("12.0.1 (VirtoCommerce.Legacy)", fail.Evidence["otherShippedVersions"]);
         Assert.Equal("13.0.1", fail.Evidence["fixedIn"]);
 
-        // the running version is fixed, but a module still ships a vulnerable copy: reported, as low
-        var shipped = Assert.Single(shippedOnly);
+        // the loaded version is fixed: the older copy a module ships is never used, so it isn't reported
+        Assert.Equal(CheckOutcome.Pass, Assert.Single(shippedOnly).Outcome);
+    }
+
+    [Fact]
+    public void ShippedCopies_CountOnlyWhileNothingLoadsThePackage()
+    {
+        var control = new Control { Id = "VC-SC-001" };
+        var advisory = new Advisory { Id = "GHSA-test", Summary = "Stack overflow", Severity = Severity.High, PackageName = "Newtonsoft.Json", Fixed = "13.0.1" };
+        var facts = new Dictionary<string, object>
+        {
+            ["packages"] = new List<object>
+            {
+                new Dictionary<string, object>
+                {
+                    // listed by the platform's deps.json but not loaded yet: the module's copy may be the one that loads
+                    ["name"] = "Newtonsoft.Json", ["version"] = "13.0.3", ["module"] = "platform", ["source"] = "deps",
+                    ["otherVersions"] = new List<object> { new Dictionary<string, object> { ["version"] = "12.0.1", ["module"] = "VirtoCommerce.Legacy" } },
+                },
+            },
+        };
+
+        var shipped = Assert.Single(AdvisoryMatcher.Match(control, facts, [advisory]));
+
         Assert.Equal(CheckOutcome.Fail, shipped.Outcome);
         Assert.Equal("shipped", shipped.Evidence["foundIn"]);
         Assert.Equal("VirtoCommerce.Legacy", shipped.Evidence["module"]);

@@ -13,7 +13,8 @@
     "crudMaxResultWindow": 10000,
     "refreshProbingFolderOnStart": false,
     "demoCredentialsSet": false,
-    "privateKeyPasswordIsDefault": false
+    "privateKeyPasswordIsDefault": false,
+    "tokenStorageValidation": true
   },
   "endpoints": {
     "docs": {

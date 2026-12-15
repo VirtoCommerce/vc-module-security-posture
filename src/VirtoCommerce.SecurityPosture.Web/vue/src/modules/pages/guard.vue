@@ -530,8 +530,10 @@ async function emergencyStop() {
   busy.value = "stop";
   try {
     const result = await api.guardEmergencyStop();
+    const minutes = result.accessTokensEndInMinutes ?? 0;
+    const sessions = minutes > 0 ? t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP_TOKENS", { minutes }) : t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP_TOKENS_NOW");
     notification.success(
-      t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP_DONE", { access: result.accessRevoked, requests: result.requestsRejected, users: result.signedOut }),
+      `${t("SECURITY_POSTURE.GUARD.EMERGENCY_STOP_DONE", { access: result.accessRevoked, requests: result.requestsRejected, users: result.signedOut })} ${sessions}`,
     );
     await load();
   } catch (error) {

@@ -6,10 +6,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
+using PlatformAuthorizationOptions = VirtoCommerce.Platform.Core.Security.AuthorizationOptions;
 
 namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
 
@@ -17,7 +19,8 @@ namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
 [Authorize]
 [Route("api/security-posture/guard")]
 public class SecurityGuardController(IGuardService guardService, UserManager<ApplicationUser> userManager,
-    IAuthorizationService authorizationService, ISetupStatusService setupStatus) : Controller
+    IAuthorizationService authorizationService, ISetupStatusService setupStatus, IUserSessionsService userSessions,
+    IOptions<PlatformAuthorizationOptions> authorizationOptions) : Controller
 {
     private const string CustomerUserType = "Customer";
     private const int MaxSearchTake = 200;
@@ -104,8 +107,10 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
     }
 
     /// <summary>
-    /// Revokes every access, rejects every access request and signs out every backoffice user but the caller (by
-    /// changing their security stamp). Customers are not signed out.
+    /// Revokes every access, rejects every access request and signs out every backoffice user but the caller: a new
+    /// security stamp ends browser sessions, and their tokens and authorizations are revoked, so a refresh token no
+    /// longer works. An access token already given out works until it expires unless the platform checks tokens
+    /// against the database (Authorization:EnablePersistentStorageTokenValidation). Customers are not signed out.
     /// </summary>
     [HttpPost("emergency")]
     [Authorize(Permissions.Manage)]
@@ -121,9 +126,12 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
             var user = await userManager.FindByNameAsync(userName);
             if (user is not null && (await userManager.UpdateSecurityStampAsync(user)).Succeeded)
             {
+                await userSessions.TerminateAllUserSessions(user.Id);
                 result.SignedOut++;
             }
         }
+        var options = authorizationOptions.Value;
+        result.AccessTokensEndInMinutes = options.EnablePersistentStorageTokenValidation ? 0 : (int)Math.Ceiling(options.AccessTokenLifeTime.TotalMinutes);
         return Ok(result);
     }
 

@@ -61,6 +61,8 @@ public class ConfigurationFactProvider(IConfiguration configuration) : IFactProv
             ["demoCredentialsSet"] = !string.IsNullOrEmpty(configuration["VirtoCommerce:DemoCredentials"]),
             ["privateKeyPasswordIsDefault"] = configuration["Auth:PrivateKeyPassword"] == "virto",
             ["redisConfigured"] = !string.IsNullOrEmpty(configuration.GetConnectionString("RedisConnectionString")),
+            // revoked tokens stop working at once only when the platform checks each token against the database
+            ["tokenStorageValidation"] = Bool("Authorization:EnablePersistentStorageTokenValidation", false),
         });
     }
 }

@@ -51,7 +51,7 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
                 ReadFolder(source.Location, content);
                 break;
             case RuleSourceKind.Feed:
-                await ReadFeedAsync(source, content, cancellationToken);
+                await ReadFeedAsync(source, token, content, cancellationToken);
                 break;
             case RuleSourceKind.GitHubRepository:
                 await ReadGitHubRepositoryAsync(source, token, content, cancellationToken);
@@ -96,30 +96,43 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
 
     // ---------- Signed feed (TUF roles, ECDSA P-256 detached signatures) ----------
 
-    private async Task ReadFeedAsync(RuleSource source, SourceContent content, CancellationToken cancellationToken)
+    // key id: the first 16 hex characters of the fingerprint (SHA-256 of the public key PEM)
+    private const int FeedKeyIdLength = 16;
+
+    /// <summary>
+    /// Reads a signed feed from a folder or over HTTP(S). A token is a SAS (Azure Blob Storage): it is sent as the query
+    /// string of every request, and never appears in a message, because a message ends up in the source's status.
+    /// </summary>
+    private async Task ReadFeedAsync(RuleSource source, string token, SourceContent content, CancellationToken cancellationToken)
     {
-        var rootBytes = await FeedFileAsync(source, "root.json", cancellationToken);
+        if (string.IsNullOrWhiteSpace(source.Location) && string.IsNullOrWhiteSpace(token))
+        {
+            throw new InvalidOperationException("The feed has no location.");
+        }
+        var address = VirtoFeeds.Address(source.Location, token);
+        using var client = VirtoFeeds.IsHttp(address.BaseUrl) ? Client(null) : null;
+        Task<byte[]> Read(string relative) => FeedFileAsync(client, address, relative, cancellationToken);
+
+        var rootBytes = await Read("root.json");
         var root = JsonDocument.Parse(rootBytes).RootElement.GetProperty("signed");
         var key = root.GetProperty("keys").EnumerateObject().First();
-        if (!string.IsNullOrEmpty(source.Ref) && !string.Equals(source.Ref, key.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException($"The feed is signed with key {key.Name}, not the trusted key {source.Ref}. Nothing was imported.");
-        }
+        var publicPem = key.Value.GetProperty("keyval").GetProperty("public").GetString();
+        VerifyFeedKey(source, key.Name, publicPem);
         using var ecdsa = ECDsa.Create();
-        ecdsa.ImportFromPem(key.Value.GetProperty("keyval").GetProperty("public").GetString());
+        ecdsa.ImportFromPem(publicPem);
 
         var files = new Dictionary<string, byte[]>();
         foreach (var name in FeedRoles)
         {
-            var bytes = name == "root.json" ? rootBytes : await FeedFileAsync(source, name, cancellationToken);
-            await VerifyFeedRoleAsync(source, ecdsa, name, bytes, cancellationToken);
+            var bytes = name == "root.json" ? rootBytes : await Read(name);
+            VerifyFeedRole(ecdsa, name, bytes, await Read(name + ".sig"));
             files[name] = bytes;
         }
         VerifyFeedChain(files);
 
         foreach (var target in JsonDocument.Parse(files["targets.json"]).RootElement.GetProperty("signed").GetProperty("targets").EnumerateObject())
         {
-            var bytes = await FeedFileAsync(source, "targets/" + target.Name, cancellationToken);
+            var bytes = await Read("targets/" + target.Name);
             if (Sha256Hex(bytes) != target.Value.GetProperty("hashes").GetProperty("sha256").GetString())
             {
                 throw new InvalidOperationException($"{target.Name} doesn't match its signed hash. Nothing was imported.");
@@ -128,19 +141,71 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
         }
     }
 
-    private async Task<byte[]> FeedFileAsync(RuleSource source, string relative, CancellationToken cancellationToken)
+    /// <summary>
+    /// The key root.json names must be the key it carries (its id is the start of the key's fingerprint), and, when the
+    /// source trusts a key (Ref: a key id or a full fingerprint), that key: a feed host can't swap in its own key.
+    /// </summary>
+    internal static void VerifyFeedKey(RuleSource source, string keyId, string publicPem)
     {
-        if (source.Location.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        var fingerprint = Sha256Hex(Encoding.UTF8.GetBytes(publicPem ?? string.Empty));
+        if (!string.Equals(keyId, fingerprint[..FeedKeyIdLength], StringComparison.OrdinalIgnoreCase))
         {
-            using var client = Client(null);
-            return await client.GetByteArrayAsync(source.Location.TrimEnd('/') + "/" + relative, cancellationToken);
+            throw new InvalidOperationException($"root.json names key {keyId}, but the public key it carries is {fingerprint[..FeedKeyIdLength]}. Nothing was imported.");
         }
-        return await File.ReadAllBytesAsync(Path.Combine(source.Location, relative.Replace('/', Path.DirectorySeparatorChar)), cancellationToken);
+        var trusted = source.Ref?.Trim();
+        if (!string.IsNullOrEmpty(trusted)
+            && (trusted.Length < FeedKeyIdLength || !fingerprint.StartsWith(trusted, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException($"The feed is signed with key {keyId}, not the trusted key {trusted}. Nothing was imported.");
+        }
     }
 
-    private async Task VerifyFeedRoleAsync(RuleSource source, ECDsa ecdsa, string name, byte[] bytes, CancellationToken cancellationToken)
+    private static async Task<byte[]> FeedFileAsync(HttpClient client, (string BaseUrl, string Query) address, string relative, CancellationToken cancellationToken)
     {
-        var signature = Convert.FromBase64String(Encoding.UTF8.GetString(await FeedFileAsync(source, name + ".sig", cancellationToken)).Trim());
+        if (client is null)
+        {
+            return await File.ReadAllBytesAsync(Path.Combine(address.BaseUrl, relative.Replace('/', Path.DirectorySeparatorChar)), cancellationToken);
+        }
+        var url = address.BaseUrl + "/" + relative + (address.Query is null ? string.Empty : "?" + address.Query);
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.GetAsync(url, HttpCompletionOption.ResponseContentRead, cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            // the handler's message names the host, never the query string
+            throw new InvalidOperationException($"{relative} couldn't be read from {new Uri(address.BaseUrl).Host}: {ex.Message}", ex);
+        }
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(FeedHttpError(relative, response.StatusCode, address.Query is not null));
+            }
+            return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        }
+    }
+
+    internal static string FeedHttpError(string relative, HttpStatusCode status, bool withToken)
+    {
+        var code = $"{(int)status} {status}";
+        return status switch
+        {
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden when withToken =>
+                $"The feed refused the token ({code}): it is wrong, expired or revoked. Ask Virto Commerce for a new SAS token.",
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.Conflict when !withToken =>
+                $"The feed needs a token ({code}). Enter the SAS token in the source.",
+            HttpStatusCode.NotFound when !withToken =>
+                $"{relative} was not found ({code}). Check the address; a private feed also needs its SAS token.",
+            HttpStatusCode.NotFound => $"{relative} was not found ({code}). Check the address.",
+            _ => $"{relative} couldn't be read: the feed answered {code}.",
+        };
+    }
+
+    private static void VerifyFeedRole(ECDsa ecdsa, string name, byte[] bytes, byte[] signatureFile)
+    {
+        var signature = Convert.FromBase64String(Encoding.UTF8.GetString(signatureFile).Trim());
         if (!ecdsa.VerifyData(bytes, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
         {
             throw new InvalidOperationException($"The signature of {name} is not valid. Nothing was imported.");

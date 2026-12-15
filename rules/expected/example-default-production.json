@@ -16,6 +16,7 @@
   "VC-IAM-008 installation Fail",
   "VC-IAM-009 installation Fail",
   "VC-SES-001 installation Fail",
+  "VC-SES-002 installation Fail",
   "VC-API-001 key-erp Fail",
   "VC-API-001 key-pim Pass",
   "VC-API-001 key-old Fail",

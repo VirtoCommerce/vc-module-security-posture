@@ -1,5 +1,5 @@
 {
-  "$comment": "Rule sources of one installation. Until hosting is decided every source points to a local folder or file; the module reads file: and https: locations the same way.",
+  "$comment": "Rule sources of one installation. Virto's feeds are hosted in Azure Blob Storage (the addresses are placeholders until the hosting is set up); the examples below them point to local files of this folder.",
   "sources": [
     {
       "id": "builtin",
@@ -12,23 +12,24 @@
     {
       "id": "virto-public",
       "kind": "feed",
-      "location": "file:./feeds/virto-public/",
-      "futureLocation": "https://<to be decided>/security-posture/feed/",
-      "trust": { "root": "feeds/virto-public/root.json" },
+      "location": "https://security.virtocommerce.com/feeds/public/",
+      "config": "SecurityPosture:Feeds:PublicUrl",
+      "trust": { "keyId": "SecurityPosture:Feeds:TrustedKey" },
       "schedule": "PT1H",
-      "activation": { "advisories": "automatic", "rules": "approval" },
-      "priority": 90
+      "activation": { "rules": "approval" },
+      "priority": 250
     },
     {
       "id": "virto-private",
       "kind": "feed",
-      "location": "file:./feeds/virto-private/",
-      "credentials": { "type": "licenseToken", "setting": "SecurityPosture.Feeds.VirtoPrivate.Token" },
-      "trust": { "root": "feeds/virto-private/root.json" },
+      "location": "https://vcsecurityfeeds.blob.core.windows.net/private/",
+      "config": "SecurityPosture:Feeds:PrivateUrl",
+      "credentials": { "type": "sasToken", "entered": "Security > Rules > Sources", "config": "SecurityPosture:Feeds:PrivateSasToken" },
+      "trust": { "keyId": "SecurityPosture:Feeds:TrustedKey" },
       "schedule": "PT1H",
       "activation": { "advisories": "automatic", "rules": "approval" },
-      "priority": 80,
-      "enabled": false
+      "priority": 260,
+      "enabled": "when a token is present"
     },
     {
       "id": "osv",

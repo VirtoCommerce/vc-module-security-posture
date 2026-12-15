@@ -24,8 +24,9 @@
               option-value="value"
               option-label="label"
               :clearable="false"
+              :disabled="editing.isSystem"
             />
-            <VcHint>{{ KIND_HINTS[editing.kind] }}</VcHint>
+            <VcHint>{{ editing.id === PRIVATE_FEED ? t("SECURITY_POSTURE.RULES.HINT_VIRTO_PRIVATE") : KIND_HINTS[editing.kind] }}</VcHint>
             <VcInput
               v-model="editing.name"
               :label="t('SECURITY_POSTURE.RULES.NAME')"
@@ -61,6 +62,13 @@
               type="password"
               :label="editing.hasToken ? t('SECURITY_POSTURE.RULES.TOKEN_SAVED') : t('SECURITY_POSTURE.RULES.TOKEN_OPTIONAL')"
               placeholder="github_pat_…"
+            />
+            <VcInput
+              v-if="editing.kind === 'Feed'"
+              v-model="tokenInput"
+              type="password"
+              :label="editing.hasToken ? t('SECURITY_POSTURE.RULES.TOKEN_SAVED') : t('SECURITY_POSTURE.RULES.SAS_TOKEN')"
+              placeholder="sv=…&amp;sig=…"
             />
             <VcSwitch
               v-model="editing.autoActivate"
@@ -113,6 +121,7 @@
               <VcStatus :variant="sourceStatus(s).variant">{{ sourceStatus(s).label }}</VcStatus>
             </div>
             <p v-if="s.id === 'custom'">{{ t("SECURITY_POSTURE.RULES.CUSTOM_SOURCE_NOTE_BLADE") }}</p>
+            <p v-else-if="s.id === PRIVATE_FEED && !s.hasToken">{{ t("SECURITY_POSTURE.RULES.HINT_VIRTO_PRIVATE") }}</p>
             <p
               v-else
               class="sp-source__meta"
@@ -143,11 +152,11 @@
                 >{{ t("SECURITY_POSTURE.RULES.CHECK_NOW") }}</VcButton
               >
               <VcButton
-                v-if="!s.isSystem"
+                v-if="!s.isSystem || s.kind === 'Feed'"
                 size="sm"
-                variant="ghost"
+                :variant="s.id === PRIVATE_FEED && !s.hasToken ? 'primary' : 'ghost'"
                 @click="edit(s)"
-                >{{ t("SECURITY_POSTURE.RULES.EDIT") }}</VcButton
+                >{{ s.id === PRIVATE_FEED && !s.hasToken ? t("SECURITY_POSTURE.RULES.ENTER_TOKEN") : t("SECURITY_POSTURE.RULES.EDIT") }}</VcButton
               >
               <VcButton
                 v-if="!s.isSystem"
@@ -173,7 +182,7 @@ import { api, type RuleSource } from "../api";
 import { relative } from "../format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
-import { sourceKinds, sourceStatus } from "../rule-options";
+import { PRIVATE_FEED, sourceKinds, sourceStatus } from "../rule-options";
 
 defineBlade({ url: "/security-rule-sources", name: "SecurityPostureRuleSources", permissions: ["security-posture:read"] });
 

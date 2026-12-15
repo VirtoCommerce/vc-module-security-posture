@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.11
+  version: 2026.12.12
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -312,6 +312,23 @@ controls:
     remediation:
       kind: hosting
       guidance: Set Authorization__CookieExpireTimeSpan=00:15:00.
+
+  - id: VC-SES-002
+    title: "Ended sessions stop working at once"
+    problem: "An ended session keeps working until its access token expires"
+    description: "When a session is ended, for example by Security Guard's emergency stop or by signing someone out, browser sessions and refresh tokens stop at once. An access token already given out keeps working until it expires, by default up to 30 minutes, unless the platform checks every token against the database."
+    category: SessionsTokens
+    severity: medium
+    impact: none
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.2.8" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: configuration.tokenStorageValidation
+    remediation:
+      kind: hosting
+      guidance: "Set Authorization__EnablePersistentStorageTokenValidation=true. The platform then checks each token in the database, so an ended session or an emergency stop takes effect on the next request."
 
   # API and integrations
   - id: VC-API-001

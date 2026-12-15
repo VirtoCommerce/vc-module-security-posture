@@ -75,6 +75,8 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         }
     }
 
+    public const string NoActiveRules = "No rule is active yet, so nothing was checked. The scan runs again once the rule packs are loaded.";
+
     private async Task<Assessment> RunInternalAsync(string trigger, string triggerKey, string userName, CancellationToken cancellationToken)
     {
         var scenarioId = await emulator.GetActiveScenarioIdAsync() ?? string.Empty;
@@ -102,6 +104,12 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
             var facts = await factCollector.CollectAsync(scenarioId, cancellationToken);
             assessment.FactsHash = factCollector.Hash(facts);
             var controls = await controlRegistry.GetActiveControlsAsync();
+            if (controls.Count == 0)
+            {
+                // right after the first start the rule packs may not be loaded yet: such a run checks nothing, and a
+                // score of 100 would become the baseline the next scans are compared with
+                throw new InvalidOperationException(NoActiveRules);
+            }
             var context = new EvaluationContext(
                 profile,
                 facts,
@@ -757,7 +765,8 @@ public static class AdvisoryMatcher
         var installation = new Installation(facts, all);
         foreach (var installed in all)
         {
-            var failure = MatchRunningVersion(control, installed, advisories, installation) ?? MatchShippedCopies(control, installed, advisories, installation);
+            var failure = MatchRunningVersion(control, installed, advisories, installation)
+                ?? (IsLoaded(installed) ? null : MatchShippedCopies(control, installed, advisories, installation));
             if (failure is not null)
             {
                 results.Add(failure);
@@ -833,7 +842,14 @@ public static class AdvisoryMatcher
             string.Join("; ", hits.Select(h => $"{Advisory.DisplayId(h.Id)}: {h.Summary} (fixed in {h.Fixed ?? "no fixed version"})")) + " " + plan.Sentence, plan);
     }
 
-    /// <summary>A vulnerable copy that a module ships but doesn't run: low, it only runs if the load order changes.</summary>
+    /// <summary>
+    /// The package runs in the process: the platform or a module brought a version that is loaded, so older copies other
+    /// modules ship are never used and aren't reported. Only for a package that isn't loaded yet the shipped copies count.
+    /// </summary>
+    private static bool IsLoaded(InstalledPackage installed) =>
+        string.Equals(installed.Source, "loaded", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A vulnerable copy that a module ships but nothing loads yet: low, it runs only if the load order changes.</summary>
     private static CheckResult MatchShippedCopies(Control control, InstalledPackage installed, IList<Advisory> advisories, Installation installation)
     {
         var name = installed.PackageName;

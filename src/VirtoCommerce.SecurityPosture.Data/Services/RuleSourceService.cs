@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Events;
@@ -34,12 +35,10 @@ public class RuleSourceService(
     public const string CustomSourceId = "custom";
     public const string OsvSourceId = "osv";
     public const string KevSourceId = "cisa-kev";
-    /// <summary>Virto Commerce's own advisories (VCSA) and public rule packs, published on GitHub.</summary>
-    public const string VirtoAdvisoriesSourceId = "virto-advisories";
-    public const string VirtoAdvisoriesRepository = "VirtoCommerce/vc-security-advisories";
     public const string CustomPackId = "custom-rules";
     private const string ProtectorPurpose = "VirtoCommerce.SecurityPosture.RuleSourceToken";
     private const string SystemActor = "Security Posture";
+    public const string NeedsTokenStatus = "Needs a token: enter the SAS token Virto Commerce gave you (Edit), or set SecurityPosture:Feeds:PrivateSasToken.";
     // owner/repository
     private const int GitHubLocationParts = 2;
     // default priorities of the system sources: a higher one wins when two sources define the same control
@@ -47,7 +46,8 @@ public class RuleSourceService(
     private const int CustomPriority = 200;
     private const int OsvPriority = 300;
     private const int KevPriority = 310;
-    private const int VirtoAdvisoriesPriority = 250;
+    private const int VirtoPublicPriority = 250;
+    private const int VirtoPrivatePriority = 260;
     // the length of the LastStatus column
     private const int MaxStatusLength = 2000;
     private const int MaxPackVersionsListed = 200;
@@ -61,10 +61,18 @@ public class RuleSourceService(
 
     private IDataProtector Protector => dataProtection.CreateProtector(ProtectorPurpose);
 
+    private IConfiguration Configuration => services.GetService<IConfiguration>();
+
     public async Task<IList<RuleSource>> GetSourcesAsync()
     {
         var items = await db.RuleSources.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Name).ToListAsync();
-        return items.Select(x => x.ToModel()).ToList();
+        var models = items.Select(x => x.ToModel()).ToList();
+        // a SAS token from the configuration counts as the private feed's token; its value is never returned
+        foreach (var model in models.Where(x => x.Id == VirtoFeeds.PrivateSourceId && !x.HasToken))
+        {
+            model.HasToken = VirtoFeeds.PrivateSasToken(Configuration) is not null;
+        }
+        return models;
     }
 
     public async Task<RuleSource> SaveSourceAsync(RuleSource source, string actor)
@@ -80,7 +88,17 @@ public class RuleSourceService(
         {
             throw new InvalidOperationException("The built-in source can't be changed.");
         }
+        else if (entity.IsSystem && entity.Kind != source.Kind.ToString())
+        {
+            throw new InvalidOperationException("A system source keeps its kind.");
+        }
+        // Virto's private feed is turned on by entering the customer's SAS token, without a second step
+        var hadToken = entity.ProtectedToken is not null;
         ApplySource(entity, source, actor);
+        if (entity.Id == VirtoFeeds.PrivateSourceId && !hadToken && entity.ProtectedToken is not null)
+        {
+            entity.Enabled = true;
+        }
         await db.SaveChangesAsync();
         return entity.ToModel();
     }
@@ -105,15 +123,25 @@ public class RuleSourceService(
     {
         entity.Name = source.Name.Trim();
         entity.Kind = source.Kind.ToString();
-        entity.Location = source.Location?.Trim();
+        var location = source.Location?.Trim();
+        var token = source.Token?.Trim();
+        // A SAS URL pasted as a feed's location: the query string is the credential, so it is kept with the token,
+        // encrypted, and the location keeps only the address (locations are returned by the API and shown).
+        if (source.Kind == RuleSourceKind.Feed && VirtoFeeds.IsHttp(location) && location.Contains('?'))
+        {
+            var (url, query) = VirtoFeeds.SplitQuery(location);
+            location = url;
+            token = string.IsNullOrEmpty(token) ? query : token;
+        }
+        entity.Location = location;
         entity.Path = source.Path?.Trim();
         entity.Ref = string.IsNullOrWhiteSpace(source.Ref) ? null : source.Ref.Trim();
         entity.Enabled = source.Enabled;
         entity.AutoActivate = source.AutoActivate;
         entity.Priority = source.Priority;
-        if (source.Token is not null)
+        if (token is not null)
         {
-            entity.ProtectedToken = source.Token.Length == 0 ? null : Protector.Protect(source.Token);
+            entity.ProtectedToken = token.Length == 0 ? null : Protector.Protect(token);
         }
         entity.ModifiedBy = actor;
         entity.ModifiedDate = clock.UtcNow;
@@ -156,19 +184,7 @@ public class RuleSourceService(
             });
             await db.SaveChangesAsync();
         }
-        // Virto's advisories say which platform and module release fixes a vulnerability on each release line. A system
-        // source, added on every installation (new and upgraded); it can be turned off, for example where GitHub isn't
-        // reachable and a mirror is used instead, but not deleted, so it doesn't come back after a deletion.
-        if (!await db.RuleSources.AnyAsync(x => x.Id == VirtoAdvisoriesSourceId))
-        {
-            db.RuleSources.Add(new RuleSourceEntity
-            {
-                Id = VirtoAdvisoriesSourceId, Name = "Virto Commerce security advisories", Kind = nameof(RuleSourceKind.GitHubRepository),
-                Location = VirtoAdvisoriesRepository, Ref = "main", Enabled = true, IsSystem = true, Priority = VirtoAdvisoriesPriority,
-                CreatedBy = SystemActor, CreatedDate = clock.UtcNow,
-            });
-            await db.SaveChangesAsync();
-        }
+        await EnsureVirtoFeedsAsync();
         // Vulnerability data for VC-SC-001: without an advisory source the check passes on nothing. Added once, on the first
         // start of a new installation (no assessment yet), so a source an administrator deleted doesn't come back;
         // air-gapped installs disable them and use a local mirror instead.
@@ -193,6 +209,81 @@ public class RuleSourceService(
         await CheckAsync(BuiltinSourceId);
     }
 
+    /// <summary>
+    /// Virto's two signed feeds, system sources on every installation (new and upgraded): they can be turned off, for
+    /// example where a mirror is used instead, but not deleted, so they don't come back after a deletion. The public feed
+    /// brings Virto's rule packs; the private one Virto's security advisories (which release of each line fixes a
+    /// vulnerability), for customers with a SAS token: it stays off until a token is entered or configured.
+    /// </summary>
+    private async Task EnsureVirtoFeedsAsync()
+    {
+        var configuration = Configuration;
+        var trustedKey = VirtoFeeds.TrustedKey(configuration);
+        await EnsureVirtoFeedAsync(VirtoFeeds.PublicSourceId, VirtoFeeds.PublicSourceName, VirtoFeeds.PublicUrl(configuration), VirtoFeeds.DefaultPublicUrl,
+            trustedKey, enabled: true, VirtoPublicPriority);
+        var privateToken = VirtoFeeds.PrivateSasToken(configuration);
+        var privateFeed = await EnsureVirtoFeedAsync(VirtoFeeds.PrivateSourceId, VirtoFeeds.PrivateSourceName, VirtoFeeds.PrivateUrl(configuration),
+            VirtoFeeds.DefaultPrivateUrl, trustedKey, enabled: privateToken is not null, VirtoPrivatePriority);
+        // a token added to the configuration later turns the feed on, unless a person has set the source up since
+        if (privateToken is not null && !privateFeed.Enabled && privateFeed.ConfiguredBy is null)
+        {
+            privateFeed.Enabled = true;
+        }
+        await RetireLegacyAdvisoriesSourceAsync();
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Adds the feed; on an existing row only what the configuration sets is applied, so an edited location stays.</summary>
+    private async Task<RuleSourceEntity> EnsureVirtoFeedAsync(string id, string name, string configuredUrl, string defaultUrl, string trustedKey, bool enabled, int priority)
+    {
+        var entity = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == id);
+        if (entity is null)
+        {
+            entity = new RuleSourceEntity
+            {
+                Id = id, Name = name, Kind = nameof(RuleSourceKind.Feed), Location = configuredUrl ?? defaultUrl, Ref = trustedKey, Enabled = enabled,
+                IsSystem = true, Priority = priority, CreatedBy = SystemActor, CreatedDate = clock.UtcNow,
+            };
+            db.RuleSources.Add(entity);
+        }
+        else
+        {
+            entity.Location = configuredUrl ?? entity.Location;
+            entity.Ref = trustedKey ?? entity.Ref;
+        }
+        await db.SaveChangesAsync();
+        return entity;
+    }
+
+    /// <summary>
+    /// The GitHub repository source of earlier builds: its pack versions move to the public feed (the same packs, so an
+    /// active version stays active), its advisories go (the private feed brings them back), and the row is removed.
+    /// </summary>
+    private async Task RetireLegacyAdvisoriesSourceAsync()
+    {
+        var legacy = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == VirtoFeeds.LegacyAdvisoriesSourceId);
+        if (legacy is null)
+        {
+            return;
+        }
+        var versions = await db.RulePackVersions.Where(x => x.SourceId == VirtoFeeds.LegacyAdvisoriesSourceId).ToListAsync();
+        foreach (var version in versions)
+        {
+            var duplicate = await db.RulePackVersions.AnyAsync(x => x.SourceId == VirtoFeeds.PublicSourceId && x.PackId == version.PackId && x.Version == version.Version);
+            if (duplicate)
+            {
+                db.RulePackVersions.Remove(version);
+                continue;
+            }
+            version.SourceId = VirtoFeeds.PublicSourceId;
+            version.SourceName = VirtoFeeds.PublicSourceName;
+        }
+        db.Advisories.RemoveRange(await db.Advisories.Where(x => x.SourceId == VirtoFeeds.LegacyAdvisoriesSourceId).ToListAsync());
+        db.RuleSources.Remove(legacy);
+        await db.SaveChangesAsync();
+        controlRegistry.Invalidate();
+    }
+
     public async Task CheckAllAsync(CancellationToken cancellationToken = default)
     {
         foreach (var id in await db.RuleSources.AsNoTracking().Where(x => x.Enabled && x.Id != CustomSourceId).Select(x => x.Id).ToListAsync(cancellationToken))
@@ -206,7 +297,22 @@ public class RuleSourceService(
         var entity = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == sourceId, cancellationToken) ?? throw new InvalidOperationException("Source not found.");
         var source = entity.ToModel();
         var token = string.IsNullOrEmpty(entity.ProtectedToken) ? null : Protector.Unprotect(entity.ProtectedToken);
+        // Virto's private feed: the SAS from configuration (a secret store: environment variable, Key Vault) wins over
+        // a token entered in the source, so the hosting team rotates it in one place
+        if (source.Id == VirtoFeeds.PrivateSourceId)
+        {
+            token = VirtoFeeds.PrivateSasToken(Configuration) ?? token;
+        }
         var messages = new List<string>();
+        // Virto's private feed isn't read without the customer's SAS token: the request would only be refused
+        if (token is null && source.Id == VirtoFeeds.PrivateSourceId)
+        {
+            entity.LastCheckSucceeded = false;
+            entity.LastCheckedDate = clock.UtcNow;
+            entity.LastStatus = NeedsTokenStatus;
+            await db.SaveChangesAsync(cancellationToken);
+            return entity.ToModel();
+        }
         if (source.AutoActivate && !AutoActivationApplies(source))
         {
             messages.Add("Auto-activation applies to signed feeds only; new versions from this source are staged for review.");
