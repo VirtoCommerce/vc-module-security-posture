@@ -67,13 +67,21 @@ public class RuleSourceService(
     public async Task<IList<RuleSource>> GetSourcesAsync()
     {
         var items = await db.RuleSources.AsNoTracking().OrderByDescending(x => x.Priority).ThenBy(x => x.Name).ToListAsync();
-        var models = items.Select(x => x.ToModel()).ToList();
-        // a SAS token from the configuration counts as the private feed's token; its value is never returned
-        foreach (var model in models.Where(x => x.Id == VirtoFeeds.PrivateSourceId && !x.HasToken))
+        return items.Select(ToModel).ToList();
+    }
+
+    /// <summary>
+    /// The source as the API returns it. A SAS token from the configuration counts as the private feed's token, so
+    /// every answer (list, save, check) says the same; the token's value is never returned.
+    /// </summary>
+    private RuleSource ToModel(RuleSourceEntity entity)
+    {
+        var model = entity.ToModel();
+        if (model.Id == VirtoFeeds.PrivateSourceId && !model.HasToken)
         {
             model.HasToken = VirtoFeeds.PrivateSasToken(Configuration) is not null;
         }
-        return models;
+        return model;
     }
 
     public async Task<RuleSource> SaveSourceAsync(RuleSource source, string actor)
@@ -101,7 +109,7 @@ public class RuleSourceService(
             entity.Enabled = true;
         }
         await db.SaveChangesAsync();
-        return entity.ToModel();
+        return ToModel(entity);
     }
 
     private static void ValidateSource(RuleSource source)
@@ -319,7 +327,7 @@ public class RuleSourceService(
             entity.LastCheckedDate = clock.UtcNow;
             entity.LastStatus = token is null ? NeedsTokenStatus : NeedsAddressStatus;
             await db.SaveChangesAsync(cancellationToken);
-            return entity.ToModel();
+            return ToModel(entity);
         }
         if (source.AutoActivate && !AutoActivationApplies(source))
         {
@@ -342,7 +350,19 @@ public class RuleSourceService(
         var status = string.Join(" ", messages.Where(m => !string.IsNullOrEmpty(m)));
         entity.LastStatus = status.Length > MaxStatusLength ? status[..MaxStatusLength] : status;
         await db.SaveChangesAsync(cancellationToken);
-        return entity.ToModel();
+        return ToModel(entity);
+    }
+
+    /// <summary>
+    /// "16 advisories (60 affected versions)." A record is stored once per affected package and version range
+    /// (a Virto advisory has one per release line), so the advisories are counted by their own id.
+    /// </summary>
+    public static string AdvisoriesStatus(IList<Advisory> advisories)
+    {
+        var records = advisories.Select(x => Advisory.DisplayId(x.Id)).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        return records == advisories.Count
+            ? $"{records} advisories."
+            : $"{records} advisories ({advisories.Count} affected versions).";
     }
 
     private async Task ApplyContentAsync(RuleSource source, SourceContent content, List<string> messages, CancellationToken cancellationToken)
@@ -357,7 +377,7 @@ public class RuleSourceService(
         await UpsertAdvisoriesAsync(source.Id, content.Advisories, replace: true);
         if (content.Advisories.Count > 0 || isAdvisorySource)
         {
-            messages.Add($"{content.Advisories.Count} advisories.");
+            messages.Add(AdvisoriesStatus(content.Advisories));
         }
         if (content.ExploitedCves.Count > 0)
         {

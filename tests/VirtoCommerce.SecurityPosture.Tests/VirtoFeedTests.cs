@@ -232,6 +232,25 @@ public class VirtoFeedTests
         Assert.All(feed.Requested, url => Assert.EndsWith("?" + Sas, url));
         Assert.True(listed.HasToken);
         Assert.Null(listed.Token);
+        // the check's own answer says the same as the list
+        Assert.True(checkedSource.HasToken);
+        Assert.Null(checkedSource.Token);
+    }
+
+    [Fact]
+    public void TheStatus_CountsAdvisoriesByTheirId_NotByAffectedVersion()
+    {
+        static VirtoCommerce.SecurityPosture.Core.Models.Advisory Entry(string id) => new() { Id = id };
+        var perLine = new List<VirtoCommerce.SecurityPosture.Core.Models.Advisory>
+        {
+            Entry("VCSA-2026-0013|VirtoCommerce.AssetsModule.Core|3.1011.0|3.1014.0"),
+            Entry("VCSA-2026-0013|VirtoCommerce.AssetsModule.Core|3.1039.0|3.1039.20"),
+            Entry("VCSA-2026-0014|VirtoCommerce.Platform.Core|3.1076.0|3.1076.20"),
+        };
+
+        Assert.Equal("2 advisories (3 affected versions).", RuleSourceService.AdvisoriesStatus(perLine));
+        Assert.Equal("1 advisories.", RuleSourceService.AdvisoriesStatus([Entry("GHSA-xxxx-yyyy-zzzz")]));
+        Assert.Equal("0 advisories.", RuleSourceService.AdvisoriesStatus([]));
     }
 
     [Fact]
