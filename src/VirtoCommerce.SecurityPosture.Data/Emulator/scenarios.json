@@ -7,7 +7,7 @@
     "tasks": ["T1", "T2", "T10"],
     "facts": {
       "installation": { "environment": "Production", "allowedHosts": "*" },
-      "configuration": { "swaggerEnabled": true, "graphQLPlaygroundEnabled": true, "crudMaxResultWindow": 2147483647, "refreshProbingFolderOnStart": true },
+      "configuration": { "swaggerEnabled": true, "graphQLPlaygroundEnabled": true, "crudMaxResultWindow": 2147483647, "graphQLComplexityValidationEnabled": false, "graphQLMaxDepth": 0, "graphQLMaxComplexity": 0, "refreshProbingFolderOnStart": true },
       "endpoints": { "docs": { "status": 200, "probed": true } },
       "identity": {
         "passwordLoginEnabled": true,
@@ -34,7 +34,7 @@
     "tasks": ["T1", "T6", "T3", "T4"],
     "baseline": {
       "installation": { "environment": "Production", "allowedHosts": "admin.northwind.example;api.northwind.example" },
-      "configuration": { "swaggerEnabled": false, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "refreshProbingFolderOnStart": false },
+      "configuration": { "swaggerEnabled": false, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "graphQLComplexityValidationEnabled": true, "graphQLMaxDepth": 15, "graphQLMaxComplexity": 1000000, "refreshProbingFolderOnStart": false },
       "endpoints": { "docs": { "status": 404, "probed": true } },
       "identity": {
         "passwordLoginEnabled": true,
@@ -51,7 +51,7 @@
     },
     "facts": {
       "installation": { "environment": "Production", "allowedHosts": "admin.northwind.example;api.northwind.example" },
-      "configuration": { "swaggerEnabled": true, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "refreshProbingFolderOnStart": false },
+      "configuration": { "swaggerEnabled": true, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "graphQLComplexityValidationEnabled": true, "graphQLMaxDepth": 15, "graphQLMaxComplexity": 1000000, "refreshProbingFolderOnStart": false },
       "endpoints": { "docs": { "status": 200, "probed": true } },
       "identity": {
         "passwordLoginEnabled": true,
@@ -178,7 +178,7 @@
     "tasks": ["T8", "T10"],
     "facts": {
       "installation": { "environment": "Production", "allowedHosts": "admin.northwind.example" },
-      "configuration": { "swaggerEnabled": false, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "refreshProbingFolderOnStart": false },
+      "configuration": { "swaggerEnabled": false, "graphQLPlaygroundEnabled": false, "crudMaxResultWindow": 10000, "graphQLComplexityValidationEnabled": true, "graphQLMaxDepth": 15, "graphQLMaxComplexity": 1000000, "refreshProbingFolderOnStart": false },
       "endpoints": { "docs": { "status": 404, "probed": true } },
       "identity": {
         "passwordLoginEnabled": true,

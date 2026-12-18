@@ -56,6 +56,10 @@ public class ConfigurationFactProvider(IConfiguration configuration) : IFactProv
             ["swaggerEnabled"] = Bool("VirtoCommerce:Swagger:Enable", true),
             ["graphQLPlaygroundEnabled"] = Bool("VirtoCommerce:GraphQLPlayground:Enable", true),
             ["crudMaxResultWindow"] = Long("Crud:MaxResultWindow", int.MaxValue),
+            // xAPI query limits; 0 means no limit
+            ["graphQLComplexityValidationEnabled"] = Bool("VirtoCommerce:GraphQLComplexityValidation:Enable", false),
+            ["graphQLMaxDepth"] = Long("VirtoCommerce:GraphQLComplexityValidation:MaxDepth", 0),
+            ["graphQLMaxComplexity"] = Long("VirtoCommerce:GraphQLComplexityValidation:MaxComplexity", 0),
             ["refreshProbingFolderOnStart"] = Bool("VirtoCommerce:RefreshProbingFolderOnStart", true),
             ["allowInsecureHttp"] = Bool("VirtoCommerce:AllowInsecureHttp", false),
             ["demoCredentialsSet"] = !string.IsNullOrEmpty(configuration["VirtoCommerce:DemoCredentials"]),

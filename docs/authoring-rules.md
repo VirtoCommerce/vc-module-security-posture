@@ -92,7 +92,7 @@ The expression sees these variables: one per fact area, `item` (the current asse
 | Area | Fields |
 |---|---|
 | `installation` | `environment`, `platformVersion`, `allowedHosts`, `forwardedHeaders` |
-| `configuration` | `swaggerEnabled`, `graphQLPlaygroundEnabled`, `crudMaxResultWindow`, `refreshProbingFolderOnStart`, `allowInsecureHttp`, `demoCredentialsSet`, `privateKeyPasswordIsDefault`, `redisConfigured` |
+| `configuration` | `swaggerEnabled`, `graphQLPlaygroundEnabled`, `crudMaxResultWindow`, `graphQLComplexityValidationEnabled`, `graphQLMaxDepth`, `graphQLMaxComplexity`, `refreshProbingFolderOnStart`, `allowInsecureHttp`, `demoCredentialsSet`, `privateKeyPasswordIsDefault`, `redisConfigured` |
 | `identity` | `passwordLoginEnabled`; `password.requiredLength`, `.requireDigit`, `.requireNonAlphanumeric`, `.history`, `.maxAgeDays`; `lockout.maxFailedAttempts`, `.durationMinutes`, `.autoLockInactive`, `.inactiveDays`; `seededAdmin.exists`, `.passwordChanged`; `administratorCount`, `backofficeUsers`, `backofficeLockoutDisabled`, `inactiveBackofficeUsers90`, `users`; `securityRoles.officers` (active users who hold `security-posture:manage` through a role; administrators are not counted), `.approvers` (the same for `security-posture:approve`), `.separateApprover` (an approver other than an officer exists), `.rolesWithManageAndApprove` (roles that hold both) |
 | `sessions` | `cookieIdleMinutes`, `slidingExpiration`, `accessTokenMinutes`, `refreshTokenDays`, `persistentTokenValidation` |
 | `settings` | `global["<setting name>"]`: value of every registered global setting; `secretsSet["<name>"]`: `true` when a secret setting has a value |

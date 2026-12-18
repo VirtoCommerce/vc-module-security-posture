@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.12
+  version: 2026.12.18
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -69,6 +69,26 @@ controls:
     remediation:
       kind: hosting
       guidance: Set Crud__MaxResultWindow=10000 after testing exports and integrations.
+
+  - id: VC-APP-011
+    title: "Storefront API (xAPI) limits query depth and complexity"
+    problem: "Storefront API (xAPI) accepts queries of any depth and complexity"
+    description: "Without these limits, one storefront API request can nest lists inside lists and ask for very many items at each level, so a single request makes the server load a very large amount of data and slows down the store for everyone."
+    category: ApplicationHardening
+    severity: medium
+    impact: none
+    frameworks:
+      - { framework: owasp-api-2023, ref: "API4" }
+    appliesTo: { environments: [Production], asset: installation }
+    check:
+      facts: [configuration]
+      cel: >-
+        configuration.graphQLComplexityValidationEnabled &&
+        configuration.graphQLMaxDepth > 0 && configuration.graphQLMaxDepth <= 15 &&
+        configuration.graphQLMaxComplexity > 0 && configuration.graphQLMaxComplexity <= 1000000
+    remediation:
+      kind: hosting
+      guidance: "Set VirtoCommerce__GraphQLComplexityValidation__Enable=true, VirtoCommerce__GraphQLComplexityValidation__MaxDepth=15, VirtoCommerce__GraphQLComplexityValidation__MaxComplexity=1000000, VirtoCommerce__GraphQLComplexityValidation__ListImpactMultiplier=5 and VirtoCommerce__GraphQLComplexityValidation__IgnoreIntrospection=true. Test custom storefront queries first: a rejected query answers with the COMPLEXITY error code."
 
   # Identity and access
   - id: VC-IAM-001
