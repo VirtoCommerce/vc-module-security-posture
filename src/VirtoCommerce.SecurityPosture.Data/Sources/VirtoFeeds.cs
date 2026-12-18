@@ -5,8 +5,8 @@ namespace VirtoCommerce.SecurityPosture.Data.Sources;
 
 /// <summary>
 /// Virto's two signed feeds, published from the private repository VirtoCommerce/vc-security-advisories to Azure Blob
-/// Storage: the public feed (Virto's rule packs, open to everyone) and the private feed (Virto security advisories,
-/// read by customers with their own SAS token). Every installation has both as system sources.
+/// Storage: the public feed (Virto's rule packs, open to everyone, on https://rules.virtocommerce.org/v1/) and the private
+/// feed (Virto security advisories, in a container per customer, read with the customer's own SAS URL). Every installation has both as system sources.
 /// </summary>
 public static class VirtoFeeds
 {
@@ -23,9 +23,19 @@ public static class VirtoFeeds
     public const string PrivateSasTokenConfigKey = "SecurityPosture:Feeds:PrivateSasToken";
     public const string TrustedKeyConfigKey = "SecurityPosture:Feeds:TrustedKey";
 
-    // PLACEHOLDERS until the hosting is set up: the Virto domain of the public feed and the storage account of the private one.
-    public const string DefaultPublicUrl = "https://security.virtocommerce.com/feeds/public/";
-    public const string DefaultPrivateUrl = "https://vcsecurityfeeds.blob.core.windows.net/private/";
+    /// <summary>The public feed: Azure Front Door in front of the storage account's static website, path v1/.</summary>
+    public const string DefaultPublicUrl = "https://rules.virtocommerce.org/v1/";
+
+    // The private feed has no default address: every customer has a container of their own, and the whole SAS URL Virto
+    // Commerce gives them (SecurityPosture:Feeds:PrivateSasToken, or the token entered in the source) carries it. A
+    // token that is only a query string needs SecurityPosture:Feeds:PrivateUrl.
+
+    /// <summary>
+    /// Placeholder addresses of unreleased builds, replaced on start: the public one by <see cref="DefaultPublicUrl"/>,
+    /// the private one by nothing, so no installation reads a host that was never set up.
+    /// </summary>
+    public const string RetiredPublicUrl = "https://security.virtocommerce.com/feeds/public/";
+    public const string RetiredPrivateUrl = "https://vcsecurityfeeds.blob.core.windows.net/private/";
 
     /// <summary>
     /// The key the feeds are signed with: its key id (16 hex characters) or full fingerprint (SHA-256 of the public key

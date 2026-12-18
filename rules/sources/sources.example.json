@@ -1,5 +1,5 @@
 {
-  "$comment": "Rule sources of one installation. Virto's feeds are hosted in Azure Blob Storage (the addresses are placeholders until the hosting is set up); the examples below them point to local files of this folder.",
+  "$comment": "Rule sources of one installation. Virto's feeds are hosted in Azure Blob Storage: the public one behind Azure Front Door on rules.virtocommerce.org, the private one in a container per customer, whose address comes with the customer's SAS URL; the examples below them point to local files of this folder.",
   "sources": [
     {
       "id": "builtin",
@@ -12,7 +12,7 @@
     {
       "id": "virto-public",
       "kind": "feed",
-      "location": "https://security.virtocommerce.com/feeds/public/",
+      "location": "https://rules.virtocommerce.org/v1/",
       "config": "SecurityPosture:Feeds:PublicUrl",
       "trust": { "keyId": "SecurityPosture:Feeds:TrustedKey" },
       "schedule": "PT1H",
@@ -22,9 +22,9 @@
     {
       "id": "virto-private",
       "kind": "feed",
-      "location": "https://vcsecurityfeeds.blob.core.windows.net/private/",
+      "location": null,
       "config": "SecurityPosture:Feeds:PrivateUrl",
-      "credentials": { "type": "sasToken", "entered": "Security > Rules > Sources", "config": "SecurityPosture:Feeds:PrivateSasToken" },
+      "credentials": { "type": "sasUrl", "example": "https://vcsecurityfeeds.blob.core.windows.net/cust-<code>/?<SAS>", "entered": "Security > Rules > Sources", "config": "SecurityPosture:Feeds:PrivateSasToken" },
       "trust": { "keyId": "SecurityPosture:Feeds:TrustedKey" },
       "schedule": "PT1H",
       "activation": { "advisories": "automatic", "rules": "approval" },

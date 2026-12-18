@@ -14,7 +14,7 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Four-eyes remediation** — automatic fixes (set a setting, set a store setting, deactivate an API key) with a before/after preview, a precondition check, verification by a new assessment and rollback
 * **Risk acceptance** — up to 90 days, with a reason and a compensating control; the finding opens again when it expires
 * **Rules as code** — VC Rule Pack v1 (YAML, CEL); new pack versions are staged with a dry-run diff and activated by a person
-* **Rule and advisory sources** — built-in pack, local folder, signed feed, GitHub repository, GitHub Advisory Database, OSV, CISA KEV; Virto's public feed (rule packs) and private feed (security advisories, read with the customer's SAS token) on every installation
+* **Rule and advisory sources** — built-in pack, local folder, signed feed, GitHub repository, GitHub Advisory Database, OSV, CISA KEV; Virto's public feed (rule packs) and private feed (security advisories, read with the SAS URL Virto Commerce gives each customer) on every installation
 * **Vulnerable library detection** — every loaded assembly, the .NET and ASP.NET Core runtime, and what the platform and modules ship, matched against OSV and GitHub advisories
 * **Compliance evidence** — framework coverage (PCI DSS 4.0.1, OWASP ASVS 5.0, ...) and hash-chained evidence packs exported as JSON, OSCAL or SARIF
 * **AI agents** — MCP tools and prompts on `/admin/mcp` when the MCP module is installed; changes always wait for a person

@@ -4,8 +4,8 @@ Installations get Virto's rules and advisories from two signed feeds in Azure Bl
 
 | Feed | System source | Who reads it | What it carries | Built from |
 |---|---|---|---|---|
-| Public | `virto-public` "Virto Commerce rules (public)" | Everyone, anonymously, on a Virto domain | `vc-best-practices.yaml`, `vc-guard.yaml` | this folder: `rules/packs/` |
-| Private | `virto-private` "Virto Commerce security advisories (customers)" | Customers, each with their own SAS token | every Virto security advisory (VCSA, OSV format), customer-only packs | `VirtoCommerce/vc-security-advisories`: `advisories/osv/`, `packs/` |
+| Public | `virto-public` "Virto Commerce rules (public)" | Everyone, anonymously, on `https://rules.virtocommerce.org/v1/` | `vc-best-practices.yaml`, `vc-guard.yaml` | this folder: `rules/packs/` |
+| Private | `virto-private` "Virto Commerce security advisories (customers)" | Customers, each with the SAS URL of their own container | every Virto security advisory (VCSA, OSV format), customer-only packs | `VirtoCommerce/vc-security-advisories`: `advisories/osv/`, `packs/` |
 
 OSV.dev and CISA KEV stay third-party sources read directly.
 
@@ -32,7 +32,7 @@ Both feeds are signed with one ECDSA P-256 key (`FEED_SIGNING_KEY` in `vc-securi
 
 ## Hosting
 
-Azure Blob Storage: the public feed in the static website container behind the Virto domain, the private feed in a container without anonymous access, read with per-customer SAS tokens. Step-by-step setup, SAS issue and revocation, and the verification checklist: `docs/azure-blob-setup.md` in `vc-security-advisories`.
+Azure Blob Storage: the public feed in the static website container (`$web/v1/`) behind Azure Front Door on `https://rules.virtocommerce.org/v1/`, the private feed in a container per customer (`cust-<code>`, no anonymous access), read with that customer's SAS URL. Step-by-step setup, SAS issue and revocation, and the verification checklist: `docs/azure-blob-setup.md` in `vc-security-advisories`.
 
 ## Your own packs
 

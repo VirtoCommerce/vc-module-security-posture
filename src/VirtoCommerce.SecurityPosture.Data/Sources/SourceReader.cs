@@ -105,11 +105,12 @@ public class SourceReader(IHttpClientFactory httpClientFactory, PackageFactProvi
     /// </summary>
     private async Task ReadFeedAsync(RuleSource source, string token, SourceContent content, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(source.Location) && string.IsNullOrWhiteSpace(token))
+        var address = VirtoFeeds.Address(source.Location, token);
+        // a token that is only a query string gives no address: never read a relative path
+        if (string.IsNullOrWhiteSpace(address.BaseUrl))
         {
             throw new InvalidOperationException("The feed has no location.");
         }
-        var address = VirtoFeeds.Address(source.Location, token);
         using var client = VirtoFeeds.IsHttp(address.BaseUrl) ? Client(null) : null;
         Task<byte[]> Read(string relative) => FeedFileAsync(client, address, relative, cancellationToken);
 

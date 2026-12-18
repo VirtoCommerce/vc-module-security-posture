@@ -267,11 +267,82 @@ public class VirtoFeedTests
         var publicFeed = sources.Single(x => x.Id == VirtoFeeds.PublicSourceId);
         Assert.Equal((nameof(RuleSourceKind.Feed), true, true, "https://mirror.example.com/public/"), (publicFeed.Kind, publicFeed.IsSystem, publicFeed.Enabled, publicFeed.Location));
         var privateFeed = sources.Single(x => x.Id == VirtoFeeds.PrivateSourceId);
-        Assert.Equal((nameof(RuleSourceKind.Feed), true, false, VirtoFeeds.DefaultPrivateUrl), (privateFeed.Kind, privateFeed.IsSystem, privateFeed.Enabled, privateFeed.Location));
+        // the private feed has no default address: the customer's SAS URL brings it
+        Assert.Equal((nameof(RuleSourceKind.Feed), true, false, (string)null), (privateFeed.Kind, privateFeed.IsSystem, privateFeed.Enabled, privateFeed.Location));
         // the active pack stays active, now from the public feed; the legacy advisories are gone
         var version = await harness.Db.RulePackVersions.AsNoTracking().SingleAsync(x => x.Id == "legacy-v1", TestContext.Current.CancellationToken);
         Assert.Equal((VirtoFeeds.PublicSourceId, nameof(RulePackState.Active)), (version.SourceId, version.State));
         Assert.Empty(await harness.Db.Advisories.Where(x => x.SourceId == VirtoFeeds.LegacyAdvisoriesSourceId).ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task OnStart_ANewInstallation_GetsThePublicAddress_AndNoPrivateOne()
+    {
+        using var harness = new GovernanceHarness();
+
+        await harness.NewService().EnsureBuiltinAsync();
+
+        var sources = await harness.Db.RuleSources.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("https://rules.virtocommerce.org/v1/", sources.Single(x => x.Id == VirtoFeeds.PublicSourceId).Location);
+        var privateFeed = sources.Single(x => x.Id == VirtoFeeds.PrivateSourceId);
+        Assert.Null(privateFeed.Location);
+        Assert.False(privateFeed.Enabled);
+    }
+
+    [Fact]
+    public async Task OnStart_ThePlaceholderAddresses_OfUnreleasedBuilds_AreReplaced_AnEditedOneStays()
+    {
+        using var harness = new GovernanceHarness();
+        AddVirtoFeed(harness, VirtoFeeds.PublicSourceId, VirtoFeeds.RetiredPublicUrl, enabled: true);
+        AddVirtoFeed(harness, VirtoFeeds.PrivateSourceId, VirtoFeeds.RetiredPrivateUrl, enabled: false);
+        AddVirtoFeed(harness, "mirror", "https://mirror.example.com/feed/", enabled: true);
+
+        await harness.NewService().EnsureBuiltinAsync();
+
+        var sources = await harness.Db.RuleSources.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(VirtoFeeds.DefaultPublicUrl, sources.Single(x => x.Id == VirtoFeeds.PublicSourceId).Location);
+        Assert.Null(sources.Single(x => x.Id == VirtoFeeds.PrivateSourceId).Location);
+        Assert.Equal("https://mirror.example.com/feed/", sources.Single(x => x.Id == "mirror").Location);
+    }
+
+    [Fact]
+    public async Task ThePrivateFeed_WithAConfiguredSasUrl_AndNoAddress_IsReadFromTheSasUrl()
+    {
+        var feed = new FakeFeed(SignedFeed.Build(new() { ["advisories/VCSA-2099-0001.json"] = Advisory }));
+        using var harness = new GovernanceHarness(feed, Configuration(new() { [VirtoFeeds.PrivateSasTokenConfigKey] = $"{BaseUrl}/?{Sas}" }));
+        await harness.NewService().EnsureBuiltinAsync();
+
+        var checkedSource = await harness.NewService().CheckAsync(VirtoFeeds.PrivateSourceId, TestContext.Current.CancellationToken);
+
+        Assert.True(checkedSource.Enabled);
+        Assert.True(checkedSource.LastCheckSucceeded, checkedSource.LastStatus);
+        Assert.Null(checkedSource.Location);
+        Assert.All(feed.Requested.Where(x => x.Contains("sig=", StringComparison.Ordinal)), url => Assert.StartsWith(BaseUrl + "/", url));
+        Assert.Contains(feed.Requested, url => url == $"{BaseUrl}/root.json?{Sas}");
+    }
+
+    [Fact]
+    public async Task ThePrivateFeed_WithAQueryStringToken_AndNoAddress_IsNotFetched()
+    {
+        var feed = new FakeFeed(SignedFeed.Build(new() { ["advisories/VCSA-2099-0001.json"] = Advisory }));
+        using var harness = new GovernanceHarness(feed, Configuration(new() { [VirtoFeeds.PrivateSasTokenConfigKey] = Sas }));
+        AddVirtoFeed(harness, VirtoFeeds.PrivateSourceId, location: null, enabled: true);
+
+        var checkedSource = await harness.NewService().CheckAsync(VirtoFeeds.PrivateSourceId, TestContext.Current.CancellationToken);
+
+        Assert.Empty(feed.Requested);
+        Assert.False(checkedSource.LastCheckSucceeded);
+        Assert.Equal(RuleSourceService.NeedsAddressStatus, checkedSource.LastStatus);
+    }
+
+    [Fact]
+    public async Task AFeed_WithAQueryStringTokenOnly_HasNoLocation()
+    {
+        var source = new RuleSource { Kind = RuleSourceKind.Feed, Location = null };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new SourceReader(new FakeFeed([]), null).ReadAsync(source, Sas, TestContext.Current.CancellationToken));
+
+        Assert.Equal("The feed has no location.", error.Message);
     }
 
     [Fact]

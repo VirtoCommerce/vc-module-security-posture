@@ -60,16 +60,16 @@ Every installation has two system `Feed` sources. They can be turned off and edi
 
 | Source | Id | Gives | Address | Token |
 |---|---|---|---|---|
-| **Virto Commerce rules (public)** | `virto-public` | Virto's rule packs (`vc-best-practices`, `vc-guard`), newer than the ones built into the module | `SecurityPosture:Feeds:PublicUrl`, default `https://security.virtocommerce.com/feeds/public/` | none |
-| **Virto Commerce security advisories (customers)** | `virto-private` | Virto security advisories (VCSA): which platform and module release fixes a vulnerability on each release line, and customer-only packs | `SecurityPosture:Feeds:PrivateUrl`, default `https://vcsecurityfeeds.blob.core.windows.net/private/` | the customer's SAS token |
+| **Virto Commerce rules (public)** | `virto-public` | Virto's rule packs (`vc-best-practices`, `vc-guard`), newer than the ones built into the module | `SecurityPosture:Feeds:PublicUrl`, default `https://rules.virtocommerce.org/v1/` | none |
+| **Virto Commerce security advisories (customers)** | `virto-private` | Virto security advisories (VCSA): which platform and module release fixes a vulnerability on each release line, and customer-only packs | no default: the customer's SAS URL carries it (each customer has a container of their own), or `SecurityPosture:Feeds:PrivateUrl` | the customer's SAS URL |
 
-The private feed is off and shows **Needs a token** until a token is there. The SAS token is a secret; it is never kept in plain text, in platform settings or in a response of the API.
+The private feed is off and shows **Needs a token** until a token is there; with a token that is only a query string and no `PrivateUrl`, it shows that it needs the address and reads nothing. The SAS URL is a secret; it is never kept in plain text, in platform settings or in a response of the API.
 
-**Recommended: a secret in the configuration.** Put the SAS token (the query string `sv=…&sig=…`, or the whole SAS URL) in `SecurityPosture:Feeds:PrivateSasToken` through a secret store, and restart. It turns the source on at start (unless a person has set the source up since) and wins over a token entered in the back office, so it is rotated in one place.
+**Recommended: a secret in the configuration.** Put the whole SAS URL Virto Commerce gave you (`https://<account>.blob.core.windows.net/cust-<code>/?sv=…&sig=…`) in `SecurityPosture:Feeds:PrivateSasToken` through a secret store, and restart. It turns the source on at start (unless a person has set the source up since) and wins over a token entered in the back office, so it is rotated in one place.
 
 | Where the platform runs | How |
 |---|---|
-| Any host, container, Kubernetes | Environment variable `SecurityPosture__Feeds__PrivateSasToken` from the secret store (Kubernetes `secretKeyRef`, Docker secret, CI/CD secret). The address, if not the default: `SecurityPosture__Feeds__PrivateUrl` |
+| Any host, container, Kubernetes | Environment variable `SecurityPosture__Feeds__PrivateSasToken` from the secret store (Kubernetes `secretKeyRef`, Docker secret, CI/CD secret). With a token that is only the query string, also the address: `SecurityPosture__Feeds__PrivateUrl` |
 | Azure App Service | App setting `SecurityPosture__Feeds__PrivateSasToken` = `@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/vc-private-feed-sas/)` (a Key Vault reference; the app's managed identity needs **Key Vault Secrets User**) |
 | Azure Key Vault as a configuration provider | Where the host adds `AddAzureKeyVault` to the configuration, a secret named `SecurityPosture--Feeds--PrivateSasToken` (`--` becomes `:`) |
 | Development | `dotnet user-secrets` or a local `appsettings.Development.json` that isn't committed |
@@ -80,7 +80,7 @@ az webapp config appsettings set -g <rg> -n <app> --settings \
   "SecurityPosture__Feeds__PrivateSasToken=@Microsoft.KeyVault(SecretUri=https://<vault>.vault.azure.net/secrets/vc-private-feed-sas/)"
 ```
 
-**Or in the back office.** **Security › Rules › Sources › Virto Commerce security advisories (customers) › Enter token**, paste the token or the whole SAS URL, **Save and check**; entering it turns the source on. The field is write-only, like every source token: the value is encrypted with ASP.NET Core Data Protection (purpose `VirtoCommerce.SecurityPosture.RuleSourceToken`) before it is stored in the `RuleSources` table, the API returns only `hasToken`, and it is decrypted only to read the feed. On a multi-instance platform the Data Protection keys must be shared (they are in the platform's standard setup), or another instance can't decrypt it. A token from the configuration shows as saved too; its value is never returned.
+**Or in the back office.** **Security › Rules › Sources › Virto Commerce security advisories (customers) › Enter token**, paste the whole SAS URL, **Save and check**; entering it turns the source on. The field is write-only, like every source token: the value is encrypted with ASP.NET Core Data Protection (purpose `VirtoCommerce.SecurityPosture.RuleSourceToken`) before it is stored in the `RuleSources` table, the API returns only `hasToken`, and it is decrypted only to read the feed. On a multi-instance platform the Data Protection keys must be shared (they are in the platform's standard setup), or another instance can't decrypt it. A token from the configuration shows as saved too; its value is never returned.
 
 Without a token the private feed is never requested. When the token expires or is revoked, the check fails with "The feed refused the token (403 Forbidden)"; ask Virto Commerce for a new one.
 

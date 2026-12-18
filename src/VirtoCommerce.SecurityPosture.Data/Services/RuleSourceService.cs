@@ -38,7 +38,8 @@ public class RuleSourceService(
     public const string CustomPackId = "custom-rules";
     private const string ProtectorPurpose = "VirtoCommerce.SecurityPosture.RuleSourceToken";
     private const string SystemActor = "Security Posture";
-    public const string NeedsTokenStatus = "Needs a token: enter the SAS token Virto Commerce gave you (Edit), or set SecurityPosture:Feeds:PrivateSasToken.";
+    public const string NeedsTokenStatus = "Needs a token: enter the SAS URL Virto Commerce gave you (Edit), or set SecurityPosture:Feeds:PrivateSasToken.";
+    public const string NeedsAddressStatus = "Needs the feed address: the token is only a query string. Enter the whole SAS URL Virto Commerce gave you (Edit), or set SecurityPosture:Feeds:PrivateUrl.";
     // owner/repository
     private const int GitHubLocationParts = 2;
     // default priorities of the system sources: a higher one wins when two sources define the same control
@@ -220,10 +221,11 @@ public class RuleSourceService(
         var configuration = Configuration;
         var trustedKey = VirtoFeeds.TrustedKey(configuration);
         await EnsureVirtoFeedAsync(VirtoFeeds.PublicSourceId, VirtoFeeds.PublicSourceName, VirtoFeeds.PublicUrl(configuration), VirtoFeeds.DefaultPublicUrl,
-            trustedKey, enabled: true, VirtoPublicPriority);
+            VirtoFeeds.RetiredPublicUrl, trustedKey, enabled: true, VirtoPublicPriority);
         var privateToken = VirtoFeeds.PrivateSasToken(configuration);
+        // no default address: it comes from the customer's SAS URL, or from PrivateUrl
         var privateFeed = await EnsureVirtoFeedAsync(VirtoFeeds.PrivateSourceId, VirtoFeeds.PrivateSourceName, VirtoFeeds.PrivateUrl(configuration),
-            VirtoFeeds.DefaultPrivateUrl, trustedKey, enabled: privateToken is not null, VirtoPrivatePriority);
+            defaultUrl: null, VirtoFeeds.RetiredPrivateUrl, trustedKey, enabled: privateToken is not null, VirtoPrivatePriority);
         // a token added to the configuration later turns the feed on, unless a person has set the source up since
         if (privateToken is not null && !privateFeed.Enabled && privateFeed.ConfiguredBy is null)
         {
@@ -233,8 +235,12 @@ public class RuleSourceService(
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Adds the feed; on an existing row only what the configuration sets is applied, so an edited location stays.</summary>
-    private async Task<RuleSourceEntity> EnsureVirtoFeedAsync(string id, string name, string configuredUrl, string defaultUrl, string trustedKey, bool enabled, int priority)
+    /// <summary>
+    /// Adds the feed; on an existing row only what the configuration sets is applied, so an edited location stays. A
+    /// placeholder address of an unreleased build is replaced by the current default (none for the private feed).
+    /// </summary>
+    private async Task<RuleSourceEntity> EnsureVirtoFeedAsync(string id, string name, string configuredUrl, string defaultUrl, string retiredUrl,
+        string trustedKey, bool enabled, int priority)
     {
         var entity = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == id);
         if (entity is null)
@@ -248,7 +254,8 @@ public class RuleSourceService(
         }
         else
         {
-            entity.Location = configuredUrl ?? entity.Location;
+            var retired = string.Equals(entity.Location?.Trim(), retiredUrl, StringComparison.OrdinalIgnoreCase);
+            entity.Location = configuredUrl ?? (retired ? defaultUrl : entity.Location);
             entity.Ref = trustedKey ?? entity.Ref;
         }
         await db.SaveChangesAsync();
@@ -305,11 +312,12 @@ public class RuleSourceService(
         }
         var messages = new List<string>();
         // Virto's private feed isn't read without the customer's SAS token: the request would only be refused
-        if (token is null && source.Id == VirtoFeeds.PrivateSourceId)
+        // nor without an address: it has no default, only the customer's SAS URL or PrivateUrl gives one
+        if (source.Id == VirtoFeeds.PrivateSourceId && (token is null || string.IsNullOrEmpty(VirtoFeeds.Address(source.Location, token).BaseUrl)))
         {
             entity.LastCheckSucceeded = false;
             entity.LastCheckedDate = clock.UtcNow;
-            entity.LastStatus = NeedsTokenStatus;
+            entity.LastStatus = token is null ? NeedsTokenStatus : NeedsAddressStatus;
             await db.SaveChangesAsync(cancellationToken);
             return entity.ToModel();
         }
