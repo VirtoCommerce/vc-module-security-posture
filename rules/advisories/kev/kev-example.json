@@ -1,0 +1,20 @@
+{
+  "$comment": "Shape of the CISA Known Exploited Vulnerabilities catalog (known_exploited_vulnerabilities.json), trimmed. The entry is fictional. The matcher marks a finding as exploited when one of its advisory aliases is in this list.",
+  "title": "CISA Catalog of Known Exploited Vulnerabilities (example)",
+  "catalogVersion": "2026.12.01",
+  "dateReleased": "2026-12-01T00:00:00.000Z",
+  "count": 1,
+  "vulnerabilities": [
+    {
+      "cveID": "CVE-0000-00000",
+      "vendorProject": "Example",
+      "product": "Example",
+      "vulnerabilityName": "Fictional entry for tests",
+      "dateAdded": "2026-12-01",
+      "shortDescription": "Not a real vulnerability.",
+      "requiredAction": "Apply updates per vendor instructions.",
+      "dueDate": "2026-12-22",
+      "knownRansomwareCampaignUse": "Unknown"
+    }
+  ]
+}
