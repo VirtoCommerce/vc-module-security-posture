@@ -22,6 +22,93 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Emulator and demo tour** — emulated scenarios for tests and partner demos (API only), and a 19-step guided tour over the live screens
 * **Multi-database support** — SQL Server, MySQL and PostgreSQL via dedicated EF Core provider assemblies
 
+## Getting started
+
+Install the module and restart the platform. That's all it needs to start: it scans the installation in the background, and the first results are in **Security** in the back office a few seconds later. Nothing is blocked and nothing is changed until a person decides.
+
+The six things you'll do most, in the order a security officer meets them. Installation, roles and the full setup for a system integrator are in [Getting started](docs/getting-started.md).
+
+### 1. See what needs you
+
+**Security › Security posture** is the home page. It tells you what to do first.
+
+![What needs you on the Security posture page](docs/media/getting-started/1-what-needs-you.png)
+
+1. **Blocked operations**: risky changes Security Guard stopped in the last 7 days. Check they were attacks, not your own team.
+2. **Critical findings**: each one leaves the store open to attack now. Start here.
+3. **Vulnerable modules**: a Virto security advisory says a module you run has a known problem, and which update fixes it.
+
+Lower on the same page:
+
+![Security score](docs/media/getting-started/1-score.png)
+
+1. **Security score**: 0 to 100 against your target (85 by default), and how it changed this week.
+2. **Categories**: where the open findings are (API, identity, AI agents, data, modules).
+3. **Start here**: the fixes that add the most points, risks that are worse together first.
+
+**Scan now** at the top runs a new check; **Download PDF** prints the open findings for your team.
+
+### 2. Understand a finding
+
+**Security › Findings** lists every problem the scan found. Open one, and it explains itself in plain words:
+
+![A finding](docs/media/getting-started/2-finding.png)
+
+1. **How to fix**: the exact setting or action, and the date it is due.
+2. **Accept the risk**: when the fix has to wait, accept the risk for a limited time, with a reason. It opens again when the time runs out.
+3. **Why it matters**: what an attacker could do, and the audit requirement it maps to (here PCI DSS 8.3.4).
+4. **What the check saw**: the values the check found, next to the expected ones.
+
+### 3. Fix it with a second person
+
+Where the module can apply the fix itself (an **Automatic fix**), you request it, and somebody else approves it. One person can never change security alone.
+
+![Request a fix](docs/media/getting-started/3-request-fix.png)
+
+1. **The change**: the setting before and after, and what it affects.
+2. **Note for the approver**: why now.
+3. **Submit request**: nothing changes yet.
+
+The approver (a person with `security-posture:approve`) sees the request in **Security › Approvals**:
+
+![Approve a fix](docs/media/getting-started/3-approve.png)
+
+1. **The request**: what it fixes and who asked for it.
+2. **The change** and the requester's note.
+3. **Approve and apply**: the fix is applied at once, then checked by a new scan. **Reject** sends it back.
+
+### 4. Stop risky changes
+
+**Security › Security Guard** checks risky security changes before they run: making someone an administrator, privileged roles, admin API keys, module installs, security settings.
+
+![Security Guard](docs/media/getting-started/4-security-guard.png)
+
+1. **Mode**: **Observe** only records risky changes (where every installation starts); **Protect** lets only operators make them and refuses everyone else. Turn Protect on once a second person can approve, see [Security Guard](docs/security-guard.md).
+2. **Last 7 days**: how many risky changes were blocked and how many recorded.
+3. **What needs you**: the blocked changes to review.
+
+### 5. Prove it to an auditor
+
+**Security › Compliance** shows how the controls cover a framework, and exports the evidence.
+
+![Compliance](docs/media/getting-started/5-compliance.png)
+
+1. **Framework**: PCI DSS 4.0.1, OWASP ASVS 5.0 and others.
+2. **Summary**: requirements passing, failing and with an accepted risk.
+3. **Requirements**: each one with its status and the controls that check it.
+4. **Export evidence**: findings, approvals and coverage for the last 90 days, sealed with a hash chain so any later change shows.
+
+### 6. Keep the rules current
+
+**Security › Rules** is where new checks come in. Virto publishes them in signed feeds; nothing becomes active until a person activates it.
+
+![Rules and sources](docs/media/getting-started/6-rules-and-sources.png)
+
+1. **Updates waiting for review**: a new pack version, with what it would change in your score and findings.
+2. **Activate** (or **Dismiss**): only after you looked.
+3. **Virto Commerce security advisories (customers)**: Virto's private feed of security advisories, read with the address and token Virto Commerce gives each customer. See [Virto's feeds](docs/rule-sources.md#virtos-feeds).
+4. **Virto Commerce rules (public)**: Virto's public rule packs, for every installation.
+
 ## Configuration
 
 ### Application Settings
