@@ -148,6 +148,7 @@
   },
   "data": {
     "secureSettingsEncrypted": false,
+    "secureSettingsMasked": false,
     "dataProtectionKeysShared": true
   },
   "platformRelease": [

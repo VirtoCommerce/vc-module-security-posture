@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.18
+  version: 2026.12.23
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -279,7 +279,7 @@ controls:
       cel: identity.backofficeLockoutDisabled == 0
     remediation:
       kind: guided
-      guidance: "Turn lockout on for these accounts. Without lockout, passwords can be guessed without limit, and the account can't use two-factor sign-in."
+      guidance: "Turn lockout on for these accounts. Without lockout, passwords can be guessed without limit, and the account can't use two-factor sign-in. The platform has no screen or API for it yet: stop the platform, set LockoutEnabled to true for these users in the AspNetUsers table, start it again (the module README has the statement for each database). On Virto Cloud, ask the hosting team."
 
   - id: VC-IAM-008
     title: Backoffice accounts unused for 90 days are disabled
@@ -425,9 +425,9 @@ controls:
 
   # Data protection
   - id: VC-DATA-001
-    title: Secret settings are encrypted at rest
-    problem: "Secret settings are stored unencrypted"
-    description: "Secret settings such as payment and SMTP passwords are readable by anyone with database access unless they're encrypted."
+    title: The API never returns secret settings
+    problem: "The API returns secret settings as plain text"
+    description: "Secret settings such as payment and SMTP passwords come back from the settings API to anyone who can read settings. Platform 3.1119.0 (Stable 16: 3.1076.33) returns a mask instead. No platform version encrypts them in the database yet: encryption of the database at the hosting covers that."
     category: DataProtection
     severity: high
     impact: none
@@ -436,10 +436,10 @@ controls:
     appliesTo: { asset: installation }
     check:
       facts: [data]
-      cel: data.secureSettingsEncrypted
+      cel: data.secureSettingsMasked
     remediation:
       kind: guided
-      guidance: "Update the platform to a version that encrypts SecureString settings."
+      guidance: "Update the platform to 3.1119.0 or later (Stable 16: 3.1076.33 or later). It returns a mask instead of secret setting values."
 
   - id: VC-DATA-002
     title: The token signing key doesn't use the default password

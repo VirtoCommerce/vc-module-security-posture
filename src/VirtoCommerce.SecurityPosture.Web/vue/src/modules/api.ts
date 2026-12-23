@@ -743,6 +743,9 @@ export const api = {
   /** revokes all access, rejects access requests and signs out every backoffice user but the caller */
   guardEmergencyStop: (comment?: string) => request<GuardEmergencyResult>("POST", "/guard/emergency", { comment }),
   guardEvents: (criteria: GuardEventSearch) => request<SearchResult<GuardEvent>>("POST", "/guard/events/search", criteria),
+  /** what the module remembers about the signed-in person, in their user profile */
+  me: () => request<{ tourTaken: boolean }>("GET", "/me"),
+  setTourTaken: () => request<void>("PUT", "/me/tour"),
   guardEvent: (id: string) => request<GuardEvent>("GET", `/guard/events/${id}`),
   guardRequests: (criteria: GuardRequestSearch = {}) => request<SearchResult<GuardRequest>>("POST", "/guard/requests/search", { take: 50, ...criteria }),
   guardRequest: (id: string) => request<GuardRequest>("GET", `/guard/requests/${id}`),

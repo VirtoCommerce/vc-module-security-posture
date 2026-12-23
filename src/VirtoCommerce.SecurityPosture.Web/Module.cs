@@ -117,6 +117,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<ISecurityNotifier, SecurityNotifier>();
         serviceCollection.AddTransient<ISecurityMailer, NullSecurityMailer>();
         serviceCollection.AddSingleton<SecurityNotificationHandler>();
+        serviceCollection.AddSingleton<NotificationPeopleCacheInvalidator>();
 
         // Security Guard: rules, decisions and approvals (enforcement is wired separately).
         serviceCollection.AddSingleton<GuardRuleEvaluator>();
@@ -174,12 +175,16 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
 
         var settingsRegistrar = serviceProvider.GetRequiredService<ISettingsRegistrar>();
         settingsRegistrar.RegisterSettings(ModuleConstants.Settings.AllSettings, ModuleInfo.Id);
+        settingsRegistrar.RegisterSettingsForType(ModuleConstants.Settings.UserProfile.AllUserProfileSettings, ModuleConstants.Settings.UserProfile.ObjectType);
 
         var permissionsRegistrar = serviceProvider.GetRequiredService<IPermissionsRegistrar>();
         permissionsRegistrar.RegisterPermissions(ModuleInfo.Id, "Security Posture", ModuleConstants.Security.Permissions.AllPermissions);
 
         appBuilder.RegisterEventHandler<ObjectSettingChangedEvent, PostureChangeHandler>();
         appBuilder.RegisterEventHandler<UserChangedEvent, PostureChangeHandler>();
+        appBuilder.RegisterEventHandler<UserChangedEvent, NotificationPeopleCacheInvalidator>();
+        appBuilder.RegisterEventHandler<UserRoleAddedEvent, NotificationPeopleCacheInvalidator>();
+        appBuilder.RegisterEventHandler<UserRoleRemovedEvent, NotificationPeopleCacheInvalidator>();
         appBuilder.RegisterEventHandler<AssessmentCompletedEvent, SecurityNotificationHandler>();
         appBuilder.RegisterEventHandler<GuardDecisionEvent, SecurityNotificationHandler>();
         appBuilder.RegisterEventHandler<GuardRequestStateChangedEvent, SecurityNotificationHandler>();

@@ -60,6 +60,26 @@ public class McpFactTests
         Assert.True(McpFactProvider.IsEnabled(reject, _scopes, Disabled([], [])));
     }
 
+    [Fact]
+    public void ApprovalApplies_ToAdminTools_NotToApprovalTools_OrBuyerScopes()
+    {
+        Assert.True(McpFactProvider.ApprovalApplies(Tool("cancel_job", "admin"), _scopes));
+        // a buyer scope without approvers can't hold a call for approval: its tools act for the signed-in buyer
+        Assert.False(McpFactProvider.ApprovalApplies(Tool("create_cart", "ucp"), _scopes));
+        Assert.True(McpFactProvider.ApprovalApplies(Tool("search", "admin", "ucp"), _scopes));
+        // the admin scope always counts, even before its approvers are set up, so the check can't pass by omission
+        McpScope[] noApprovers = [new() { Name = "admin" }, new() { Name = "ucp" }];
+        Assert.True(McpFactProvider.ApprovalApplies(Tool("cancel_job", "admin"), noApprovers));
+        Assert.True(McpFactProvider.ApprovalApplies(Tool("legacy"), _scopes));
+
+        var reject = McpServerTool.Create(() => "x", new McpServerToolCreateOptions
+        {
+            Name = "reject_pending_change",
+            Metadata = [new McpScopeAttribute("admin"), new McpApprovalToolAttribute()],
+        });
+        Assert.False(McpFactProvider.ApprovalApplies(reject, _scopes));
+    }
+
     /// <summary>Stands in for the MCP module's attribute of the same name, which the module matches by name.</summary>
     [AttributeUsage(AttributeTargets.Method)]
     private sealed class McpApprovalToolAttribute : Attribute;

@@ -522,7 +522,10 @@ async function downloadReport() {
   }
 }
 
-/** the tour was taken or turned down in this browser: the offer in "What needs you" goes away */
+/**
+ * The tour was taken or turned down: the offer in "What needs you" goes away. Kept in the person's user profile, so
+ * another browser or device doesn't offer it again; this browser also remembers it, for the first paint.
+ */
 const tourTaken = ref(tourSeen());
 function rememberTour() {
   tourTaken.value = true;
@@ -530,6 +533,15 @@ function rememberTour() {
     localStorage.setItem(TOUR_KEY, "1");
   } catch {
     // nothing to remember in a private window
+  }
+  void api.setTourTaken().catch(() => undefined);
+}
+async function loadTourTaken() {
+  if (tourTaken.value) return;
+  try {
+    tourTaken.value = (await api.me()).tourTaken;
+  } catch {
+    // the offer stays; it is a hint, not a task
   }
 }
 
@@ -1181,7 +1193,10 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     : []),
 ]);
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  void loadTourTaken();
+});
 useRefreshOnReturn(load);
 </script>
 

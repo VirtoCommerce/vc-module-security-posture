@@ -112,6 +112,26 @@ The approver (a person with `security-posture:approve`) sees the request in **Se
 3. **Virto Commerce security advisories (customers)**: Virto's private feed of security advisories, read with the address and token Virto Commerce gives each customer. See [Virto's feeds](docs/rule-sources.md#virtos-feeds).
 4. **Virto Commerce rules (public)**: Virto's public rule packs, for every installation.
 
+### Turning on lockout for an existing account (VC-IAM-006)
+
+The platform locks an account after too many failed sign-ins only when the account allows it (`LockoutEnabled`). Accounts created long ago, often `admin`, may not, and the platform has no screen or API to change it yet: the users API keeps the value as it was. Until it does, change it in the database:
+
+1. Stop the platform. A running platform keeps the user in its cache and writes the old value back at the next sign-in.
+2. Run the statement for your database, with the user names of the finding:
+
+   ```sql
+   -- SQL Server
+   UPDATE [AspNetUsers] SET [LockoutEnabled] = 1 WHERE [UserName] IN ('admin');
+   -- PostgreSQL
+   UPDATE "AspNetUsers" SET "LockoutEnabled" = true WHERE "UserName" IN ('admin');
+   -- MySQL
+   UPDATE `AspNetUsers` SET `LockoutEnabled` = 1 WHERE `UserName` IN ('admin');
+   ```
+
+3. Start the platform and run **Scan now**: the finding closes.
+
+On a hosted environment (Virto Cloud), ask the hosting team to run it in the next maintenance window. Lockout works with the limits of `IdentityOptions:Lockout` (VC-IAM-003): 10 failed sign-ins lock the account for 30 minutes, so nobody can be locked out for good.
+
 ## Configuration
 
 ### Application Settings

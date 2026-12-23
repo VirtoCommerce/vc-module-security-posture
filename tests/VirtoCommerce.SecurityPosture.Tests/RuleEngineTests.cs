@@ -337,6 +337,18 @@ public class RuleEngineTests
         }, controls[1], low));
     }
 
+    [Theory]
+    [InlineData(3, 1120, 0, true)]
+    [InlineData(3, 1119, 0, true)]
+    [InlineData(3, 1118, 5, false)]
+    [InlineData(3, 1076, 33, true)]
+    [InlineData(3, 1076, 32, false)]
+    [InlineData(3, 1039, 99, false)]
+    public void SecureSettingsAreMasked_FromEdge3_1119_AndStable16Hotfix33(int major, int minor, int patch, bool masked)
+    {
+        Assert.Equal(masked, VirtoCommerce.SecurityPosture.Data.Facts.DataFactProvider.MasksSecureSettings(major, minor, patch));
+    }
+
     [Fact]
     public void AdvisoryMatcher_FindsOnlyAffectedVersions()
     {

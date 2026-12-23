@@ -328,6 +328,36 @@ public static class ModuleConstants
                 {
                     yield return s;
                 }
+
+                foreach (var s in UserProfile.AllUserProfileSettings)
+                {
+                    yield return s;
+                }
+            }
+        }
+
+        /// <summary>Settings of one person, kept in their platform user profile: the same on every browser and device.</summary>
+        public static class UserProfile
+        {
+            /// <summary>The platform's object type of user profile settings: nameof(UserProfile) of VirtoCommerce.Platform.Web.</summary>
+            public const string ObjectType = "UserProfile";
+
+            /// <summary>The person took the tour or said "Not now": What needs you no longer offers it.</summary>
+            public static SettingDescriptor TourTaken { get; } = new()
+            {
+                Name = "SecurityPosture.Tour.Taken",
+                GroupName = "Security Posture|User profile",
+                ValueType = SettingValueType.Boolean,
+                DefaultValue = false,
+                IsHidden = true,
+            };
+
+            public static IEnumerable<SettingDescriptor> AllUserProfileSettings
+            {
+                get
+                {
+                    yield return TourTaken;
+                }
             }
         }
     }

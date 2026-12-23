@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using VirtoCommerce.Platform.Core.Caching;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Security.Search;
+using VirtoCommerce.Platform.Security.Caching;
 using VirtoCommerce.SecurityPosture.Core;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
@@ -15,36 +17,22 @@ namespace VirtoCommerce.SecurityPosture.Data.Notifications;
 
 /// <summary>
 /// The back-office users that could receive the emails: the holders of the roles with security-posture:manage or
-/// security-posture:approve, and the administrators. Read again at most every two minutes.
+/// security-posture:approve, and the administrators. Kept in the platform cache until a user or a role changes:
+/// <see cref="NotificationPeopleCacheRegion"/> on user events, the platform's SecurityCacheRegion on role changes.
 /// </summary>
-public class NotificationPeopleDirectory(IServiceScopeFactory scopeFactory) : INotificationPeopleDirectory
+public class NotificationPeopleDirectory(IServiceScopeFactory scopeFactory, IPlatformMemoryCache platformMemoryCache) : INotificationPeopleDirectory
 {
+    private const string CacheKey = "SecurityPosture:NotificationPeople";
     private const int PageSize = 500;
     private const int MaxUsers = 5_000;
     private const int MaxRoles = 1_000;
-    private static readonly TimeSpan _cacheFor = TimeSpan.FromMinutes(2);
-
-    // a singleton: the cache belongs to the instance
-    private readonly Lock _lock = new();
-    private (DateTime ReadDate, IList<NotificationPerson> People) _cache;
-
-    public async Task<IList<NotificationPerson>> GetPeopleAsync()
-    {
-        lock (_lock)
+    public Task<IList<NotificationPerson>> GetPeopleAsync() =>
+        platformMemoryCache.GetOrCreateExclusiveAsync(CacheKey, async options =>
         {
-            if (_cache.People is not null && DateTime.UtcNow - _cache.ReadDate < _cacheFor)
-            {
-                return _cache.People;
-            }
-        }
-
-        var people = await ReadAsync();
-        lock (_lock)
-        {
-            _cache = (DateTime.UtcNow, people);
-        }
-        return people;
-    }
+            options.AddExpirationToken(NotificationPeopleCacheRegion.CreateChangeToken());
+            options.AddExpirationToken(SecurityCacheRegion.CreateChangeToken());
+            return await ReadAsync();
+        });
 
     private async Task<IList<NotificationPerson>> ReadAsync()
     {

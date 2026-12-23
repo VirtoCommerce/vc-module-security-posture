@@ -102,9 +102,9 @@ The expression sees these variables: one per fact area, `item` (the current asse
 | `signIns` | `available`, `failed`, `succeeded` (counts in the sign-in log) |
 | `endpoints` | `docs`, `graphQLPlayground`, `health`: each `{ status, probed }` from a request to the installation itself |
 | `oauth` | `clientIdMetadataDocuments.enabled`, `.allowedHosts`; `dynamicRegistration` |
-| `data` | `secureSettingsEncrypted` (always `false` up to platform 3.1107), `dataProtectionKeysShared` |
+| `data` | `secureSettingsMasked` (the API returns a mask instead of secret setting values: platform 3.1119.0 and later, Stable 16 from 3.1076.33), `secureSettingsEncrypted` (always `false`: no platform version encrypts them at rest yet), `dataProtectionKeysShared` |
 | `stores` | List of stores (first 200) with `settings` `MultiFactorAuthentication.StoreMode`, `Stores.EmailVerificationEnabled`, `Stores.EmailVerificationRequired` |
-| `mcp` | `installed`, `tools[]` with `name`, `readOnly`, `destructive`, `requiresApproval`, `enabled` (MCP module installed) |
+| `mcp` | `installed`, `tools[]` with `name`, `readOnly`, `destructive`, `requiresApproval` (`McpRequiresApproval` or `McpRequiresConfirmation`), `enabled` (on in at least one scope that serves it, as Agent activity switches it per scope). Only the tools approval applies to: approval tools (`reject_pending_change`) and tools served only in scopes without approvers other than admin (buyer scopes such as `ucp`) are left out. MCP module installed |
 | `oauthApps` | OAuth applications: `id`, `name`, `grantTypes`, `isAdministrator` (a `client_credentials` application signs in with the Administrator role), `requirePkce`, `clientType` |
 
 Numbers are 64-bit integers or doubles, so compare with numbers (`>= 365`), not strings. `GET /api/security-posture/facts` returns the current snapshot: read it before writing an expression.

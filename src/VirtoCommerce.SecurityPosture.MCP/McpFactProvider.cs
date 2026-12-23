@@ -14,7 +14,11 @@ using VirtoCommerce.SecurityPosture.Core.Services;
 
 namespace VirtoCommerce.SecurityPosture.MCP;
 
-/// <summary>The agents' tools as facts: which change data, which need approval, which are switched off.</summary>
+/// <summary>
+/// The agents' tools as facts: which change data, which need approval, which are switched off. Only the tools approval
+/// applies to are listed: an approval tool is itself a person's decision, and a scope without approvers other than admin
+/// (a buyer scope such as ucp) can't hold a call for approval, its tools act for the signed-in buyer.
+/// </summary>
 public class McpFactProvider(System.IServiceProvider services) : IFactProvider
 {
     private const string AllTools = "*";
@@ -39,7 +43,7 @@ public class McpFactProvider(System.IServiceProvider services) : IFactProvider
         return new Dictionary<string, object>
         {
             ["installed"] = true,
-            ["tools"] = tools.Select(t => (object)new Dictionary<string, object>
+            ["tools"] = tools.Where(t => ApprovalApplies(t, scopes)).Select(t => (object)new Dictionary<string, object>
             {
                 ["name"] = t.ProtocolTool.Name,
                 ["readOnly"] = t.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
@@ -50,14 +54,27 @@ public class McpFactProvider(System.IServiceProvider services) : IFactProvider
         };
     }
 
+    /// <summary>Approval applies to a tool that isn't an approval tool and is served in admin or in a scope with approvers.</summary>
+    public static bool ApprovalApplies(McpServerTool tool, IList<McpScope> scopes)
+    {
+        if (IsApprovalTool(tool))
+        {
+            return false;
+        }
+        var served = scopes.Where(x => tool.IsInMcpScope(x.Name)).ToList();
+        return served.Count == 0 || served.Any(x => x.SupportsApproval || string.Equals(x.Name, McpScopes.Admin, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // McpApprovalToolAttribute comes with newer MCP modules: matched by name, so older ones still load this module
+    private static bool IsApprovalTool(McpServerTool tool) => tool.Metadata.Any(x => x.GetType().Name == "McpApprovalToolAttribute");
+
     /// <summary>
     /// On in at least one scope that serves it, as the MCP module serves tools: in the scopes it names, and an approval
     /// tool only where the scope has approvers. A tool that names no scope of this installation counts as admin's.
     /// </summary>
     public static bool IsEnabled(McpServerTool tool, IList<McpScope> scopes, IDictionary<string, IReadOnlySet<string>> disabledByScope)
     {
-        // McpApprovalToolAttribute comes with newer MCP modules: matched by name, so older ones still load this module
-        var approvalTool = tool.Metadata.Any(x => x.GetType().Name == "McpApprovalToolAttribute");
+        var approvalTool = IsApprovalTool(tool);
         var served = scopes.Where(x => tool.IsInMcpScope(x.Name) && (!approvalTool || x.SupportsApproval)).Select(x => x.Name).ToList();
         if (served.Count == 0)
         {
