@@ -238,14 +238,16 @@
           </div>
         </article>
 
+        <!-- one card per request: the same reason and end date for several findings of one check is decided once -->
         <article
-          v-for="r in pendingRisks"
+          v-for="{ r, items } in riskGroups"
           :key="r.id"
           class="sp-card sp-approval"
         >
           <header class="sp-approval__header">
             <div>
-              <h4>{{ t("SECURITY_POSTURE.APPROVALS.ACCEPT_RISK_TITLE", { title: r.findingTitle }) }}</h4>
+              <h4 v-if="items.length === 1">{{ t("SECURITY_POSTURE.APPROVALS.ACCEPT_RISK_TITLE", { title: r.findingTitle }) }}</h4>
+              <h4 v-else>{{ t("SECURITY_POSTURE.APPROVALS.ACCEPT_RISK_TITLE_MANY", { control: r.controlId, count: items.length }) }}</h4>
               <p>{{ t("SECURITY_POSTURE.APPROVALS.RISK_REQUESTED", { control: r.controlId, user: r.requestedBy, when: relative(r.createdDate) }) }}</p>
             </div>
             <VcStatus :variant="severityVariant(r.severity)">{{ r.severity }}</VcStatus>
@@ -258,6 +260,19 @@
             <template v-if="r.compensatingControl">
               <dt>{{ t("SECURITY_POSTURE.APPROVALS.MEANWHILE") }}</dt>
               <dd>{{ r.compensatingControl }}</dd>
+            </template>
+            <template v-if="items.length > 1">
+              <dt>{{ t("SECURITY_POSTURE.APPROVALS.FINDINGS") }}</dt>
+              <dd>
+                <ul class="sp-approval__list">
+                  <li
+                    v-for="x in items"
+                    :key="x.id"
+                  >
+                    {{ x.findingTitle }}
+                  </li>
+                </ul>
+              </dd>
             </template>
           </dl>
           <p
@@ -273,14 +288,14 @@
             <VcButton
               icon="lucide-check"
               :loading="busyId === r.id"
-              @click="approveRisk(r.id)"
-              >{{ t("SECURITY_POSTURE.APPROVALS.ACCEPT_THE_RISK") }}</VcButton
+              @click="approveRisks(items)"
+              >{{ items.length === 1 ? t("SECURITY_POSTURE.APPROVALS.ACCEPT_THE_RISK") : t("SECURITY_POSTURE.APPROVALS.ACCEPT_THE_RISK_MANY", { count: items.length }) }}</VcButton
             >
             <VcButton
               variant="outline"
               icon="lucide-x"
-              @click="rejectRisk(r.id)"
-              >{{ t("SECURITY_POSTURE.APPROVALS.REJECT") }}</VcButton
+              @click="rejectRisks(items)"
+              >{{ items.length === 1 ? t("SECURITY_POSTURE.APPROVALS.REJECT") : t("SECURITY_POSTURE.APPROVALS.REJECT_MANY", { count: items.length }) }}</VcButton
             >
           </div>
         </article>
@@ -360,6 +375,17 @@ const busyId = ref<string>();
 const canApprove = computed(() => hasAccess("security-posture:approve"));
 const pendingChanges = computed(() => changes.value.filter((c) => c.state === "PendingApproval"));
 const pendingRisks = computed(() => risks.value.filter((r) => r.state === "Pending"));
+/** pending acceptances asked together: the same check, person, reason and end date */
+const riskGroups = computed(() => {
+  const groups = new Map<string, { r: RiskAcceptance; items: RiskAcceptance[] }>();
+  for (const r of pendingRisks.value) {
+    const key = [r.controlId, r.requestedBy, r.reason, r.compensatingControl ?? "", r.expiresDate].join("\u0001");
+    const group = groups.get(key) ?? { r, items: [] };
+    group.items.push(r);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+});
 /** how risky the operation is: privilege changes first */
 const RISKS: Record<string, { key: string; tone: "danger" | "warning" | "info"; rank: number }> = {
   "user.changing": { key: "RISK_ACCOUNT", tone: "danger", rank: 0 },
@@ -514,8 +540,26 @@ function approvedMessage(state: string): string {
 }
 const approveChange = (id: string) => decide(id, () => api.approveChange(id), approvedMessage);
 const rejectChange = (id: string) => decide(id, () => api.rejectChange(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
-const approveRisk = (id: string) => decide(id, () => api.approveRisk(id), () => t("SECURITY_POSTURE.APPROVALS.RISK_ACCEPTED"));
-const rejectRisk = (id: string) => decide(id, () => api.rejectRisk(id), () => t("SECURITY_POSTURE.APPROVALS.REJECTED"));
+/** decides every acceptance of a group, one after another; stops at the first refusal and says how far it got */
+async function decideRisks(items: RiskAcceptance[], action: (id: string) => Promise<RiskAcceptance>, done: string) {
+  busyId.value = items[0].id;
+  let decided = 0;
+  try {
+    for (const r of items) {
+      await action(r.id);
+      decided++;
+    }
+    notification.success(done);
+  } catch (error) {
+    notification.error(decided ? t("SECURITY_POSTURE.APPROVALS.PARTLY_DECIDED", { decided, count: items.length, error: (error as Error).message }) : (error as Error).message);
+  } finally {
+    busyId.value = undefined;
+    await load();
+  }
+}
+const approveRisks = (items: RiskAcceptance[]) =>
+  decideRisks(items, (id) => api.approveRisk(id), items.length === 1 ? t("SECURITY_POSTURE.APPROVALS.RISK_ACCEPTED") : t("SECURITY_POSTURE.APPROVALS.RISKS_ACCEPTED", { count: items.length }));
+const rejectRisks = (items: RiskAcceptance[]) => decideRisks(items, (id) => api.rejectRisk(id), t("SECURITY_POSTURE.APPROVALS.REJECTED"));
 
 function guardApproved(request: GuardRequest): string {
   if (request.kind === GUARD_MODE_REQUEST) return t("SECURITY_POSTURE.APPROVALS.GUARD_MODE_APPROVED");
@@ -548,6 +592,11 @@ useRefreshOnReturn(load);
 
 <style lang="scss">
 @use "../styles/shared";
+
+.sp-approval__list {
+  margin: 0;
+  padding-inline-start: 18px;
+}
 
 .sp-approval {
   &__header {

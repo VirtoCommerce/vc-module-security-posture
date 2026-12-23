@@ -112,8 +112,8 @@ Walk the security officer through the weekly routine:
 
 1. **Security posture**: what needs you, the score, what regressed, what is late.
 2. **Security Guard**: what needs a person now, and what was blocked or recorded in the last 7 days.
-3. **Findings**: request automatic fixes, accept risks with an end date.
-4. **Approvals**: the approver decides on fixes, risk acceptances and Security Guard requests.
+3. **Findings**: request automatic fixes, accept risks with an end date. When other open findings of the same check have the same problem, **Send for all** sends one request for all of them.
+4. **Approvals**: the approver decides on fixes, risk acceptances and Security Guard requests. Risk acceptances sent together are one card with one decision.
 5. **Compliance**: coverage per framework and evidence packs for auditors.
 6. **Rules**: review staged rule updates before activating them.
 

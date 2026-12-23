@@ -48,7 +48,7 @@ States: `PendingApproval`, `Approved`, `Applied`, `Verified`, `Failed`, `Rejecte
 
 | Method | Endpoint | Permission | Purpose |
 |---|---|---|---|
-| `POST` | `/risk-acceptances` | `accept-risk` | Request (`findingId`, `reason`, `compensatingControl`, `expiresDate` within 90 days). When the check passes later, the assessment resolves the finding and revokes its approved and pending acceptances |
+| `POST` | `/risk-acceptances` | `accept-risk` | Request (`findingId`, `reason`, `compensatingControl`, `expiresDate` within 90 days). `alsoFindingIds` adds other open findings of the same check with the same reason: each gets its own acceptance, all are created or none. When the check passes later, the assessment resolves the finding and revokes its approved and pending acceptances |
 | `POST` | `/risk-acceptances/search` | `read` | By state, finding, or approved ones expiring within N days; `take` up to 200 |
 | `POST` | `/risk-acceptances/{id}/approve` | `approve` | Approve; the finding becomes `RiskAccepted`. Not by the requester |
 | `POST` | `/risk-acceptances/{id}/reject` | `approve` | Reject |

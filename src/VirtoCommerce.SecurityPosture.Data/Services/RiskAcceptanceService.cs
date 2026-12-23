@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,15 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
 {
     public const int MaxDays = 90;
 
+    /// <summary>How many other findings of the same check one request may add.</summary>
+    public const int MaxFindingsPerRequest = 99;
+
+    /// <summary>The states of a finding a risk can be accepted for: open ones.</summary>
+    private static readonly FrozenSet<string> _acceptableStates = new[]
+    {
+        nameof(FindingState.Open), nameof(FindingState.InProgress), nameof(FindingState.Regressed),
+    }.ToFrozenSet();
+
     public async Task<RiskAcceptance> RequestAsync(RiskAcceptanceRequest request, string requester)
     {
         var finding = await db.Findings.FirstOrDefaultAsync(x => x.Id == request.FindingId) ?? throw new InvalidOperationException("Finding not found.");
@@ -28,21 +39,58 @@ public class RiskAcceptanceService(SecurityPostureDbContext db, IEventPublisher 
         {
             throw new InvalidOperationException($"Choose an end date within the next {MaxDays} days.");
         }
-        var existing = await db.RiskAcceptances.AnyAsync(x => x.FindingId == request.FindingId && (x.State == nameof(RiskAcceptanceState.Pending) || x.State == nameof(RiskAcceptanceState.Approved)));
+        var findings = await GetFindingsToAcceptAsync(finding, request.AlsoFindingIds);
+        var ids = findings.Select(x => x.Id).ToList();
+        var existing = await db.RiskAcceptances.AnyAsync(x => ids.Contains(x.FindingId) && (x.State == nameof(RiskAcceptanceState.Pending) || x.State == nameof(RiskAcceptanceState.Approved)));
         if (existing)
         {
-            throw new InvalidOperationException("This finding already has a pending or approved risk acceptance.");
+            throw new InvalidOperationException(ids.Count == 1
+                ? "This finding already has a pending or approved risk acceptance."
+                : "One of these findings already has a pending or approved risk acceptance.");
         }
-        var model = new RiskAcceptance
+        RiskAcceptance first = null;
+        foreach (var item in findings)
         {
-            Id = Guid.NewGuid().ToString("N"), FindingId = finding.Id, ControlId = finding.ControlId, FindingTitle = finding.Title,
-            Severity = (Severity)finding.Severity, Reason = request.Reason, CompensatingControl = request.CompensatingControl,
-            ExpiresDate = request.ExpiresDate, State = RiskAcceptanceState.Pending, RequestedBy = requester, CreatedBy = requester, CreatedDate = now,
-        };
-        db.RiskAcceptances.Add(new RiskAcceptanceEntity().FromModel(model));
-        AddEvent(finding.Id, "RiskAcceptanceRequested", finding.State, finding.State, requester, $"Until {request.ExpiresDate:yyyy-MM-dd}: {request.Reason}");
+            var model = new RiskAcceptance
+            {
+                Id = Guid.NewGuid().ToString("N"), FindingId = item.Id, ControlId = item.ControlId, FindingTitle = item.Title,
+                Severity = (Severity)item.Severity, Reason = request.Reason, CompensatingControl = request.CompensatingControl,
+                ExpiresDate = request.ExpiresDate, State = RiskAcceptanceState.Pending, RequestedBy = requester, CreatedBy = requester, CreatedDate = now,
+            };
+            first ??= model;
+            db.RiskAcceptances.Add(new RiskAcceptanceEntity().FromModel(model));
+            AddEvent(item.Id, "RiskAcceptanceRequested", item.State, item.State, requester, $"Until {request.ExpiresDate:yyyy-MM-dd}: {request.Reason}");
+        }
         await db.SaveChangesAsync();
-        return model;
+        return first;
+    }
+
+    /// <summary>The finding first, then the other findings of the same control that are still open; anything else is refused.</summary>
+    private async Task<List<FindingEntity>> GetFindingsToAcceptAsync(FindingEntity finding, IList<string> alsoIds)
+    {
+        var others = (alsoIds ?? []).Where(id => !string.IsNullOrEmpty(id) && id != finding.Id).Distinct().ToList();
+        if (others.Count == 0)
+        {
+            return [finding];
+        }
+        if (others.Count > MaxFindingsPerRequest)
+        {
+            throw new InvalidOperationException($"Accept the risk for at most {MaxFindingsPerRequest + 1} findings at once.");
+        }
+        var found = await db.Findings.Where(x => others.Contains(x.Id)).ToListAsync();
+        if (found.Count != others.Count)
+        {
+            throw new InvalidOperationException("Finding not found.");
+        }
+        if (found.Any(x => !string.Equals(x.ControlId, finding.ControlId, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("Accept the risk together only for findings of the same check.");
+        }
+        if (found.Any(x => !_acceptableStates.Contains(x.State)))
+        {
+            throw new InvalidOperationException("Only open findings can get a risk acceptance.");
+        }
+        return [finding, .. found.OrderBy(x => x.Title, StringComparer.OrdinalIgnoreCase)];
     }
 
     public async Task<RiskAcceptance> GetAsync(string id) =>

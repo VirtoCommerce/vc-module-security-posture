@@ -206,13 +206,28 @@
               type="date"
               :label="t('SECURITY_POSTURE.FINDING.RISK_UNTIL')"
             />
+            <!-- the same problem on other assets of this check: offered on save, one reason for all -->
+            <p
+              v-if="riskSiblings.length"
+              class="sp-note"
+            >
+              {{ t("SECURITY_POSTURE.FINDING.RISK_ALSO", { count: riskSiblings.length }) }}
+            </p>
             <p class="sp-note">{{ t("SECURITY_POSTURE.FINDING.RISK_NOTE") }}</p>
             <div class="sp-actions">
               <VcButton
+                v-if="riskSiblings.length"
                 :disabled="!riskReason || !riskUntil"
                 :loading="busy"
-                @click="submitRisk"
-                >{{ t("SECURITY_POSTURE.FINDING.SUBMIT") }}</VcButton
+                @click="submitRisk(true)"
+                >{{ t("SECURITY_POSTURE.FINDING.SUBMIT_ALL", { count: riskSiblings.length + 1 }) }}</VcButton
+              >
+              <VcButton
+                :variant="riskSiblings.length ? 'outline' : 'primary'"
+                :disabled="!riskReason || !riskUntil"
+                :loading="busy"
+                @click="submitRisk(false)"
+                >{{ riskSiblings.length ? t("SECURITY_POSTURE.FINDING.SUBMIT_ONLY_THIS") : t("SECURITY_POSTURE.FINDING.SUBMIT") }}</VcButton
               >
               <VcButton
                 variant="ghost"
@@ -408,7 +423,7 @@
 import { notification, useBlade, useBladeWidgets, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcCard, VcContainer, VcInput, VcStatus, VcTextarea } from "@vc-shell/framework/ui";
 import { computed, ref, watch } from "vue";
-import { api, type ChangeRequest, type FindingDetails } from "../api";
+import { api, type ChangeRequest, type Finding, type FindingDetails } from "../api";
 import {
   changeVariant,
   daysUntil,
@@ -486,6 +501,8 @@ const reason = ref("");
 const riskReason = ref("");
 const riskCompensating = ref("");
 const riskUntil = ref("");
+/** open findings of the same check without a risk acceptance yet, offered for the same request */
+const riskSiblings = ref<Finding[]>([]);
 
 const f = computed(() => details.value!.finding);
 // The reason behind the control; nothing when the only text available would repeat the title.
@@ -634,19 +651,39 @@ function openRisk() {
   const until = new Date(Date.now() + 30 * 86_400_000);
   riskUntil.value = until.toISOString().slice(0, 10);
   panel.value = "risk";
+  void loadRiskSiblings();
 }
 
-async function submitRisk() {
+async function loadRiskSiblings() {
+  riskSiblings.value = [];
+  const current = f.value;
+  try {
+    const [found, waiting] = await Promise.all([
+      api.findings({ controlId: current.controlId, onlyOpen: true, take: 100 }),
+      api.risks(["Pending", "Approved"]),
+    ]);
+    const taken = new Set(waiting.results.map((r) => r.findingId));
+    riskSiblings.value = found.results.filter((x) => x.id !== current.id && x.controlId === current.controlId && !taken.has(x.id));
+  } catch {
+    // without the list the request covers this finding only
+  }
+}
+
+/** sends the request for this finding, and with all set for the other open findings of the same check too */
+async function submitRisk(all: boolean) {
+  const also = all ? riskSiblings.value.map((x) => x.id) : [];
   busy.value = true;
   try {
     await api.requestRisk({
       findingId: f.value.id,
+      alsoFindingIds: also,
       reason: riskReason.value,
       compensatingControl: riskCompensating.value || undefined,
       // the end of the chosen day where the person is, so the date shown back is the one they picked
       expiresDate: new Date(`${riskUntil.value}T23:59:00`).toISOString(),
     });
-    await afterChange(t("SECURITY_POSTURE.FINDING.RISK_SENT"));
+    const count = also.length + 1;
+    await afterChange(count > 1 ? t("SECURITY_POSTURE.FINDING.RISK_SENT_MANY", { count }) : t("SECURITY_POSTURE.FINDING.RISK_SENT"));
   } catch (error) {
     notification.error((error as Error).message);
   } finally {

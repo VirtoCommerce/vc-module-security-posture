@@ -231,6 +231,43 @@ public class ChangeFlowTests
     }
 
     [Fact]
+    public async Task RiskAcceptance_ForSeveralFindingsOfOneCheck_CreatesOneForEach_OrNone()
+    {
+        using var db = NewDb();
+        var clock = new TestClock();
+        var risks = new RiskAcceptanceService(db, new NoEvents(), clock);
+        var a = await SeedFindingAsync(db, "VC-API-002", "app-a");
+        var b = await SeedFindingAsync(db, "VC-API-002", "app-b");
+        var c = await SeedFindingAsync(db, "VC-API-002", "app-c");
+        var other = await SeedFindingAsync(db, "VC-IAM-006", "installation");
+        var resolved = await SeedFindingAsync(db, "VC-API-002", "app-d", FindingState.Resolved);
+        RiskAcceptanceRequest Request(params string[] also) => new()
+        {
+            FindingId = a, AlsoFindingIds = also, Reason = "Test apps of the platform team", ExpiresDate = clock.Peek.AddDays(30),
+        };
+
+        // another check, or a finding that isn't open, refuses the whole request
+        await Assert.ThrowsAsync<InvalidOperationException>(() => risks.RequestAsync(Request(b, other), "alice"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => risks.RequestAsync(Request(b, resolved), "alice"));
+        Assert.Empty(await db.RiskAcceptances.AsNoTracking().ToListAsync(Ct));
+
+        var first = await risks.RequestAsync(Request(b, c, b), "alice");
+
+        Assert.Equal(a, first.FindingId);
+        var created = await db.RiskAcceptances.AsNoTracking().ToListAsync(Ct);
+        Assert.Equal(new[] { a, b, c }.Order(), created.Select(x => x.FindingId).Order());
+        Assert.All(created, x => Assert.Equal(nameof(RiskAcceptanceState.Pending), x.State));
+
+        // one of them is already waiting: nothing new is created
+        var d = await SeedFindingAsync(db, "VC-API-002", "app-e");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => risks.RequestAsync(new RiskAcceptanceRequest
+        {
+            FindingId = d, AlsoFindingIds = [c], Reason = "x", ExpiresDate = clock.Peek.AddDays(30),
+        }, "alice"));
+        Assert.Equal(3, await db.RiskAcceptances.CountAsync(Ct));
+    }
+
+    [Fact]
     public async Task FailedAssessment_IsStillStored()
     {
         var failing = new FailFindingInserts();
@@ -269,6 +306,21 @@ public class ChangeFlowTests
             Id = Guid.NewGuid().ToString("N"), Fingerprint = "VC-MFA-001|installation|installation", ControlId = "VC-MFA-001", Title = "MFA",
             Category = "IdentityAccess", Severity = Severity.High, AssetType = "installation", AssetKey = "installation", AssetName = "Installation",
             State = state, FirstSeenDate = DateTime.UtcNow, LastSeenDate = DateTime.UtcNow, RemediationKind = RemediationKind.Automatic,
+            ScenarioId = "", CreatedDate = DateTime.UtcNow,
+        };
+        db.Findings.Add(new FindingEntity().FromModel(finding, new PrimaryKeyResolvingMap()));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return finding.Id;
+    }
+
+    private static async Task<string> SeedFindingAsync(SecurityPostureDbContext db, string controlId, string assetKey, FindingState state = FindingState.Open)
+    {
+        var finding = new Finding
+        {
+            Id = Guid.NewGuid().ToString("N"), Fingerprint = $"{controlId}|asset|{assetKey}", ControlId = controlId, Title = $"{controlId} {assetKey}",
+            Category = "ApiIntegrations", Severity = Severity.Critical, AssetType = "asset", AssetKey = assetKey, AssetName = assetKey,
+            State = state, FirstSeenDate = DateTime.UtcNow, LastSeenDate = DateTime.UtcNow, RemediationKind = RemediationKind.Guided,
             ScenarioId = "", CreatedDate = DateTime.UtcNow,
         };
         db.Findings.Add(new FindingEntity().FromModel(finding, new PrimaryKeyResolvingMap()));
