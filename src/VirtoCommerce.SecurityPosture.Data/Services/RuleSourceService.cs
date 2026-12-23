@@ -274,12 +274,11 @@ public class RuleSourceService(
         }
         else
         {
-            var retired = string.Equals(entity.Location?.Trim(), feed.RetiredUrl, StringComparison.OrdinalIgnoreCase);
             // the public feed's address and the trusted key come from the configuration only (see ApplySource): a value
             // set through the API by an earlier build doesn't survive a restart
-            entity.Location = feed.Id == VirtoFeeds.PublicSourceId
-                ? feed.ConfiguredUrl ?? feed.DefaultUrl
-                : feed.ConfiguredUrl ?? (retired ? feed.DefaultUrl : entity.Location);
+            var retired = string.Equals(entity.Location?.Trim(), feed.RetiredUrl, StringComparison.OrdinalIgnoreCase);
+            var keepLocation = feed.Id != VirtoFeeds.PublicSourceId && !retired;
+            entity.Location = feed.ConfiguredUrl ?? (keepLocation ? entity.Location : feed.DefaultUrl);
             entity.Ref = trustedKey;
         }
         await db.SaveChangesAsync();

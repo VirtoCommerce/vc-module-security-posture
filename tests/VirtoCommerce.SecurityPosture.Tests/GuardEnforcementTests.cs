@@ -497,7 +497,7 @@ public class GuardEnforcementTests
         answers.Add(await SignInAsync("/connect/token/", "Elena", StatusCodes.Status400BadRequest));
         answers.Add(await SignInAsync("/connect/token/", "elena", StatusCodes.Status400BadRequest));
 
-        Assert.Equal(new[] { false, false, false, false, false, false, false, true }, answers);
+        Assert.Equal([false, false, false, false, false, false, false, true], answers);
         Assert.Equal(StatusCodes.Status429TooManyRequests, http.Response.StatusCode);
         Assert.True(int.Parse(http.Response.Headers["Retry-After"].ToString()) >= 1);
         // another user behind the same address (a storefront proxy) still signs in
