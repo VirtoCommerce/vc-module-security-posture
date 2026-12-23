@@ -189,10 +189,10 @@
           </header>
           <ul class="sp-hn-needs">
             <li
-              v-for="(n, i) in needs"
+              v-for="n in needs"
               :key="n.id"
               class="sp-hn-row sp-hn-row--card"
-              :class="`is-${n.tone}`"
+              :class="[`is-${n.tone}`, { 'has-dismiss': n.dismiss }]"
             >
               <VcIcon
                 class="sp-hn-row__icon"
@@ -206,10 +206,18 @@
               <VcButton
                 v-if="n.action"
                 class="sp-hn-row__action"
-                :variant="i === 0 && n.tone !== 'ok' ? 'primary' : 'outline'"
+                :variant="n.id === primaryNeed ? 'primary' : 'outline'"
                 @click="n.action.run"
                 >{{ n.action.label }}</VcButton
               >
+              <button
+                v-if="n.dismiss"
+                type="button"
+                class="sp-link sp-hn-row__dismiss"
+                @click="n.dismiss.run"
+              >
+                {{ n.dismiss.label }}
+              </button>
             </li>
           </ul>
         </section>
@@ -522,12 +530,19 @@ async function downloadReport() {
   }
 }
 
-function takeTour() {
+/** the tour was taken or turned down in this browser: the offer in "What needs you" goes away */
+const tourTaken = ref(tourSeen());
+function rememberTour() {
+  tourTaken.value = true;
   try {
     localStorage.setItem(TOUR_KEY, "1");
   } catch {
     // nothing to remember in a private window
   }
+}
+
+function takeTour() {
+  rememberTour();
   startTour();
 }
 
@@ -599,7 +614,7 @@ const stages = computed<Stage[]>(() => {
         {
           id: "tour",
           title: t("SECURITY_POSTURE.HOME.TASK_TOUR"),
-          done: tourSeen(),
+          done: tourTaken.value,
           optional: true,
           repeatable: true,
           action: { label: t("SECURITY_POSTURE.HOME.TAKE_TOUR"), run: takeTour },
@@ -743,6 +758,10 @@ interface Need {
   title: string;
   text?: string;
   action?: { label: string; run: () => void };
+  /** a quiet way to say no, such as "Not now" */
+  dismiss?: { label: string; run: () => void };
+  /** an offer rather than a task: its button never takes the primary look from the work */
+  invitation?: boolean;
 }
 
 const meLine = computed(() => {
@@ -771,6 +790,8 @@ const needs = computed<Need[]>(() => {
 
   const list = [
     emergencyNeed(access),
+    // the tour is offered to each person once, in their own browser: the setup stage that holds it is often done already
+    tourTaken.value ? undefined : tourNeed(),
     noApprover && setupDone.value ? soloNeed(myRequests.length) : undefined,
     forMe.length ? decideNeed(forMe.length) : undefined,
     blockedNeed(d.guard?.lastWeek?.Block ?? 0),
@@ -792,6 +813,22 @@ const needs = computed<Need[]>(() => {
   }
   return shown;
 });
+
+/** the first piece of work gets the primary button; an offer such as the tour never does */
+const primaryNeed = computed(() => needs.value.find((n) => n.tone !== "ok" && !n.invitation)?.id);
+
+function tourNeed(): Need {
+  return {
+    id: "tour",
+    tone: "info",
+    icon: "lucide-map",
+    title: t("SECURITY_POSTURE.HOME.NEED_TOUR"),
+    text: t("SECURITY_POSTURE.HOME.NEED_TOUR_TEXT"),
+    invitation: true,
+    action: { label: t("SECURITY_POSTURE.HOME.TAKE_TOUR"), run: takeTour },
+    dismiss: { label: t("SECURITY_POSTURE.HOME.NOT_NOW"), run: () => rememberTour() },
+  };
+}
 
 function emergencyNeed(access: GuardAccessItem[]): Need | undefined {
   const emergency = access.filter((a) => a.emergency);
@@ -1498,9 +1535,26 @@ useRefreshOnReturn(load);
     justify-self: end;
   }
 
+  &.has-dismiss {
+    grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  }
+
+  &__dismiss {
+    min-height: 32px;
+    font-size: 13px;
+  }
+
   // a narrow blade: the action goes under the text, lined up with it
   @container (max-width: 480px) {
     grid-template-columns: 20px minmax(0, 1fr);
+
+    &.has-dismiss {
+      grid-template-columns: 20px auto minmax(0, 1fr);
+    }
+
+    &__text {
+      grid-column: 2 / -1;
+    }
 
     &__action {
       grid-column: 2;
