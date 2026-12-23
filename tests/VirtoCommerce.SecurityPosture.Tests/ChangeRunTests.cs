@@ -14,7 +14,6 @@ using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Repositories;
 using VirtoCommerce.SecurityPosture.Data.Services;
-using VirtoCommerce.SecurityPosture.Data.Sources;
 using Xunit;
 
 namespace VirtoCommerce.SecurityPosture.Tests;

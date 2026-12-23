@@ -78,6 +78,36 @@
           "title": "Changements de sécurité par minute",
           "description": "En mode Protéger : changements d'utilisateurs, de rôles, de clés d'API et d'applications autorisés par utilisateur et par minute."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Envoyer les e-mails de sécurité",
+          "description": "Envoie des e-mails pour les nouvelles anomalies critiques et élevées, les blocages de Security Guard, les accès d'urgence et les demandes en attente d'approbation, ainsi que les résumés quotidien et hebdomadaire. Nécessite le module Notifications et sa passerelle e-mail."
+        },
+        "AdditionalRecipients": {
+          "title": "Destinataires supplémentaires",
+          "description": "Adresses séparées par des virgules qui reçoivent les e-mails de sécurité en plus des personnes ayant un rôle Security Posture (et des administrateurs tant que personne n'en a). Les demandes en attente d'approbation ne vont qu'aux approbateurs."
+        },
+        "MinSeverity": {
+          "title": "Gravité minimale envoyée par e-mail",
+          "description": "Les anomalies critiques et élevées sont envoyées après la vérification qui les a trouvées ; les moyennes arrivent dans le résumé quotidien."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Planification du résumé quotidien (cron)",
+            "description": "Quand le résumé quotidien est envoyé, sous forme d'expression cron en UTC : nouvelles anomalies moyennes et, en mode Protect, ce que Security Guard a arrêté et laissé passer."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Planification du résumé hebdomadaire (cron)",
+            "description": "Quand le résumé hebdomadaire est envoyé en mode Observe, sous forme d'expression cron en UTC : ce que Security Guard a enregistré et ce que Protect aurait arrêté."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Adresse du back-office pour les liens",
+          "description": "L'adresse de ce back-office, par exemple https://admin.example.com, pour les boutons des e-mails. Vide : les e-mails n'ont pas de liens."
+        }
       }
     }
   }

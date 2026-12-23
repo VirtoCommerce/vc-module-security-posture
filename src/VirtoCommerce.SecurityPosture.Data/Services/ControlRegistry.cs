@@ -13,11 +13,6 @@ using VirtoCommerce.SecurityPosture.Data.Repositories;
 
 namespace VirtoCommerce.SecurityPosture.Data.Services;
 
-/// <summary>Cache region of the active controls; expiring it reaches every node of a scaled-out platform.</summary>
-public class ControlCacheRegion : CancellableCacheRegion<ControlCacheRegion>
-{
-}
-
 /// <summary>Active controls of every active pack; cached in the platform cache until a pack changes.</summary>
 public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryCache platformMemoryCache, ILogger<ControlRegistry> logger) : IControlRegistry
 {

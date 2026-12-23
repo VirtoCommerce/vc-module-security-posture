@@ -376,7 +376,7 @@
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
 import { computed, getCurrentInstance, onMounted, ref } from "vue";
-import { api, type Severity } from "../api";
+import { api, type NotificationsStatus, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
 import { CATEGORY_ICONS, CATEGORY_LABELS, formatDateTime, relative, severityVariant } from "../format";
 import { modeName } from "../guard-format";
@@ -604,6 +604,7 @@ const stages = computed<Stage[]>(() => {
           done: roles.approvers >= 1 && roles.separateApprover && roles.rolesWithManageAndApprove === 0,
           action: { label: t("SECURITY_POSTURE.HOME.HOW"), run: () => (showRoleHelp.value = true) },
         },
+        emailsTask(d.setup.notifications),
       ],
     },
     {
@@ -638,6 +639,41 @@ const stages = computed<Stage[]>(() => {
   ];
   return list.map((s) => ({ ...s, done: s.tasks.every((x) => x.done || x.optional) }));
 });
+
+/** who receives the security emails, from the people with the roles and the addresses of the settings */
+function emailsTask(n?: NotificationsStatus): Task {
+  const ready = !!n && n.available && n.enabled && n.recipients.length > 0;
+  return {
+    id: "emails",
+    title: t("SECURITY_POSTURE.HOME.TASK_EMAILS"),
+    detail: emailsDetail(n),
+    done: ready,
+    optional: true,
+    repeatable: true,
+    action: ready && hasAccess("security-posture:manage") ? { label: t("SECURITY_POSTURE.HOME.SEND_TEST_EMAIL"), run: sendTestEmail } : undefined,
+  };
+}
+
+function emailsDetail(n?: NotificationsStatus): string {
+  if (!n?.available) return t("SECURITY_POSTURE.HOME.TASK_EMAILS_UNAVAILABLE");
+  if (!n.enabled) return t("SECURITY_POSTURE.HOME.TASK_EMAILS_OFF");
+  if (!n.recipients.length) return t("SECURITY_POSTURE.HOME.TASK_EMAILS_NONE");
+  const SHOWN = 3;
+  const names = n.recipients.slice(0, SHOWN).map((r) => (r.userName && r.email ? `${r.userName} (${r.email})` : (r.userName ?? r.email ?? "")));
+  const list = n.recipients.length > SHOWN ? t("SECURITY_POSTURE.HOME.TASK_EMAILS_MORE", { list: names.join(", "), count: n.recipients.length - SHOWN }) : names.join(", ");
+  const admins = n.recipients.some((r) => r.sources.includes("administrator"));
+  return t(admins ? "SECURITY_POSTURE.HOME.TASK_EMAILS_TO_ADMINS" : "SECURITY_POSTURE.HOME.TASK_EMAILS_TO", { list });
+}
+
+async function sendTestEmail() {
+  try {
+    const { sent } = await api.sendTestEmail();
+    if (sent > 0) notification.success(t("SECURITY_POSTURE.HOME.TEST_EMAIL_SENT", { count: sent }));
+    else notification.warning(t("SECURITY_POSTURE.HOME.TEST_EMAIL_NONE"));
+  } catch (error) {
+    notification.error((error as Error).message);
+  }
+}
 
 /** stage 2 (a separate approver) isn't done: in Protect, access and leaving Protect would have nobody to approve them */
 const secondPersonMissing = computed(() => stages.value.some((s) => s.id === "second" && !s.done));

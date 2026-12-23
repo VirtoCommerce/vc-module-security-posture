@@ -78,6 +78,36 @@
           "title": "1 分あたりのセキュリティ変更数",
           "description": "保護モード: 1 人のユーザーに 1 分間で許可される、ユーザー・ロール・API キー・アプリケーションの変更数。"
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "セキュリティメールを送信",
+          "description": "新しい重大・高の検出事項、Security Guard によるブロック、緊急アクセス、承認待ちのリクエスト、および日次・週次ダイジェストをメールで送信します。Notifications モジュールとそのメールゲートウェイが必要です。"
+        },
+        "AdditionalRecipients": {
+          "title": "追加の受信者",
+          "description": "Security Posture のロールを持つユーザー（誰もロールを持たない間は管理者）に加えてセキュリティメールを受け取るアドレス（カンマ区切り）。承認待ちのリクエストは承認者にのみ送信されます。"
+        },
+        "MinSeverity": {
+          "title": "メール送信する最低の重大度",
+          "description": "重大・高の検出事項は検出したチェックの後に送信され、中は日次ダイジェストに含まれます。"
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "日次ダイジェストのスケジュール（cron）",
+            "description": "日次ダイジェストを送信する時刻（UTC の cron 式）。新しい中の検出事項と、Protect モードでは Security Guard が停止・許可した変更を含みます。"
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "週次ダイジェストのスケジュール（cron）",
+            "description": "Observe モードで週次ダイジェストを送信する時刻（UTC の cron 式）。Security Guard が記録した内容と、Protect なら停止していた変更を含みます。"
+          }
+        },
+        "BackofficeUrl": {
+          "title": "リンク用の管理画面アドレス",
+          "description": "メール内のボタンに使うこの管理画面のアドレス（例: https://admin.example.com）。空の場合、メールにリンクは含まれません。"
+        }
       }
     }
   }

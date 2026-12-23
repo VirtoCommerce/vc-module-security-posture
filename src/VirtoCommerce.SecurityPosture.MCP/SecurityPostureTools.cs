@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Security.Claims;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -13,18 +11,12 @@ using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.Platform.Core;
-using VirtoCommerce.Platform.Core.Security;
-using VirtoCommerce.Platform.Core.Security.Search;
 using VirtoCommerce.Platform.Core.Security.SignInLog;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SecurityPosture.MCP;
-
-public sealed class McpAssemblyMarker
-{
-}
 
 /// <summary>Security Posture for the security officer's agent. Reading is free; every change waits for another person.</summary>
 [McpServerToolType]

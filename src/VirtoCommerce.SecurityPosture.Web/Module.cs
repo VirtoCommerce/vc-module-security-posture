@@ -19,12 +19,14 @@ using VirtoCommerce.Platform.Data.MySql.Extensions;
 using VirtoCommerce.Platform.Data.PostgreSql.Extensions;
 using VirtoCommerce.Platform.Data.SqlServer.Extensions;
 using VirtoCommerce.SecurityPosture.Core;
+using VirtoCommerce.SecurityPosture.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Facts;
 using VirtoCommerce.SecurityPosture.Data.Guard;
 using VirtoCommerce.SecurityPosture.Data.Jobs;
 using VirtoCommerce.SecurityPosture.Data.MySql;
+using VirtoCommerce.SecurityPosture.Data.Notifications;
 using VirtoCommerce.SecurityPosture.Data.PostgreSql;
 using VirtoCommerce.SecurityPosture.Data.Repositories;
 using VirtoCommerce.SecurityPosture.Data.Services;
@@ -39,6 +41,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
 {
     private const string StoreModuleId = "VirtoCommerce.Store";
     private const string McpModuleId = "VirtoCommerce.MCP";
+    private const string NotificationsModuleId = "VirtoCommerce.Notifications";
 
     public ManifestModuleInfo ModuleInfo { get; set; }
     public IConfiguration Configuration { get; set; }
@@ -106,6 +109,13 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<ISetupStatusService, SetupStatusService>();
         serviceCollection.AddSingleton<PostureChangeHandler>();
 
+        // Security emails: built here, sent through the Notifications module when it is installed (a no-op without it).
+        serviceCollection.AddSingleton<INotificationPeopleDirectory, NotificationPeopleDirectory>();
+        serviceCollection.AddTransient<INotificationRecipientService, NotificationRecipientService>();
+        serviceCollection.AddTransient<ISecurityNotifier, SecurityNotifier>();
+        serviceCollection.AddTransient<ISecurityMailer, NullSecurityMailer>();
+        serviceCollection.AddSingleton<SecurityNotificationHandler>();
+
         // Security Guard: rules, decisions and approvals (enforcement is wired separately).
         serviceCollection.AddSingleton<GuardRuleEvaluator>();
         serviceCollection.AddSingleton<IGuardRuleProvider, GuardRuleProvider>();
@@ -127,15 +137,34 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
             .WithId("SecurityPosture.Maintenance")
             .WithCron("30 2 * * *"));
 
+        serviceCollection.AddRecurringJob<DailyDigestJob, DailyDigestPayload>(schedule => schedule
+            .WithId("SecurityPosture.DailyDigest")
+            .FromSettings(ModuleConstants.Settings.Notifications.Enabled, ModuleConstants.Settings.Notifications.DailyDigestCron));
+        serviceCollection.AddRecurringJob<WeeklyDigestJob, WeeklyDigestPayload>(schedule => schedule
+            .WithId("SecurityPosture.WeeklyDigest")
+            .FromSettings(ModuleConstants.Settings.Notifications.Enabled, ModuleConstants.Settings.Notifications.WeeklyDigestCron));
+
         if (ModuleService.IsInstalled(McpModuleId))
         {
             AddMcp(serviceCollection);
+        }
+        if (ModuleService.IsInstalled(NotificationsModuleId))
+        {
+            AddNotifications(serviceCollection);
         }
     }
 
     // Separate method: the MCP assemblies are touched only when the MCP module is installed.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void AddMcp(IServiceCollection serviceCollection) => MCP.McpRegistration.Register(serviceCollection);
+
+    // Separate methods: the Notifications assemblies are touched only when the Notifications module is installed.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddNotifications(IServiceCollection serviceCollection) => Notifications.NotificationsRegistration.Register(serviceCollection);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RegisterNotificationTemplates(IServiceProvider serviceProvider, string moduleFolder) =>
+        Notifications.NotificationsRegistration.RegisterTemplates(serviceProvider, moduleFolder);
 
     public void PostInitialize(IApplicationBuilder appBuilder)
     {
@@ -149,6 +178,13 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
 
         appBuilder.RegisterEventHandler<ObjectSettingChangedEvent, PostureChangeHandler>();
         appBuilder.RegisterEventHandler<UserChangedEvent, PostureChangeHandler>();
+        appBuilder.RegisterEventHandler<AssessmentCompletedEvent, SecurityNotificationHandler>();
+        appBuilder.RegisterEventHandler<GuardDecisionEvent, SecurityNotificationHandler>();
+        appBuilder.RegisterEventHandler<GuardRequestStateChangedEvent, SecurityNotificationHandler>();
+        if (ModuleService.IsInstalled(NotificationsModuleId))
+        {
+            RegisterNotificationTemplates(serviceProvider, ModuleInfo.FullPhysicalPath);
+        }
         appBuilder.UseSecurityGuardEnforcement();
 
         using (var serviceScope = serviceProvider.CreateScope())

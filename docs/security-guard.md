@@ -163,4 +163,4 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 - Changes that don't go through these platform endpoints (other modules writing users directly, xAPI) are recorded after the fact from `UserChangingEvent` but not stopped.
 - Rate limits count per platform instance; several instances behind a load balancer multiply them — use the gateway's limits there.
 - Permanent operators change only in the server configuration and need a restart.
-- Notifications about temporary operators and emergency access aren't sent yet.
+- Emails: blocks, emergency access, requests waiting for an approver and the digests, see [Security emails](notifications.md). Temporary access given at once by a security officer isn't emailed.

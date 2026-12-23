@@ -42,6 +42,19 @@ Change the mode on the Guard screen or through `PUT api/security-posture/guard/m
 | `SecurityPosture.Guard.SignInPerMinute` | Integer | `10` | Protect: password sign-in attempts per IP address per minute. |
 | `SecurityPosture.Guard.SecurityApiPerMinute` | Integer | `60` | Protect: changes to users, roles, API keys and applications per user per minute. |
 
+### Notifications
+
+Security emails, see [Security emails](notifications.md).
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| `SecurityPosture.Notifications.Enabled` | Boolean | `true` | Turns the security emails on or off. Nothing is sent without the Notifications module. |
+| `SecurityPosture.Notifications.AdditionalRecipients` | Text | empty | Comma-separated addresses that receive the emails besides the people with the module's roles. Requests waiting for approval go to approvers only. |
+| `SecurityPosture.Notifications.MinSeverity` | Text | `Medium` | `Critical`, `High` or `Medium`: the lowest severity of a new finding that is emailed. |
+| `SecurityPosture.Notifications.DailyDigest.Cron` | Text | `0 8 * * *` | Schedule of the daily digest, cron in UTC. |
+| `SecurityPosture.Notifications.WeeklyDigest.Cron` | Text | `0 8 * * 1` | Schedule of the weekly digest (Observe only), cron in UTC. |
+| `SecurityPosture.Notifications.BackofficeUrl` | Text | empty | The back office address for the links in the emails. The configuration key below takes precedence. |
+
 ### Configuration keys
 
 | Key | Default | What it does |
@@ -53,6 +66,8 @@ Change the mode on the Guard screen or through `PUT api/security-posture/guard/m
 | `SecurityPosture:Feeds:PrivateUrl` | none | Address of Virto's private feed (system source `virto-private`: Virto security advisories for customers). Not needed when `PrivateSasToken` is the whole SAS URL Virto Commerce gives, which carries the address of the customer's own container; set it only with a token that is just the query string, or for a mirror. Applied like `PublicUrl` |
 | `SecurityPosture:Feeds:PrivateSasToken` | empty | **Secret.** The customer's SAS URL for the private feed, as Virto Commerce gives it: `https://<account>.blob.core.windows.net/cust-<code>/?sv=…&sig=…` (address and token). A query string alone (`sv=…&sig=…`) works with `PrivateUrl`. Wins over a token entered in the source; turns the source on at start unless a person has set it up. Never returned by the API or logged. Set it from a secret store only: environment variable `SecurityPosture__Feeds__PrivateSasToken`, an App Service Key Vault reference, or a Key Vault secret `SecurityPosture--Feeds--PrivateSasToken`; never in a committed `appsettings.json` or a platform setting. See [Virto's feeds](rule-sources.md#virtos-feeds) |
 | `SecurityPosture:Feeds:TrustedKey` | empty until Virto's production key is published | Key id (16 hex characters) or fingerprint (64) of the key Virto's feeds are signed with; written into the `ref` of both feed sources on start. Without it any key a feed names is accepted |
+| `SecurityPosture:Notifications:BackofficeUrl` | the setting `SecurityPosture.Notifications.BackofficeUrl` | The back office address for the links in the security emails, such as `https://admin.example.com`. Set it here rather than in the setting: a database copied from production to staging keeps its settings |
+| `VirtoCommerce:PlatformUI:EnvironmentBanner:Name`, `ThemePreset` | empty | The back office's environment ribbon; the security emails name and color the environment the same way, see [Which environment sent it](notifications.md#which-environment-sent-it) |
 | `SecurityPosture:Guard:Operators` | empty | Permanent operators of Security Guard: Backoffice user names who make risky changes in Protect at any time. An array in `appsettings.json` (`"SecurityPosture": { "Guard": { "Operators": ["admin"] } }`), a comma-separated string, or environment variables (`SecurityPosture__Guard__Operators__0=admin`). Read-only on the Guard screen; a change needs access to the server and a restart. It is not a platform setting. |
 
 ## Jobs
@@ -62,6 +77,8 @@ Change the mode on the Guard screen or through `PUT api/security-posture/guard/m
 | `SecurityPosture.ScheduledAssessment` | `SecurityPosture.ScheduledAssessment.Cron` | Full assessment with trigger `schedule` |
 | `SecurityPosture.ChangeWatch` | every 10 minutes, fixed | Collects facts and assesses only when their hash differs from the last assessment |
 | `SecurityPosture.FeedCheck` | `SecurityPosture.Rules.FeedCheck.Cron` | Checks every enabled source except **Custom rules** |
+| `SecurityPosture.DailyDigest` | `SecurityPosture.Notifications.DailyDigest.Cron` | The daily security digest: new Medium findings and, in Protect, Security Guard's statistics |
+| `SecurityPosture.WeeklyDigest` | `SecurityPosture.Notifications.WeeklyDigest.Cron` | The weekly digest in Observe: what Security Guard recorded and what Protect would have stopped |
 | `SecurityPosture.Maintenance` | `30 2 * * *`, fixed | Expires risk acceptances past their end date (the finding opens again), expires change requests pending for more than 7 days, expires guard requests pending for more than 7 days and temporary operator rights that ended, deletes history past `RetentionDays` |
 
 ## When an assessment runs

@@ -78,6 +78,36 @@
           "title": "Sicherheitsänderungen pro Minute",
           "description": "Im Modus Schützen: erlaubte Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Sicherheits-E-Mails senden",
+          "description": "Sendet E-Mails zu neuen kritischen und hohen Befunden, Blockierungen durch Security Guard, Notfallzugriffen und Anfragen, die auf Genehmigung warten, sowie die tägliche und wöchentliche Zusammenfassung. Benötigt das Notifications-Modul und dessen E-Mail-Gateway."
+        },
+        "AdditionalRecipients": {
+          "title": "Weitere Empfänger",
+          "description": "Kommagetrennte Adressen, die die Sicherheits-E-Mails zusätzlich zu den Personen mit einer Security-Posture-Rolle erhalten (und zu Administratoren, solange niemand eine Rolle hat). Anfragen, die auf Genehmigung warten, gehen nur an Genehmigende."
+        },
+        "MinSeverity": {
+          "title": "Niedrigster Schweregrad per E-Mail",
+          "description": "Kritische und hohe Befunde werden nach der Prüfung gesendet, die sie gefunden hat; mittlere kommen in der täglichen Zusammenfassung."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Zeitplan der täglichen Zusammenfassung (Cron)",
+            "description": "Wann die tägliche Zusammenfassung gesendet wird, als Cron-Ausdruck in UTC: neue mittlere Befunde und im Modus Protect, was Security Guard gestoppt und durchgelassen hat."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Zeitplan der wöchentlichen Zusammenfassung (Cron)",
+            "description": "Wann die wöchentliche Zusammenfassung im Modus Observe gesendet wird, als Cron-Ausdruck in UTC: was Security Guard aufgezeichnet hat und was Protect gestoppt hätte."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Backoffice-Adresse für Links",
+          "description": "Die Adresse dieses Backoffice, z. B. https://admin.example.com, für die Schaltflächen in den E-Mails. Leer: die E-Mails enthalten keine Links."
+        }
       }
     }
   }

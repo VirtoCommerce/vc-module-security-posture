@@ -13,12 +13,6 @@ using VirtoCommerce.SecurityPosture.Data.Services;
 
 namespace VirtoCommerce.SecurityPosture.Data.Guard;
 
-public interface IGuardRuleProvider
-{
-    /// <summary>The active guard rules, ordered by id: the built-in pack plus the `guards:` of active rule packs.</summary>
-    Task<IList<GuardRule>> GetRulesAsync();
-}
-
 /// <summary>
 /// Guard rules: the pack built into the module (vc-guard.yaml), plus the `guards:` sections of active rule pack versions.
 /// A rule of an active pack replaces the built-in rule with the same id; only Virto's own sources may define VC- rules

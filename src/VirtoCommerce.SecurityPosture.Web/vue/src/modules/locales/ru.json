@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "До {date}. Узнайте у человека, зачем он понадобился, и завершите его на экране Security Guard, если он больше не нужен.",
       "NEED_TEMP_OPERATORS": "Временные операторы сейчас: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "Они могут вносить рискованные изменения в режиме «Защита» до {date}; права закончатся сами.",
-      "STATE_TITLE": "Оценка безопасности"
+      "STATE_TITLE": "Оценка безопасности",
+      "TASK_EMAILS": "Письма о безопасности (необязательно)",
+      "TASK_EMAILS_TO": "получают: {list}",
+      "TASK_EMAILS_TO_ADMINS": "получают администраторы, пока ни у кого нет роли безопасности: {list}",
+      "TASK_EMAILS_MORE": "{list} и ещё {count}",
+      "TASK_EMAILS_NONE": "их никто не получает: дайте кому-нибудь роль безопасности или добавьте адрес в Настройки › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "установите модуль Notifications, чтобы их отправлять",
+      "TASK_EMAILS_OFF": "выключены в Настройки › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Отправить тестовое письмо",
+      "TEST_EMAIL_SENT": "Тестовое письмо поставлено в очередь для получателей: {count}",
+      "TEST_EMAIL_NONE": "Тестовое письмо не отправлено: некому отправить"
     },
     "FIX_PLAN": {
       "WHAT": "Что обновить",

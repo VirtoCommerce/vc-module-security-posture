@@ -4,39 +4,6 @@ using VirtoCommerce.SecurityPosture.Core.Models;
 
 namespace VirtoCommerce.SecurityPosture.Web.Guard;
 
-/// <summary>The platform endpoints the guard filter checks.</summary>
-public enum GuardEndpointKind
-{
-    UserCreate,
-    UserUpdate,
-    UserDelete,
-    UserLock,
-    UserUnlock,
-    UserResetPassword,
-    UserChangePassword,
-    RoleUpdate,
-    RoleDelete,
-    ApiKeySave,
-    ApiKeyRegenerate,
-    OAuthAppSave,
-    ModuleInstall,
-    ModuleUpdate,
-    ModuleUninstall,
-    SettingsSave,
-    SettingsV2Save,
-}
-
-public record GuardEndpoint(GuardEndpointKind Kind, string Operation)
-{
-    /// <summary>Changes to users, roles, keys and apps: rate limited per user at level 2 and above.</summary>
-    public bool IsSecurityApi => ChangesUsers || ChangesCredentials;
-
-    public bool ChangesUsers => Operation is GuardOperations.UserChanging or GuardOperations.UserPassword;
-
-    /// <summary>Roles, API keys and OAuth applications: what gives access besides the users themselves.</summary>
-    private bool ChangesCredentials => Operation is GuardOperations.RoleChanging or GuardOperations.ApiKeySaving or GuardOperations.OAuthAppSaving;
-}
-
 /// <summary>
 /// Recognises the guarded platform endpoints by HTTP method and attribute route template (the controller route plus the
 /// action route, as ASP.NET Core reports it in <c>AttributeRouteInfo.Template</c>).

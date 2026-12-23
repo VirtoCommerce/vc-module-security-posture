@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "{date} まで。必要だった理由を本人に確認し、不要になったら Security Guard 画面で終了してください。",
       "NEED_TEMP_OPERATORS": "現在の一時オペレーター: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "{date} まで保護モードで危険な変更を行えます。期限が来ると自動的に終了します。",
-      "STATE_TITLE": "セキュリティスコア"
+      "STATE_TITLE": "セキュリティスコア",
+      "TASK_EMAILS": "セキュリティメール（任意）",
+      "TASK_EMAILS_TO": "送信先: {list}",
+      "TASK_EMAILS_TO_ADMINS": "誰かがセキュリティロールを持つまで管理者に送信: {list}",
+      "TASK_EMAILS_MORE": "{list} ほか {count} 件",
+      "TASK_EMAILS_NONE": "受信者がいません: 誰かにセキュリティロールを付与するか、設定 › Security Posture › Notifications でアドレスを追加してください",
+      "TASK_EMAILS_UNAVAILABLE": "送信するには Notifications モジュールをインストールしてください",
+      "TASK_EMAILS_OFF": "設定 › Security Posture › Notifications でオフになっています",
+      "SEND_TEST_EMAIL": "テストメールを送信",
+      "TEST_EMAIL_SENT": "{count} 人の受信者にテストメールをキューに入れました",
+      "TEST_EMAIL_NONE": "テストメールは送信されませんでした: 送信先がありません"
     },
     "FIX_PLAN": {
       "WHAT": "更新対象",

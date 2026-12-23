@@ -1,32 +1,14 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Core;
-using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Guard;
-using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 
 namespace VirtoCommerce.SecurityPosture.Web.Guard;
-
-/// <summary>The guard settings the enforcement reads on every guarded request.</summary>
-public class GuardEnforcementSnapshot
-{
-    public GuardMode Mode { get; init; } = GuardMode.Observe;
-    public int SignInPerMinute { get; init; } = ModuleConstants.Settings.Guard.DefaultSignInPerMinute;
-    public int SecurityApiPerMinute { get; init; } = ModuleConstants.Settings.Guard.DefaultSecurityApiPerMinute;
-    public bool RateLimited => Mode == GuardMode.Protect;
-}
-
-public interface IGuardEnforcementSettings
-{
-    Task<GuardEnforcementSnapshot> GetAsync();
-}
 
 /// <summary>
 /// Reads the mode and the rate limits from the settings, cached for a few seconds: sign-in requests read it every time,

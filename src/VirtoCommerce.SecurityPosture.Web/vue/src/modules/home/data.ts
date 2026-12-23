@@ -72,7 +72,11 @@ export interface HomeData {
   me: Me;
 }
 
-const NO_SETUP: SetupStatus = { roles: { officers: 0, approvers: 0, separateApprover: false, rolesWithManageAndApprove: 0 }, canApprove: false };
+const NO_SETUP: SetupStatus = {
+  roles: { officers: 0, approvers: 0, separateApprover: false, rolesWithManageAndApprove: 0 },
+  canApprove: false,
+  notifications: { available: false, enabled: false, recipients: [] },
+};
 
 export async function loadHome(): Promise<HomeData> {
   const me = await loadMe();

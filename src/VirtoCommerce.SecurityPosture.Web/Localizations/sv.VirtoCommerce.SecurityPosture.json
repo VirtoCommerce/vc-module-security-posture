@@ -78,6 +78,36 @@
           "title": "Säkerhetsändringar per minut",
           "description": "I läget Skydda: tillåtna ändringar av användare, roller, API-nycklar och applikationer per användare och minut."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Skicka säkerhetsmejl",
+          "description": "Skickar mejl om nya kritiska och höga fynd, blockeringar från Security Guard, nödåtkomst och förfrågningar som väntar på godkännande, samt dagliga och veckovisa sammanfattningar. Kräver Notifications-modulen och dess e-postgateway."
+        },
+        "AdditionalRecipients": {
+          "title": "Ytterligare mottagare",
+          "description": "Kommaseparerade adresser som får säkerhetsmejlen utöver personer med en Security Posture-roll (och administratörer så länge ingen har en roll). Förfrågningar som väntar på godkännande går bara till godkännare."
+        },
+        "MinSeverity": {
+          "title": "Lägsta allvarlighetsgrad som mejlas",
+          "description": "Kritiska och höga fynd mejlas efter kontrollen som hittade dem; medelhöga kommer i den dagliga sammanfattningen."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Schema för daglig sammanfattning (cron)",
+            "description": "När den dagliga sammanfattningen skickas, som cron-uttryck i UTC: nya medelhöga fynd och, i Protect, vad Security Guard stoppade och släppte igenom."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Schema för veckosammanfattning (cron)",
+            "description": "När veckosammanfattningen skickas i Observe, som cron-uttryck i UTC: vad Security Guard registrerade och vad Protect skulle ha stoppat."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Backoffice-adress för länkar",
+          "description": "Adressen till denna backoffice, till exempel https://admin.example.com, för knapparna i mejlen. Tom: mejlen har inga länkar."
+        }
       }
     }
   }

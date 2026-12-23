@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "עד {date}. בררו עם האדם למה הוא היה צריך אותה, וסיימו אותה במסך Security Guard אם היא כבר לא נחוצה.",
       "NEED_TEMP_OPERATORS": "מפעילים זמניים כרגע: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "הם יכולים לבצע שינויים מסוכנים במצב הגנה עד {date}; זה מסתיים מעצמו.",
-      "STATE_TITLE": "ציון אבטחה"
+      "STATE_TITLE": "ציון אבטחה",
+      "TASK_EMAILS": "הודעות אבטחה (אופציונלי)",
+      "TASK_EMAILS_TO": "נשלחות אל {list}",
+      "TASK_EMAILS_TO_ADMINS": "נשלחות למנהלים עד שלמישהו יהיה תפקיד אבטחה: {list}",
+      "TASK_EMAILS_MORE": "{list} ועוד {count}",
+      "TASK_EMAILS_NONE": "אף אחד לא מקבל אותן: הקצו תפקיד אבטחה למישהו או הוסיפו כתובת בהגדרות › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "התקינו את מודול Notifications כדי לשלוח אותן",
+      "TASK_EMAILS_OFF": "כבויות בהגדרות › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "שליחת הודעת בדיקה",
+      "TEST_EMAIL_SENT": "הודעת בדיקה נכנסה לתור עבור {count} נמענים",
+      "TEST_EMAIL_NONE": "לא נשלחה הודעת בדיקה: אין למי לשלוח"
     },
     "FIX_PLAN": {
       "WHAT": "עדכון",

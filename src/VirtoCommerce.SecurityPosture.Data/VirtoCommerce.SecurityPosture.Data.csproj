@@ -10,7 +10,7 @@
     <PackageReference Include="Celly" Version="1.2.1" />
     <PackageReference Include="VirtoCommerce.Platform.Data" Version="3.1113.0" />
     <PackageReference Include="VirtoCommerce.Platform.Security" Version="3.1113.0" />
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- The built-in rule packs are copies of rules/packs/vc-best-practices.yaml and rules/packs/vc-guard.yaml; the emulator's scenarios. -->

@@ -19,6 +19,8 @@ public static class GuardPrivileges
 
     public const string GuardSettingPrefix = "SecurityPosture.Guard.";
     public const string GuardModeSetting = "SecurityPosture.Guard.Mode";
+    /// <summary>Who receives the security emails: turning them off or adding an address hides alerts or leaks them.</summary>
+    public const string NotificationSettingPrefix = "SecurityPosture.Notifications.";
 
     public const string CustomerUserType = "Customer";
 
@@ -49,9 +51,10 @@ public static class GuardPrivileges
     public static bool IsSecuritySetting(string name) =>
         !string.IsNullOrEmpty(name) && SecuritySettingPrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The guard's own settings (trusted clients, limits): changing them needs access (VC-GUARD-014).</summary>
+    /// <summary>The guard's own settings (trusted clients, limits) and the security emails' settings: changing them needs access (VC-GUARD-014).</summary>
     public static bool IsGuardSetting(string name) =>
-        !string.IsNullOrEmpty(name) && name.StartsWith(GuardSettingPrefix, StringComparison.OrdinalIgnoreCase);
+        !string.IsNullOrEmpty(name)
+        && (name.StartsWith(GuardSettingPrefix, StringComparison.OrdinalIgnoreCase) || name.StartsWith(NotificationSettingPrefix, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The guard's mode: changed only through the Guard API, so the four-eyes rule holds.</summary>
     public static bool IsGuardStateSetting(string name) =>

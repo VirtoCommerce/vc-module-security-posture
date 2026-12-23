@@ -215,6 +215,91 @@ public static class ModuleConstants
             }
         }
 
+        public static class Notifications
+        {
+            public const string GroupName = "Security Posture|Notifications";
+            public const string DefaultMinSeverity = "Medium";
+
+            /// <summary>
+            /// Server configuration first, then the setting: a database copied from production to staging keeps its settings,
+            /// and its emails would then link to production.
+            /// </summary>
+            public const string BackofficeUrlConfigKey = "SecurityPosture:Notifications:BackofficeUrl";
+
+            /// <summary>The back office's environment ribbon: the emails name and color the environment the same way.</summary>
+            public const string EnvironmentBannerNameConfigKey = "VirtoCommerce:PlatformUI:EnvironmentBanner:Name";
+            public const string EnvironmentBannerThemeConfigKey = "VirtoCommerce:PlatformUI:EnvironmentBanner:ThemePreset";
+
+            /// <summary>Emails through the Notifications module; without that module nothing is sent.</summary>
+            public static SettingDescriptor Enabled { get; } = new()
+            {
+                Name = "SecurityPosture.Notifications.Enabled",
+                GroupName = GroupName,
+                ValueType = SettingValueType.Boolean,
+                DefaultValue = true,
+            };
+
+            /// <summary>Addresses that receive the emails besides the people with the module's roles, comma-separated.</summary>
+            public static SettingDescriptor AdditionalRecipients { get; } = new()
+            {
+                Name = "SecurityPosture.Notifications.AdditionalRecipients",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = "",
+            };
+
+            /// <summary>The lowest severity of a new finding that is emailed: Critical and High at once, Medium in the daily digest.</summary>
+            public static SettingDescriptor MinSeverity { get; } = new()
+            {
+                Name = "SecurityPosture.Notifications.MinSeverity",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = DefaultMinSeverity,
+                AllowedValues = ["Critical", "High", "Medium"],
+            };
+
+            /// <summary>The daily digest: new Medium findings and, in Protect, the guard's statistics of the day (UTC).</summary>
+            public static SettingDescriptor DailyDigestCron { get; } = new()
+            {
+                Name = "SecurityPosture.Notifications.DailyDigest.Cron",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = "0 8 * * *",
+            };
+
+            /// <summary>The weekly digest in Observe: what the guard recorded and what Protect would have stopped (UTC).</summary>
+            public static SettingDescriptor WeeklyDigestCron { get; } = new()
+            {
+                Name = "SecurityPosture.Notifications.WeeklyDigest.Cron",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = "0 8 * * 1",
+            };
+
+            /// <summary>The back office address for the links in the emails, such as https://admin.example.com. Empty: no links.
+            /// SecurityPosture:Notifications:BackofficeUrl in the server configuration takes precedence.</summary>
+            public static SettingDescriptor BackofficeUrl { get; } = new()
+            {
+                Name = "SecurityPosture.Notifications.BackofficeUrl",
+                GroupName = GroupName,
+                ValueType = SettingValueType.ShortText,
+                DefaultValue = "",
+            };
+
+            public static IEnumerable<SettingDescriptor> AllNotificationSettings
+            {
+                get
+                {
+                    yield return Enabled;
+                    yield return AdditionalRecipients;
+                    yield return MinSeverity;
+                    yield return DailyDigestCron;
+                    yield return WeeklyDigestCron;
+                    yield return BackofficeUrl;
+                }
+            }
+        }
+
         public static IEnumerable<SettingDescriptor> AllSettings
         {
             get
@@ -235,6 +320,11 @@ public static class ModuleConstants
                 }
 
                 foreach (var s in Guard.AllGuardSettings)
+                {
+                    yield return s;
+                }
+
+                foreach (var s in Notifications.AllNotificationSettings)
                 {
                     yield return s;
                 }

@@ -11,18 +11,6 @@ using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 
 namespace VirtoCommerce.SecurityPosture.Web.Guard;
 
-/// <summary>Who calls a guarded endpoint.</summary>
-public record GuardCaller(string Actor, string Client, string IpAddress);
-
-/// <summary>The contexts to evaluate for one request, or a refusal that needs no evaluation.</summary>
-public class GuardBuildResult
-{
-    public IList<GuardContext> Contexts { get; set; } = [];
-
-    /// <summary>Set when the request is refused outright (the guard's own settings through the settings API).</summary>
-    public string Refusal { get; set; }
-}
-
 /// <summary>
 /// Builds the guard contexts of a platform request from its action arguments (the new state) and the platform's current
 /// state (the old one), loaded before the action runs. Arguments are found by type, so a renamed parameter doesn't

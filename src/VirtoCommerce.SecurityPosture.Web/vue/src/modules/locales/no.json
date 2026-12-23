@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "Til {date}. Spør personen hvorfor vedkommende trengte den, og avslutt den på Security Guard-skjermen hvis den ikke trengs lenger.",
       "NEED_TEMP_OPERATORS": "Midlertidige operatører nå: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "De kan gjøre risikable endringer i Beskyttelse til {date}; det avsluttes av seg selv.",
-      "STATE_TITLE": "Sikkerhetsscore"
+      "STATE_TITLE": "Sikkerhetsscore",
+      "TASK_EMAILS": "Sikkerhets-e-post (valgfritt)",
+      "TASK_EMAILS_TO": "sendes til {list}",
+      "TASK_EMAILS_TO_ADMINS": "sendes til administratorer til noen har en sikkerhetsrolle: {list}",
+      "TASK_EMAILS_MORE": "{list} og {count} til",
+      "TASK_EMAILS_NONE": "ingen mottar dem: gi noen en sikkerhetsrolle eller legg til en adresse under Innstillinger › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "installer Notifications-modulen for å sende dem",
+      "TASK_EMAILS_OFF": "slått av under Innstillinger › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Send en test-e-post",
+      "TEST_EMAIL_SENT": "Test-e-post lagt i kø for {count} mottakere",
+      "TEST_EMAIL_NONE": "Ingen test-e-post sendt: det finnes ingen mottakere"
     },
     "FIX_PLAN": {
       "WHAT": "Oppdater",

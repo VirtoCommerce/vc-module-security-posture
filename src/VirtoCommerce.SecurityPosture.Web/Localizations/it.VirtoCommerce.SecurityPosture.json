@@ -78,6 +78,36 @@
           "title": "Modifiche di sicurezza al minuto",
           "description": "In modalità Proteggi: modifiche a utenti, ruoli, chiavi API e applicazioni consentite per utente al minuto."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Invia e-mail di sicurezza",
+          "description": "Invia e-mail per i nuovi rilievi critici e alti, i blocchi di Security Guard, gli accessi di emergenza e le richieste in attesa di approvazione, oltre ai riepiloghi giornaliero e settimanale. Richiede il modulo Notifications e il suo gateway e-mail."
+        },
+        "AdditionalRecipients": {
+          "title": "Destinatari aggiuntivi",
+          "description": "Indirizzi separati da virgole che ricevono le e-mail di sicurezza oltre alle persone con un ruolo Security Posture (e agli amministratori finché nessuno ne ha uno). Le richieste in attesa di approvazione vanno solo agli approvatori."
+        },
+        "MinSeverity": {
+          "title": "Gravità minima inviata per e-mail",
+          "description": "I rilievi critici e alti vengono inviati dopo il controllo che li ha trovati; quelli medi arrivano nel riepilogo giornaliero."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Pianificazione del riepilogo giornaliero (cron)",
+            "description": "Quando viene inviato il riepilogo giornaliero, come espressione cron in UTC: nuovi rilievi medi e, in Protect, ciò che Security Guard ha fermato e lasciato passare."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Pianificazione del riepilogo settimanale (cron)",
+            "description": "Quando viene inviato il riepilogo settimanale in Observe, come espressione cron in UTC: ciò che Security Guard ha registrato e ciò che Protect avrebbe fermato."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Indirizzo del back office per i link",
+          "description": "L'indirizzo di questo back office, ad esempio https://admin.example.com, per i pulsanti delle e-mail. Vuoto: le e-mail non hanno link."
+        }
       }
     }
   }

@@ -78,6 +78,36 @@
           "title": "Tietoturvamuutoksia minuutissa",
           "description": "Suojaus-tilassa: sallitut käyttäjien, roolien, API-avainten ja sovellusten muutokset käyttäjää kohden minuutissa."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Lähetä tietoturvasähköpostit",
+          "description": "Lähettää sähköpostia uusista kriittisistä ja korkean tason havainnoista, Security Guardin estoista, hätäkäytöistä ja hyväksyntää odottavista pyynnöistä sekä päivittäisen ja viikoittaisen koosteen. Vaatii Notifications-moduulin ja sen sähköpostiyhdyskäytävän."
+        },
+        "AdditionalRecipients": {
+          "title": "Muut vastaanottajat",
+          "description": "Pilkuilla erotetut osoitteet, jotka saavat tietoturvasähköpostit Security Posture -roolin haltijoiden lisäksi (ja ylläpitäjien, kun kenelläkään ei ole roolia). Hyväksyntää odottavat pyynnöt menevät vain hyväksyjille."
+        },
+        "MinSeverity": {
+          "title": "Alin sähköpostilla ilmoitettava vakavuus",
+          "description": "Kriittiset ja korkean tason havainnot lähetetään ne löytäneen tarkistuksen jälkeen; keskitason havainnot tulevat päivittäisessä koosteessa."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Päivittäisen koosteen aikataulu (cron)",
+            "description": "Milloin päivittäinen kooste lähetetään, cron-lausekkeena UTC-ajassa: uudet keskitason havainnot ja Protect-tilassa se, mitä Security Guard pysäytti ja päästi läpi."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Viikoittaisen koosteen aikataulu (cron)",
+            "description": "Milloin viikoittainen kooste lähetetään Observe-tilassa, cron-lausekkeena UTC-ajassa: mitä Security Guard kirjasi ja mitä Protect olisi pysäyttänyt."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Hallintapaneelin osoite linkeille",
+          "description": "Tämän hallintapaneelin osoite, esimerkiksi https://admin.example.com, sähköpostien painikkeita varten. Tyhjä: sähköposteissa ei ole linkkejä."
+        }
       }
     }
   }

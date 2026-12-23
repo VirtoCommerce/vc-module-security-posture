@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Celly;
 using Celly.Checking;
-using CheckResult = VirtoCommerce.SecurityPosture.Core.Models.CheckResult;
 using Celly.Types;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using CheckResult = VirtoCommerce.SecurityPosture.Core.Models.CheckResult;
 
 namespace VirtoCommerce.SecurityPosture.Data.Services;
 

@@ -62,9 +62,26 @@ export interface SecurityRoleCounts {
   rolesWithManageAndApprove: number;
 }
 
+export interface NotificationRecipient {
+  /** empty for an address of the settings that belongs to no user */
+  userName?: string;
+  /** shown to people with security-posture:manage; masked or empty for others */
+  email?: string;
+  /** officer, approver, administrator (while nobody holds a role), setting */
+  sources: string[];
+}
+
+/** the security emails: whether they can be sent and who receives them */
+export interface NotificationsStatus {
+  available: boolean;
+  enabled: boolean;
+  recipients: NotificationRecipient[];
+}
+
 export interface SetupStatus {
   roles: SecurityRoleCounts;
   canApprove: boolean;
+  notifications?: NotificationsStatus;
 }
 
 export interface FindingEvent {
@@ -692,6 +709,7 @@ export const api = {
   dismissPack: (id: string, comment?: string) => request<RulePackVersion>("POST", `/packs/${id}/dismiss`, { comment }),
   saveCustomRule: (control: Partial<Control>) => request<RulePackVersion>("POST", "/rules/custom", control),
   setup: () => request<SetupStatus>("GET", "/setup"),
+  sendTestEmail: () => request<{ sent: number }>("POST", "/notifications/test"),
   testRule: (cel: string, asset?: string) => request<{ valid: boolean; error?: string; results: { asset: string; outcome: string }[] }>("POST", "/rules/test", { cel, asset }),
   advisories: () => request<Advisory[]>("GET", "/advisories"),
   evidence: () => request<EvidencePack[]>("GET", "/evidence"),

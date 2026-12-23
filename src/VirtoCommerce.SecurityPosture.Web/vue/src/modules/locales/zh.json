@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "有效期至 {date}。请向此人确认为何需要它；如不再需要，请在 Security Guard 页面结束它。",
       "NEED_TEMP_OPERATORS": "当前的临时操作员：{users}",
       "NEED_TEMP_OPERATORS_TEXT": "他们在“保护”模式下可以进行高风险变更，直到 {date}；到期后自动结束。",
-      "STATE_TITLE": "安全评分"
+      "STATE_TITLE": "安全评分",
+      "TASK_EMAILS": "安全邮件（可选）",
+      "TASK_EMAILS_TO": "发送给 {list}",
+      "TASK_EMAILS_TO_ADMINS": "在有人拥有安全角色之前发送给管理员：{list}",
+      "TASK_EMAILS_MORE": "{list} 等另外 {count} 人",
+      "TASK_EMAILS_NONE": "没有人接收：请为某人分配安全角色，或在 设置 › Security Posture › Notifications 中添加地址",
+      "TASK_EMAILS_UNAVAILABLE": "安装 Notifications 模块以发送邮件",
+      "TASK_EMAILS_OFF": "已在 设置 › Security Posture › Notifications 中关闭",
+      "SEND_TEST_EMAIL": "发送测试邮件",
+      "TEST_EMAIL_SENT": "测试邮件已为 {count} 位收件人排队",
+      "TEST_EMAIL_NONE": "未发送测试邮件：没有收件人"
     },
     "FIX_PLAN": {
       "WHAT": "更新内容",

@@ -78,6 +78,36 @@
           "title": "Zmiany bezpieczeństwa na minutę",
           "description": "W trybie Ochrona: dozwolone zmiany użytkowników, ról, kluczy API i aplikacji na użytkownika na minutę."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Wysyłaj wiadomości o bezpieczeństwie",
+          "description": "Wysyła e-maile o nowych krytycznych i wysokich ustaleniach, blokadach Security Guard, dostępie awaryjnym i prośbach czekających na zatwierdzenie, a także dzienne i tygodniowe podsumowania. Wymaga modułu Notifications i jego bramki e-mail."
+        },
+        "AdditionalRecipients": {
+          "title": "Dodatkowi odbiorcy",
+          "description": "Adresy rozdzielone przecinkami, które otrzymują wiadomości o bezpieczeństwie oprócz osób z rolą Security Posture (i administratorów, dopóki nikt nie ma roli). Prośby czekające na zatwierdzenie trafiają tylko do zatwierdzających."
+        },
+        "MinSeverity": {
+          "title": "Najniższa ważność wysyłana e-mailem",
+          "description": "Ustalenia krytyczne i wysokie są wysyłane po kontroli, która je wykryła; średnie trafiają do dziennego podsumowania."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Harmonogram dziennego podsumowania (cron)",
+            "description": "Kiedy wysyłane jest dzienne podsumowanie, jako wyrażenie cron w UTC: nowe średnie ustalenia oraz, w trybie Protect, co Security Guard zatrzymał i przepuścił."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Harmonogram tygodniowego podsumowania (cron)",
+            "description": "Kiedy wysyłane jest tygodniowe podsumowanie w trybie Observe, jako wyrażenie cron w UTC: co Security Guard zarejestrował i co Protect by zatrzymał."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Adres zaplecza dla linków",
+          "description": "Adres tego zaplecza, np. https://admin.example.com, dla przycisków w wiadomościach. Pusty: wiadomości nie zawierają linków."
+        }
       }
     }
   }

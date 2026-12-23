@@ -9,16 +9,6 @@ using YamlDotNet.Serialization.NamingConventions;
 
 namespace VirtoCommerce.SecurityPosture.Data.Services;
 
-public class ParsedRulePack
-{
-    public string Id { get; set; }
-    public string Version { get; set; }
-    public string Title { get; set; }
-    public string Publisher { get; set; }
-    public IList<Control> Controls { get; set; } = [];
-    public string Sha256 { get; set; }
-}
-
 /// <summary>Reads VC Rule Pack v1 documents (YAML or JSON) and validates what the module can enforce.</summary>
 public static class RulePackParser
 {

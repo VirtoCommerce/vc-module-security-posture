@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "حتى {date}. اسأل الشخص لماذا احتاج إليه، وأنهِه من شاشة Security Guard إذا لم يعد مطلوبًا.",
       "NEED_TEMP_OPERATORS": "المشغّلون المؤقتون الآن: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "يمكنهم إجراء تغييرات خطرة في وضع الحماية حتى {date}؛ وينتهي ذلك تلقائيًا.",
-      "STATE_TITLE": "درجة الأمان"
+      "STATE_TITLE": "درجة الأمان",
+      "TASK_EMAILS": "رسائل الأمان (اختياري)",
+      "TASK_EMAILS_TO": "تُرسل إلى {list}",
+      "TASK_EMAILS_TO_ADMINS": "تُرسل إلى المسؤولين حتى يحصل أحد على دور أمان: {list}",
+      "TASK_EMAILS_MORE": "{list} و{count} آخرون",
+      "TASK_EMAILS_NONE": "لا أحد يتلقاها: امنح أحدًا دور أمان أو أضف عنوانًا في الإعدادات › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "ثبّت وحدة Notifications لإرسالها",
+      "TASK_EMAILS_OFF": "متوقفة في الإعدادات › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "إرسال رسالة تجريبية",
+      "TEST_EMAIL_SENT": "وُضعت الرسالة التجريبية في قائمة الانتظار لـ {count} مستلمين",
+      "TEST_EMAIL_NONE": "لم تُرسل رسالة تجريبية: لا يوجد مستلمون"
     },
     "FIX_PLAN": {
       "WHAT": "التحديث",

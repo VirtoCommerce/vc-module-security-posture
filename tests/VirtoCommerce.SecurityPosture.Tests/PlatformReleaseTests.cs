@@ -4,7 +4,6 @@ using System.Linq;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Data.Facts;
 using VirtoCommerce.SecurityPosture.Data.Services;
-using VirtoCommerce.SecurityPosture.Data.Sources;
 using Xunit;
 
 namespace VirtoCommerce.SecurityPosture.Tests;

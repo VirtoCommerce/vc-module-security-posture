@@ -78,6 +78,36 @@
           "title": "Security changes per minute",
           "description": "In Protect mode: changes to users, roles, API keys and applications allowed per user per minute."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Send security emails",
+          "description": "Emails new Critical and High findings, Security Guard blocks, emergency access and requests waiting for approval, plus the daily and weekly digests. Needs the Notifications module and its email gateway."
+        },
+        "AdditionalRecipients": {
+          "title": "Additional recipients",
+          "description": "Addresses, separated by commas, that receive the security emails besides the people with a Security Posture role (and administrators while nobody holds one). Requests waiting for approval go to approvers only."
+        },
+        "MinSeverity": {
+          "title": "Lowest severity to email",
+          "description": "Critical and High findings are emailed after the check that found them; Medium ones come in the daily digest."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Daily digest schedule (cron)",
+            "description": "When the daily digest is sent, as a cron expression in UTC: new Medium findings and, in Protect, what Security Guard stopped and let through."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Weekly digest schedule (cron)",
+            "description": "When the weekly digest is sent in Observe, as a cron expression in UTC: what Security Guard recorded and what Protect would have stopped."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Back office address for links",
+          "description": "The address of this back office, such as https://admin.example.com, for the buttons in the emails. Empty: the emails have no links."
+        }
       }
     }
   }

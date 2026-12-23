@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "Bis {date}. Fragen Sie die Person, warum sie ihn brauchte, und beenden Sie ihn auf dem Security Guard-Bildschirm, wenn er nicht mehr nötig ist.",
       "NEED_TEMP_OPERATORS": "Temporäre Operatoren jetzt: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "Sie dürfen im Modus Schützen bis {date} riskante Änderungen vornehmen; das endet von selbst.",
-      "STATE_TITLE": "Sicherheitswert"
+      "STATE_TITLE": "Sicherheitswert",
+      "TASK_EMAILS": "Sicherheits-E-Mails (optional)",
+      "TASK_EMAILS_TO": "an {list}",
+      "TASK_EMAILS_TO_ADMINS": "an Administratoren, bis jemand eine Sicherheitsrolle hat: {list}",
+      "TASK_EMAILS_MORE": "{list} und {count} weitere",
+      "TASK_EMAILS_NONE": "niemand erhält sie: Geben Sie jemandem eine Sicherheitsrolle oder fügen Sie unter Einstellungen › Security Posture › Notifications eine Adresse hinzu",
+      "TASK_EMAILS_UNAVAILABLE": "installieren Sie das Notifications-Modul, um sie zu senden",
+      "TASK_EMAILS_OFF": "ausgeschaltet unter Einstellungen › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Test-E-Mail senden",
+      "TEST_EMAIL_SENT": "Test-E-Mail für {count} Empfänger eingereiht",
+      "TEST_EMAIL_NONE": "Keine Test-E-Mail gesendet: Es gibt keinen Empfänger"
     },
     "FIX_PLAN": {
       "WHAT": "Aktualisieren",

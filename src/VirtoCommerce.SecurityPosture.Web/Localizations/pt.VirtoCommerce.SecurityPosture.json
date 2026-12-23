@@ -78,6 +78,36 @@
           "title": "Alterações de segurança por minuto",
           "description": "No modo Proteger: alterações de usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Enviar e-mails de segurança",
+          "description": "Envia e-mails sobre novas constatações críticas e altas, bloqueios do Security Guard, acessos de emergência e pedidos aguardando aprovação, além dos resumos diário e semanal. Requer o módulo Notifications e seu gateway de e-mail."
+        },
+        "AdditionalRecipients": {
+          "title": "Destinatários adicionais",
+          "description": "Endereços separados por vírgulas que recebem os e-mails de segurança além das pessoas com uma função do Security Posture (e dos administradores enquanto ninguém tiver uma). Pedidos aguardando aprovação vão apenas para os aprovadores."
+        },
+        "MinSeverity": {
+          "title": "Gravidade mínima enviada por e-mail",
+          "description": "Constatações críticas e altas são enviadas após a verificação que as encontrou; as médias chegam no resumo diário."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Agendamento do resumo diário (cron)",
+            "description": "Quando o resumo diário é enviado, como expressão cron em UTC: novas constatações médias e, no modo Protect, o que o Security Guard bloqueou e deixou passar."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Agendamento do resumo semanal (cron)",
+            "description": "Quando o resumo semanal é enviado no modo Observe, como expressão cron em UTC: o que o Security Guard registrou e o que o Protect teria bloqueado."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Endereço do back office para links",
+          "description": "O endereço deste back office, por exemplo https://admin.example.com, para os botões dos e-mails. Vazio: os e-mails não têm links."
+        }
       }
     }
   }

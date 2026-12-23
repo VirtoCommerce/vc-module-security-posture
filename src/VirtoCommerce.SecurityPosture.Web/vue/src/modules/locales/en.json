@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "Until {date}. Check with the person why they needed it, and end it on the Security Guard screen if it is no longer needed.",
       "NEED_TEMP_OPERATORS": "Temporary operators now: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "They can make risky changes in Protect until {date}; it ends on its own.",
-      "STATE_TITLE": "Security score"
+      "STATE_TITLE": "Security score",
+      "TASK_EMAILS": "Security emails (optional)",
+      "TASK_EMAILS_TO": "sent to {list}",
+      "TASK_EMAILS_TO_ADMINS": "sent to administrators until someone holds a security role: {list}",
+      "TASK_EMAILS_MORE": "{list} and {count} more",
+      "TASK_EMAILS_NONE": "nobody receives them: give someone a security role or add an address in Settings › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "install the Notifications module to send them",
+      "TASK_EMAILS_OFF": "turned off in Settings › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Send a test email",
+      "TEST_EMAIL_SENT": "Test email queued for {count} recipients",
+      "TEST_EMAIL_NONE": "No test email was sent: there is nobody to send it to"
     },
     "FIX_PLAN": {
       "WHAT": "Update",

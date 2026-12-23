@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "Do {date}. Zapytaj tę osobę, po co go potrzebowała, i zakończ go na ekranie Security Guard, jeśli nie jest już potrzebny.",
       "NEED_TEMP_OPERATORS": "Tymczasowi operatorzy teraz: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "Mogą wprowadzać ryzykowne zmiany w trybie Ochrona do {date}; kończy się to samoczynnie.",
-      "STATE_TITLE": "Wynik bezpieczeństwa"
+      "STATE_TITLE": "Wynik bezpieczeństwa",
+      "TASK_EMAILS": "Wiadomości o bezpieczeństwie (opcjonalnie)",
+      "TASK_EMAILS_TO": "wysyłane do: {list}",
+      "TASK_EMAILS_TO_ADMINS": "wysyłane do administratorów, dopóki ktoś nie ma roli bezpieczeństwa: {list}",
+      "TASK_EMAILS_MORE": "{list} i {count} więcej",
+      "TASK_EMAILS_NONE": "nikt ich nie otrzymuje: nadaj komuś rolę bezpieczeństwa lub dodaj adres w Ustawienia › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "zainstaluj moduł Notifications, aby je wysyłać",
+      "TASK_EMAILS_OFF": "wyłączone w Ustawienia › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Wyślij wiadomość testową",
+      "TEST_EMAIL_SENT": "Wiadomość testowa w kolejce dla {count} odbiorców",
+      "TEST_EMAIL_NONE": "Nie wysłano wiadomości testowej: brak odbiorców"
     },
     "FIX_PLAN": {
       "WHAT": "Co zaktualizować",

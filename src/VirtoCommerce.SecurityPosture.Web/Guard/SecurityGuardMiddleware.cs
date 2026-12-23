@@ -1,13 +1,11 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -193,17 +191,3 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
             || options.KnownIPNetworks.Any(n => n.Contains(address));
     }
 }
-
-/// <summary>Puts <see cref="SecurityGuardMiddleware"/> at the very start of the request pipeline.</summary>
-public class SecurityGuardStartupFilter : IStartupFilter
-{
-    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
-    {
-        return app =>
-        {
-            app.UseMiddleware<SecurityGuardMiddleware>();
-            next(app);
-        };
-    }
-}
-

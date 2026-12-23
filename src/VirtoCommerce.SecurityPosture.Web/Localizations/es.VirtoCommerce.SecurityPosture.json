@@ -78,6 +78,36 @@
           "title": "Cambios de seguridad por minuto",
           "description": "En el modo Proteger: cambios de usuarios, roles, claves de API y aplicaciones permitidos por usuario y minuto."
         }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Enviar correos de seguridad",
+          "description": "Envía correos sobre nuevos hallazgos críticos y altos, bloqueos de Security Guard, accesos de emergencia y solicitudes pendientes de aprobación, además de los resúmenes diario y semanal. Requiere el módulo Notifications y su pasarela de correo."
+        },
+        "AdditionalRecipients": {
+          "title": "Destinatarios adicionales",
+          "description": "Direcciones separadas por comas que reciben los correos de seguridad además de las personas con un rol de Security Posture (y de los administradores mientras nadie tenga uno). Las solicitudes pendientes de aprobación solo van a los aprobadores."
+        },
+        "MinSeverity": {
+          "title": "Gravedad mínima por correo",
+          "description": "Los hallazgos críticos y altos se envían tras la comprobación que los encontró; los medios llegan en el resumen diario."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Programación del resumen diario (cron)",
+            "description": "Cuándo se envía el resumen diario, como expresión cron en UTC: nuevos hallazgos medios y, en Protect, lo que Security Guard detuvo y dejó pasar."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Programación del resumen semanal (cron)",
+            "description": "Cuándo se envía el resumen semanal en Observe, como expresión cron en UTC: lo que Security Guard registró y lo que Protect habría detenido."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Dirección del back office para enlaces",
+          "description": "La dirección de este back office, por ejemplo https://admin.example.com, para los botones de los correos. Vacía: los correos no tienen enlaces."
+        }
       }
     }
   }

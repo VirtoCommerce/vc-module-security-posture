@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "Till {date}. Fråga personen varför hen behövde den, och avsluta den på Security Guard-skärmen om den inte behövs längre.",
       "NEED_TEMP_OPERATORS": "Tillfälliga operatörer nu: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "De kan göra riskfyllda ändringar i Skydd till {date}; det upphör av sig självt.",
-      "STATE_TITLE": "Säkerhetspoäng"
+      "STATE_TITLE": "Säkerhetspoäng",
+      "TASK_EMAILS": "Säkerhetsmejl (valfritt)",
+      "TASK_EMAILS_TO": "skickas till {list}",
+      "TASK_EMAILS_TO_ADMINS": "skickas till administratörer tills någon har en säkerhetsroll: {list}",
+      "TASK_EMAILS_MORE": "{list} och {count} till",
+      "TASK_EMAILS_NONE": "ingen får dem: ge någon en säkerhetsroll eller lägg till en adress under Inställningar › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "installera Notifications-modulen för att skicka dem",
+      "TASK_EMAILS_OFF": "avstängda under Inställningar › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Skicka ett testmejl",
+      "TEST_EMAIL_SENT": "Testmejl köat för {count} mottagare",
+      "TEST_EMAIL_NONE": "Inget testmejl skickades: det finns inga mottagare"
     },
     "FIX_PLAN": {
       "WHAT": "Uppdatera",

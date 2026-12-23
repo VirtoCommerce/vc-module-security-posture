@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<meta name="x-apple-disable-message-reformatting">
+<title>{% case mail.kind %}{% when "guard-blocked" %}Security Guard stopped a change{% when "guard-emergency-access" %}Emergency access was used{% when "guard-access-requested" %}An access request waits for your approval{% when "guard-leave-protect-requested" %}A request to leave Protect waits for your approval{% else %}Security Guard{% endcase %}</title>
+<style>
+  @media (prefers-color-scheme: dark) {
+    .sp-page { background-color: #111827 !important; }
+    .sp-card { background-color: #1f2937 !important; }
+    .sp-strong { color: #f9fafb !important; }
+    .sp-body { color: #e5e7eb !important; }
+    .sp-muted { color: #9ca3af !important; }
+    .sp-line { border-color: #374151 !important; }
+    .sp-stat { background-color: #111827 !important; }
+  }
+  @media only screen and (max-width: 620px) {
+    .sp-card-pad { padding: 24px 20px !important; }
+  }
+</style>
+</head>
+<body class="sp-page" style="margin:0;padding:0;background-color:#f3f4f6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f3f4f6;opacity:0;">{% if mail.environment_tag and mail.environment_tag != "" %}{{ mail.environment_tag | escape }}: {% endif %}{% case mail.kind %}{% when "guard-blocked" %}{{ mail.actor | escape }} tried a change that only an operator can make.{% when "guard-emergency-access" %}{{ mail.actor | escape }} gave themselves emergency access.{% else %}{{ mail.actor | escape }} needs a second person to approve.{% endcase %}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" class="sp-page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f4f6;">
+<tr><td align="center" style="padding:24px 12px;">
+<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+<tr><td style="padding:0 4px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td class="sp-muted" valign="middle" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;">Virto Commerce &middot; Security Guard</td>
+</tr></table>
+</td></tr>
+<tr><td class="sp-card" style="background-color:#ffffff;border-radius:10px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+{% if mail.environment_tag and mail.environment_tag != "" %}{% assign band_bg = "#CBC9C3" %}{% assign band_fg = "#2C2C2A" %}{% case mail.environment_theme %}{% when "prod" %}{% assign band_bg = "#EB8180" %}{% assign band_fg = "#501313" %}{% when "staging" %}{% assign band_bg = "#A5A0E7" %}{% assign band_fg = "#26215C" %}{% when "test" %}{% assign band_bg = "#73ADE7" %}{% assign band_fg = "#042C53" %}{% when "dev" %}{% assign band_bg = "#FFD269" %}{% assign band_fg = "#3D2A00" %}{% when "demo" %}{% assign band_bg = "#61BB9E" %}{% assign band_fg = "#04342C" %}{% endcase %}<tr><td align="center" bgcolor="{{ band_bg }}" style="padding:6px 16px;background-color:{{ band_bg }};border-radius:10px 10px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:16px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:{{ band_fg }};">{% if mail.is_production %}&#9679;&nbsp; {% endif %}{{ mail.environment_tag | escape }}</td></tr>{% endif %}
+<tr><td class="sp-card-pad" style="padding:32px;">
+{% if mail.is_test %}<p style="margin:0 0 20px;padding:10px 14px;background-color:#eff4ff;border-radius:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1d3a8a;">This is a test email from Security Posture. The findings below are examples.</p>{% endif %}
+<h1 class="sp-strong" style="margin:0 0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;font-weight:700;color:#111827;">{% case mail.kind %}{% when "guard-blocked" %}Security Guard stopped a change{% when "guard-emergency-access" %}Emergency access was used{% when "guard-access-requested" %}An access request waits for your approval{% when "guard-leave-protect-requested" %}A request to leave Protect waits for your approval{% else %}Security Guard{% endcase %}</h1>
+{% case mail.kind %}{% when "guard-blocked" %}<p class="sp-body" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#374151;">{{ mail.actor | escape }} tried a change that only an operator can make while Protect is on. The change was not made.</p>{% when "guard-emergency-access" %}<p class="sp-body" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#374151;">{{ mail.actor | escape }} gave themselves emergency access {{ mail.request_number | escape }} without a second person. Every change made with it is recorded; check that it was expected.</p>{% when "guard-access-requested" %}<p class="sp-body" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#374151;">{{ mail.actor | escape }} asked for operator access {{ mail.request_number | escape }}{% if mail.hours %} for {{ mail.hours }} hours{% endif %}. Another approver has to decide; the person who asked can't.</p>{% when "guard-leave-protect-requested" %}<p class="sp-body" style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#374151;">{{ mail.actor | escape }} asked to take Security Guard out of Protect ({{ mail.request_number | escape }}). Protect stays on until another approver agrees.</p>{% endcase %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px 0 0;">
+{% if mail.rule_title %}<tr>
+<td class="sp-line sp-muted" valign="top" style="padding:10px 12px 10px 0;border-top:1px solid #e5e7eb;width:120px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">Rule</td>
+<td class="sp-line sp-strong" valign="top" style="padding:10px 0;border-top:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#111827;">{{ mail.rule_title | escape }}</td>
+</tr>{% endif %}
+{% if mail.summary %}<tr>
+<td class="sp-line sp-muted" valign="top" style="padding:10px 12px 10px 0;border-top:1px solid #e5e7eb;width:120px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">Change</td>
+<td class="sp-line sp-strong" valign="top" style="padding:10px 0;border-top:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#111827;">{{ mail.summary | escape }}</td>
+</tr>{% endif %}
+{% if mail.target_name %}<tr>
+<td class="sp-line sp-muted" valign="top" style="padding:10px 12px 10px 0;border-top:1px solid #e5e7eb;width:120px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">Target</td>
+<td class="sp-line sp-strong" valign="top" style="padding:10px 0;border-top:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#111827;">{{ mail.target_name | escape }}</td>
+</tr>{% endif %}
+{% if mail.request_number %}<tr>
+<td class="sp-line sp-muted" valign="top" style="padding:10px 12px 10px 0;border-top:1px solid #e5e7eb;width:120px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">Request</td>
+<td class="sp-line sp-strong" valign="top" style="padding:10px 0;border-top:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#111827;">{{ mail.request_number | escape }}</td>
+</tr>{% endif %}
+{% if mail.expires_text %}<tr>
+<td class="sp-line sp-muted" valign="top" style="padding:10px 12px 10px 0;border-top:1px solid #e5e7eb;width:120px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">Expires</td>
+<td class="sp-line sp-strong" valign="top" style="padding:10px 0;border-top:1px solid #e5e7eb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#111827;">{{ mail.expires_text | escape }}</td>
+</tr>{% endif %}
+</table>
+{% if mail.url %}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px;">
+<tr><td align="center" bgcolor="#1d4ed8" style="border-radius:6px;background-color:#1d4ed8;">
+<a href="{{ mail.url | escape }}" target="_blank" style="display:inline-block;padding:12px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:6px;">{% if mail.kind == "guard-access-requested" or mail.kind == "guard-leave-protect-requested" %}Review the request{% else %}Open Security Guard{% endif %}</a>
+</td></tr></table>{% else %}<p class="sp-muted" style="margin:20px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:22px;color:#6b7280;">Open Security in the Virto Commerce back office for the details.</p>{% endif %}
+{% if mail.kind == "guard-blocked" %}<p class="sp-muted" style="margin:16px 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6b7280;">If the same person hits the same rule again in the next {{ mail.throttle_minutes }} minutes, it is counted in the daily digest instead of another email.</p>{% endif %}
+</td></tr>
+</table>
+</td></tr>
+<tr><td class="sp-muted" style="padding:16px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#6b7280;">
+You receive this email because you hold a Security Posture role, you are an administrator while nobody holds one, or your address is listed in Settings &rsaquo; Security Posture &rsaquo; Notifications. Security emails never contain passwords, keys or sign-in links.
+</td></tr>
+</table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+</table>
+</body>
+</html>

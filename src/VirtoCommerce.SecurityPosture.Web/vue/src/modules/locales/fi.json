@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "{date} asti. Kysy henkilöltä, miksi hän tarvitsi sitä, ja lopeta se Security Guard -näkymässä, jos sitä ei enää tarvita.",
       "NEED_TEMP_OPERATORS": "Väliaikaiset operaattorit nyt: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "He voivat tehdä riskialttiita muutoksia Suojaus-tilassa {date} asti; oikeus päättyy itsestään.",
-      "STATE_TITLE": "Tietoturvapisteet"
+      "STATE_TITLE": "Tietoturvapisteet",
+      "TASK_EMAILS": "Tietoturvasähköpostit (valinnainen)",
+      "TASK_EMAILS_TO": "vastaanottajat: {list}",
+      "TASK_EMAILS_TO_ADMINS": "ylläpitäjille, kunnes jollakulla on tietoturvarooli: {list}",
+      "TASK_EMAILS_MORE": "{list} ja {count} muuta",
+      "TASK_EMAILS_NONE": "kukaan ei saa niitä: anna jollekulle tietoturvarooli tai lisää osoite kohdassa Asetukset › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "asenna Notifications-moduuli niiden lähettämiseksi",
+      "TASK_EMAILS_OFF": "pois päältä kohdassa Asetukset › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Lähetä testisähköposti",
+      "TEST_EMAIL_SENT": "Testisähköposti jonossa {count} vastaanottajalle",
+      "TEST_EMAIL_NONE": "Testisähköpostia ei lähetetty: vastaanottajia ei ole"
     },
     "FIX_PLAN": {
       "WHAT": "Päivitä",

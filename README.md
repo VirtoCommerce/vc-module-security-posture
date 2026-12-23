@@ -6,6 +6,8 @@
 
 The Security Posture module finds security misconfigurations and vulnerable libraries in a Virto Commerce installation and helps fix them. It collects read-only facts about the platform (identity options, sessions, settings, API keys, modules, loaded libraries, configuration), evaluates them against versioned rule packs written in YAML with CEL expressions, and turns every failing check into a finding with a due date and a history. Fixes and risk acceptances follow a four-eyes flow: one person requests, another approves. The module keeps the evidence for PCI DSS and other audits and exposes the same posture to AI agents through the MCP module.
 
+![The Security posture home: what needs you, the score and the categories](docs/media/security-posture.png)
+
 ## Key Features
 
 * **Assessments** — on start-up, on a schedule, after platform changes (settings, users) and through a change watch that compares facts every 10 minutes; runs that change nothing are not stored
@@ -19,6 +21,7 @@ The Security Posture module finds security misconfigurations and vulnerable libr
 * **Compliance evidence** — framework coverage (PCI DSS 4.0.1, OWASP ASVS 5.0, ...) and hash-chained evidence packs exported as JSON, OSCAL or SARIF
 * **AI agents** — MCP tools and prompts on `/admin/mcp` when the MCP module is installed; changes always wait for a person
 * **Security Guard** — risky security operations (a customer made an administrator, privileged roles and permissions, API keys and OAuth apps with administrator rights, module installs, security settings, impersonation) are checked before they run. Three modes: Off, Observe (only recorded) and Protect (only permanent operators from the server configuration, temporary operators a security officer gave 1 to 24 hours, and trusted integrations, plus rate limits; anyone else is refused). See [Security Guard](docs/security-guard.md)
+* **Security emails** — new Critical and High findings after the assessment that found them, changes Security Guard stopped, emergency access, requests waiting for an approver, and daily and weekly digests, through the Notifications module. They go to the people with the module's roles plus the addresses you add, and the subject and a colored band say which environment sent them. See [Security emails](docs/notifications.md)
 * **Emulator and demo tour** — emulated scenarios for tests and partner demos (API only), and a 19-step guided tour over the live screens
 * **Multi-database support** — SQL Server, MySQL and PostgreSQL via dedicated EF Core provider assemblies
 
@@ -125,6 +128,12 @@ The approver (a person with `security-posture:approve`) sees the request in **Se
 | `SecurityPosture.Rules.FeedCheck.Cron` | Text | `0 * * * *` | Schedule of the source check (cron, UTC) |
 | `SecurityPosture.Emulator.Enabled` | Boolean | `false` | Allows emulator scenarios; keep it off in production |
 | `SecurityPosture.Emulator.ActiveScenario` | Text | empty | The running emulator scenario; empty when none runs |
+| `SecurityPosture.Notifications.Enabled` | Boolean | `true` | Sends the security emails (needs the Notifications module) |
+| `SecurityPosture.Notifications.AdditionalRecipients` | Text | empty | Addresses besides the people with the module's roles |
+| `SecurityPosture.Notifications.MinSeverity` | Text | `Medium` | Lowest severity of a new finding that is emailed |
+| `SecurityPosture.Notifications.DailyDigest.Cron` | Text | `0 8 * * *` | Schedule of the daily digest (cron, UTC) |
+| `SecurityPosture.Notifications.WeeklyDigest.Cron` | Text | `0 8 * * 1` | Schedule of the weekly digest in Observe (cron, UTC) |
+| `SecurityPosture.Notifications.BackofficeUrl` | Text | empty | Back office address for the links in the emails |
 
 See [Configuration](docs/configuration.md) for jobs, the change watch, the profile and environments.
 
@@ -204,6 +213,7 @@ Base route: `api/security-posture`. Main groups: `summary`, `coverage`, `assessm
 
 * [Getting started](docs/getting-started.md)
 * [Configuration](docs/configuration.md)
+* [Security emails](docs/notifications.md)
 * [Rule and advisory sources](docs/rule-sources.md)
 * [Authoring rules](docs/authoring-rules.md)
 * [Vulnerability scanning](docs/vulnerability-scanning.md)

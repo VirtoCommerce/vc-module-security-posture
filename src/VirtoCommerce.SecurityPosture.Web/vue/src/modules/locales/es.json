@@ -931,7 +931,17 @@
       "NEED_EMERGENCY_TEXT": "Hasta {date}. Pregunte a la persona por qué lo necesitó y termínelo en la pantalla de Security Guard si ya no hace falta.",
       "NEED_TEMP_OPERATORS": "Operadores temporales ahora: {users}",
       "NEED_TEMP_OPERATORS_TEXT": "Pueden hacer cambios de riesgo en Proteger hasta {date}; termina por sí solo.",
-      "STATE_TITLE": "Puntuación de seguridad"
+      "STATE_TITLE": "Puntuación de seguridad",
+      "TASK_EMAILS": "Correos de seguridad (opcional)",
+      "TASK_EMAILS_TO": "se envían a {list}",
+      "TASK_EMAILS_TO_ADMINS": "se envían a los administradores hasta que alguien tenga un rol de seguridad: {list}",
+      "TASK_EMAILS_MORE": "{list} y {count} más",
+      "TASK_EMAILS_NONE": "nadie los recibe: asigne un rol de seguridad a alguien o añada una dirección en Configuración › Security Posture › Notifications",
+      "TASK_EMAILS_UNAVAILABLE": "instale el módulo Notifications para enviarlos",
+      "TASK_EMAILS_OFF": "desactivados en Configuración › Security Posture › Notifications",
+      "SEND_TEST_EMAIL": "Enviar un correo de prueba",
+      "TEST_EMAIL_SENT": "Correo de prueba en cola para {count} destinatarios",
+      "TEST_EMAIL_NONE": "No se envió el correo de prueba: no hay destinatarios"
     },
     "FIX_PLAN": {
       "WHAT": "Actualizar",

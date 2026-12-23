@@ -6,11 +6,8 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirtoCommerce.Platform.Core.Common;
-using VirtoCommerce.Platform.Core.Security;
-using VirtoCommerce.Platform.Core.Security.Search;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
-using VirtoCommerce.SecurityPosture.Data.Services;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
@@ -32,6 +29,8 @@ public class SecurityPostureController(
     IEmulatorService emulator,
     IUxMetricsService uxMetrics,
     ISetupStatusService setupService,
+    INotificationRecipientService notificationRecipients,
+    ISecurityNotifier notifier,
     IAuthorizationService authorizationService) : Controller
 {
     private const int MaxAssessmentTake = 100;
@@ -253,14 +252,39 @@ public class SecurityPostureController(
 
     // ---------- Setup ----------
 
-    /// <summary>What the home's setup stages read: who holds the roles and the signed-in user's approval right.</summary>
+    /// <summary>What the home's setup stages read: who holds the roles, the signed-in user's approval right and who receives the security emails.</summary>
     [HttpGet("setup")]
     [Authorize(Permissions.Read)]
-    public async Task<ActionResult<SetupStatus>> GetSetup() => Ok(new SetupStatus
+    public async Task<ActionResult<SetupStatus>> GetSetup()
     {
-        Roles = await setupService.GetRoleCountsAsync(),
-        CanApprove = await HasApprovePermissionAsync(),
-    });
+        var notifications = await notificationRecipients.GetStatusAsync();
+        // the addresses are for the people who manage the module; others see who, not where
+        if (!(await authorizationService.AuthorizeAsync(User, Permissions.Manage)).Succeeded)
+        {
+            foreach (var recipient in notifications.Recipients)
+            {
+                recipient.Email = recipient.UserName is null ? MaskAddress(recipient.Email) : null;
+            }
+        }
+        return Ok(new SetupStatus
+        {
+            Roles = await setupService.GetRoleCountsAsync(),
+            CanApprove = await HasApprovePermissionAsync(),
+            Notifications = notifications,
+        });
+    }
+
+    /// <summary>Sends an example findings email to everyone who receives the security emails.</summary>
+    [HttpPost("notifications/test")]
+    [Authorize(Permissions.Manage)]
+    public async Task<ActionResult<NotificationTestResult>> SendTestNotification() =>
+        Ok(new NotificationTestResult { Sent = await notifier.SendTestAsync() });
+
+    private static string MaskAddress(string email)
+    {
+        var at = email?.IndexOf('@') ?? -1;
+        return at > 0 ? $"{email[0]}…{email[at..]}" : null;
+    }
 
     // ---------- Rules ----------
 
