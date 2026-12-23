@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
+using VirtoCommerce.MCP.Core.Extensions;
 using VirtoCommerce.MCP.Core.Models;
 using VirtoCommerce.MCP.Core.Services;
 using VirtoCommerce.SecurityPosture.Core.Services;
@@ -15,16 +17,25 @@ namespace VirtoCommerce.SecurityPosture.MCP;
 /// <summary>The agents' tools as facts: which change data, which need approval, which are switched off.</summary>
 public class McpFactProvider(System.IServiceProvider services) : IFactProvider
 {
+    private const string AllTools = "*";
+
     public string Area => "mcp";
 
     public async Task<object> CollectAsync(CancellationToken cancellationToken)
     {
         var tools = services.GetServices<McpServerTool>().ToList();
         var availability = services.GetService<IMcpToolAvailabilityService>();
-        var disabled = availability is null
-            ? new HashSet<string>()
-            : await availability.GetDisabledToolNamesAsync(new McpToolAvailabilityContext(McpScopes.Admin));
-        var all = disabled.Contains("*");
+        var scopes = services.GetService<IMcpScopeRegistry>()?.Scopes.ToList() is { Count: > 0 } registered ? registered : [new McpScope { Name = McpScopes.Admin }];
+
+        // a tool is switched off per scope: Agent activity switches the UCP tools off in the ucp scope, not in admin
+        var disabledByScope = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var scope in scopes)
+        {
+            disabledByScope[scope.Name] = availability is null
+                ? new HashSet<string>()
+                : await availability.GetDisabledToolNamesAsync(new McpToolAvailabilityContext(scope.Name));
+        }
+
         return new Dictionary<string, object>
         {
             ["installed"] = true,
@@ -34,8 +45,25 @@ public class McpFactProvider(System.IServiceProvider services) : IFactProvider
                 ["readOnly"] = t.ProtocolTool.Annotations?.ReadOnlyHint ?? false,
                 ["destructive"] = t.ProtocolTool.Annotations?.DestructiveHint ?? false,
                 ["requiresApproval"] = t.Metadata.OfType<McpRequiresApprovalAttribute>().Any() || t.Metadata.OfType<McpRequiresConfirmationAttribute>().Any(),
-                ["enabled"] = !all && !disabled.Contains(t.ProtocolTool.Name),
+                ["enabled"] = IsEnabled(t, scopes, disabledByScope),
             }).ToList(),
         };
+    }
+
+    /// <summary>
+    /// On in at least one scope that serves it, as the MCP module serves tools: in the scopes it names, and an approval
+    /// tool only where the scope has approvers. A tool that names no scope of this installation counts as admin's.
+    /// </summary>
+    public static bool IsEnabled(McpServerTool tool, IList<McpScope> scopes, IDictionary<string, IReadOnlySet<string>> disabledByScope)
+    {
+        // McpApprovalToolAttribute comes with newer MCP modules: matched by name, so older ones still load this module
+        var approvalTool = tool.Metadata.Any(x => x.GetType().Name == "McpApprovalToolAttribute");
+        var served = scopes.Where(x => tool.IsInMcpScope(x.Name) && (!approvalTool || x.SupportsApproval)).Select(x => x.Name).ToList();
+        if (served.Count == 0)
+        {
+            served = [McpScopes.Admin];
+        }
+        return served.Any(scope =>
+            !disabledByScope.TryGetValue(scope, out var disabled) || (!disabled.Contains(AllTools) && !disabled.Contains(tool.ProtocolTool.Name)));
     }
 }
