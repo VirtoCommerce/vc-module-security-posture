@@ -10,7 +10,7 @@
       "LAB": "Labo",
       "COUNTER_FINDINGS": "{count} constats critiques ou en régression",
       "COUNTER_APPROVALS": "{count} en attente d'approbation",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Constats de sécurité"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "phase {stage} sur {total}",
       "SETUP_DONE": "Configuration terminée",
       "SETUP_HIDE": "Masquer la configuration",
+      "SETUP_SHOW": "Afficher la configuration",
       "STAGE_WATCH": "Observation",
       "STAGE_WATCH_SHORT": "première analyse, mises à jour, visite",
       "STAGE_WATCH_WHAT": "Rien n’est encore bloqué. Le module vérifie l’installation et reçoit de Virto Commerce des contrôles à jour et des listes de vulnérabilités. Ce qu’il faut corriger figure ci-dessous.",

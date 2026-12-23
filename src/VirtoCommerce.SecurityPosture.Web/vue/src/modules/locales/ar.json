@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "المرحلة {stage} من {total}",
       "SETUP_DONE": "اكتمل الإعداد",
       "SETUP_HIDE": "إخفاء الإعداد",
+      "SETUP_SHOW": "عرض الإعداد",
       "STAGE_WATCH": "المراقبة",
       "STAGE_WATCH_SHORT": "الفحص الأول، التحديثات، الجولة",
       "STAGE_WATCH_WHAT": "لا يُحظر شيء بعد. تفحص الوحدة التثبيت وتتلقى فحوصات محدّثة وقوائم ثغرات من Virto Commerce. ما يجب إصلاحه مذكور أدناه.",

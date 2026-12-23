@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "ステップ {stage} / {total}",
       "SETUP_DONE": "設定完了",
       "SETUP_HIDE": "設定を非表示",
+      "SETUP_SHOW": "セットアップを表示",
       "STAGE_WATCH": "監視",
       "STAGE_WATCH_SHORT": "初回スキャン、更新、ツアー",
       "STAGE_WATCH_WHAT": "まだ何もブロックしていません。モジュールはインストールをチェックし、Virto Commerce から最新のチェックと脆弱性リストを受け取ります。修正すべき項目は下に表示されます。",

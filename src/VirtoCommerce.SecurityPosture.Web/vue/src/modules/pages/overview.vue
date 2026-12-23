@@ -19,8 +19,11 @@
           {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_SCENARIO") }} <b>{{ data.summary.scenarioId }}</b> {{ t("SECURITY_POSTURE.OVERVIEW.EMULATOR_ACTIVE") }}
         </VcBanner>
 
-        <!-- 1. Setup in three stages, its own section at the top while it isn't done -->
-        <section class="sp-panel sp-hn-setup-panel">
+        <!-- 1. Setup in three stages, its own section at the top while it isn't done; once done, a line at the bottom -->
+        <section
+          v-if="!setupDone || showSetup"
+          class="sp-panel sp-hn-setup-panel"
+        >
           <!-- setup in three stages that tick themselves off from the installation's state -->
           <div
             v-if="!setupDone || showSetup"
@@ -164,18 +167,6 @@
             {{ t("SECURITY_POSTURE.HOME.SETUP_HIDE") }}
           </button>
           </div>
-        <button
-          v-else
-          type="button"
-          class="sp-hn-setup-done"
-          @click="showSetup = true"
-        >
-          <VcIcon
-            icon="lucide-circle-check"
-            size="s"
-          />
-          {{ t("SECURITY_POSTURE.HOME.SETUP_DONE") }}
-        </button>
         </section>
 
         <!-- 2. What needs you: today's items, most urgent first -->
@@ -416,6 +407,7 @@
             {{ approversLine }}
           </p>
         </section>
+
       </div>
     </VcContainer>
   </VcBlade>
@@ -426,7 +418,7 @@
 // this person now, where to start, what came back, who can approve, and the score last.
 import { notification, useBlade, usePermissions, type IBladeToolbar } from "@vc-shell/framework";
 import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-shell/framework/ui";
-import { computed, getCurrentInstance, onMounted, ref } from "vue";
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
 import { api, type NotificationsStatus, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
 import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, formatDateTime, relative, severityVariant } from "../format";
@@ -569,6 +561,12 @@ interface Stage {
 
 const showRoleHelp = ref(false);
 const showSetup = ref(false);
+/** the setup opens at the top of the page: take the reader there */
+async function openSetup() {
+  showSetup.value = true;
+  await nextTick();
+  document.querySelector(".sp-hn-setup-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 // The setup is open on the first visit in this browser and remembers the user's choice after that.
 const SETUP_OPEN_KEY = "sp-setup-open";
@@ -1169,6 +1167,18 @@ const toolbar = computed<IBladeToolbar[]>(() => [
     disabled: !data.value,
     clickHandler: downloadReport,
   },
+  // the setup is done once per installation: no card above the work, a toolbar button brings it back
+  ...(setupDone.value
+    ? [
+        {
+          id: "setup",
+          title: showSetup.value ? t("SECURITY_POSTURE.HOME.SETUP_HIDE") : t("SECURITY_POSTURE.HOME.SETUP_SHOW"),
+          icon: "lucide-list-checks",
+          separator: "left" as const,
+          clickHandler: () => (showSetup.value ? (showSetup.value = false) : void openSetup()),
+        },
+      ]
+    : []),
 ]);
 
 onMounted(load);
@@ -1445,28 +1455,12 @@ useRefreshOnReturn(load);
   padding: 0;
 }
 
-[dir] .sp-hn-setup-done,
 // at the top in its own panel: the panel draws the frame, so no rule above the setup
 .sp-hn-setup-panel .sp-hn-setup {
   padding-top: 0;
   border-top: 0;
 }
 
-.sp-hn-setup-done {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  align-self: flex-start;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--success-100, #cfe8d8);
-  border-radius: 999px;
-  background: var(--success-50, #ecf7f0);
-  font: inherit;
-  font-size: 13px;
-  color: var(--success-700, #2b6141);
-  cursor: pointer;
-}
 
 // ---- Rows: tasks, what needs you — icon · text · action, one layout everywhere -------------------------
 

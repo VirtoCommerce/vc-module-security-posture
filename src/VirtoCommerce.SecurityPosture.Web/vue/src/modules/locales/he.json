@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "שלב {stage} מתוך {total}",
       "SETUP_DONE": "ההגדרה הושלמה",
       "SETUP_HIDE": "הסתרת ההגדרה",
+      "SETUP_SHOW": "הצגת ההגדרה",
       "STAGE_WATCH": "מעקב",
       "STAGE_WATCH_SHORT": "סריקה ראשונה, עדכונים, סיור",
       "STAGE_WATCH_WHAT": "עדיין שום דבר לא נחסם. המודול בודק את ההתקנה ומקבל מ-Virto Commerce בדיקות מעודכנות ורשימות פגיעויות. מה שצריך לתקן מופיע למטה.",

@@ -10,7 +10,7 @@
       "LAB": "Laboratorio",
       "COUNTER_FINDINGS": "{count} rilievi critici o in regressione",
       "COUNTER_APPROVALS": "{count} in attesa di approvazione",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Rilievi di sicurezza"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "fase {stage} di {total}",
       "SETUP_DONE": "Configurazione completata",
       "SETUP_HIDE": "Nascondi configurazione",
+      "SETUP_SHOW": "Mostra configurazione",
       "STAGE_WATCH": "Osservare",
       "STAGE_WATCH_SHORT": "prima analisi, aggiornamenti, tour",
       "STAGE_WATCH_WHAT": "Ancora non viene bloccato nulla. Il modulo controlla l’installazione e riceve da Virto Commerce controlli aggiornati ed elenchi di vulnerabilità. Cosa correggere è elencato qui sotto.",

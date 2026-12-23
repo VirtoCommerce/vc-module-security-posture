@@ -10,7 +10,7 @@
       "LAB": "Lab",
       "COUNTER_FINDINGS": "Critical or came back: {count}",
       "COUNTER_APPROVALS": "Waiting for approval: {count}",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Security findings"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "stage {stage} of {total}",
       "SETUP_DONE": "Setup done",
       "SETUP_HIDE": "Hide setup",
+      "SETUP_SHOW": "Show setup",
       "STAGE_WATCH": "Watch",
       "STAGE_WATCH_SHORT": "first scan, updates, tour",
       "STAGE_WATCH_WHAT": "Nothing is blocked yet. The module checks the installation and gets updated checks and vulnerability lists from Virto Commerce. What to fix is listed below.",

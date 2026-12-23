@@ -10,7 +10,7 @@
       "LAB": "Lab",
       "COUNTER_FINDINGS": "{count} kriittistä tai uusiutunutta havaintoa",
       "COUNTER_APPROVALS": "{count} odottaa hyväksyntää",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Tietoturvahavainnot"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "vaihe {stage}/{total}",
       "SETUP_DONE": "Käyttöönotto valmis",
       "SETUP_HIDE": "Piilota käyttöönotto",
+      "SETUP_SHOW": "Näytä käyttöönotto",
       "STAGE_WATCH": "Seuranta",
       "STAGE_WATCH_SHORT": "ensimmäinen skannaus, päivitykset, kierros",
       "STAGE_WATCH_WHAT": "Mitään ei vielä estetä. Moduuli tarkistaa asennuksen ja saa Virto Commercelta päivitetyt tarkistukset ja haavoittuvuusluettelot. Korjattavat asiat näkyvät alla.",

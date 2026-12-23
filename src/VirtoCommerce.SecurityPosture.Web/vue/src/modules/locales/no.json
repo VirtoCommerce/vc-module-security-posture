@@ -10,7 +10,7 @@
       "LAB": "Lab",
       "COUNTER_FINDINGS": "{count} kritiske funn eller funn med tilbakefall",
       "COUNTER_APPROVALS": "{count} venter på godkjenning",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Sikkerhetsfunn"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "trinn {stage} av {total}",
       "SETUP_DONE": "Oppsettet er ferdig",
       "SETUP_HIDE": "Skjul oppsettet",
+      "SETUP_SHOW": "Vis oppsettet",
       "STAGE_WATCH": "Overvåking",
       "STAGE_WATCH_SHORT": "første skanning, oppdateringer, omvisning",
       "STAGE_WATCH_WHAT": "Ingenting blokkeres ennå. Modulen sjekker installasjonen og får oppdaterte kontroller og sårbarhetslister fra Virto Commerce. Det som må fikses, står nedenfor.",

@@ -10,7 +10,7 @@
       "LAB": "Labb",
       "COUNTER_FINDINGS": "Kritiska fynd eller regressioner: {count}",
       "COUNTER_APPROVALS": "Väntar på godkännande: {count}",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Säkerhetsfynd"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "steg {stage} av {total}",
       "SETUP_DONE": "Konfigurationen är klar",
       "SETUP_HIDE": "Dölj konfigurationen",
+      "SETUP_SHOW": "Visa konfigurationen",
       "STAGE_WATCH": "Bevaka",
       "STAGE_WATCH_SHORT": "första skanningen, uppdateringar, rundtur",
       "STAGE_WATCH_WHAT": "Inget blockeras ännu. Modulen kontrollerar installationen och får uppdaterade kontroller och sårbarhetslistor från Virto Commerce. Det som behöver åtgärdas står nedan.",

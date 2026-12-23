@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "第 {stage} 阶段，共 {total} 阶段",
       "SETUP_DONE": "设置完成",
       "SETUP_HIDE": "隐藏设置",
+      "SETUP_SHOW": "显示设置",
       "STAGE_WATCH": "监控",
       "STAGE_WATCH_SHORT": "首次扫描、更新、导览",
       "STAGE_WATCH_WHAT": "目前还不会阻止任何操作。模块会检查安装，并从 Virto Commerce 获取最新的检查项和漏洞列表。需要修复的内容列在下方。",

@@ -10,7 +10,7 @@
       "LAB": "Labor",
       "COUNTER_FINDINGS": "{count} kritische oder regressierte Befunde",
       "COUNTER_APPROVALS": "{count} warten auf Genehmigung",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Sicherheitsbefunde"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "Phase {stage} von {total}",
       "SETUP_DONE": "Einrichtung abgeschlossen",
       "SETUP_HIDE": "Einrichtung ausblenden",
+      "SETUP_SHOW": "Einrichtung anzeigen",
       "STAGE_WATCH": "Beobachten",
       "STAGE_WATCH_SHORT": "erster Scan, Updates, Tour",
       "STAGE_WATCH_WHAT": "Noch wird nichts blockiert. Das Modul prüft die Installation und erhält aktualisierte Prüfungen und Schwachstellenlisten von Virto Commerce. Was zu beheben ist, steht unten.",

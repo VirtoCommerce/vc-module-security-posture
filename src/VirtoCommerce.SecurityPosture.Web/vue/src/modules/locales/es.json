@@ -10,7 +10,7 @@
       "LAB": "Laboratorio",
       "COUNTER_FINDINGS": "{count} hallazgos críticos o con regresión",
       "COUNTER_APPROVALS": "{count} pendientes de aprobación",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Hallazgos de seguridad"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "fase {stage} de {total}",
       "SETUP_DONE": "Configuración completada",
       "SETUP_HIDE": "Ocultar configuración",
+      "SETUP_SHOW": "Mostrar configuración",
       "STAGE_WATCH": "Observar",
       "STAGE_WATCH_SHORT": "primer escaneo, actualizaciones, recorrido",
       "STAGE_WATCH_WHAT": "Todavía no se bloquea nada. El módulo revisa la instalación y recibe comprobaciones actualizadas y listas de vulnerabilidades de Virto Commerce. Lo que hay que corregir aparece abajo.",

@@ -10,7 +10,7 @@
       "LAB": "Laboratorium",
       "COUNTER_FINDINGS": "Ustalenia krytyczne lub z regresją: {count}",
       "COUNTER_APPROVALS": "Oczekuje na zatwierdzenie: {count}",
-      "GUARD": "Security Guard"
+      "GUARD": "Guard"
     },
     "SEARCH": {
       "FINDINGS": "Ustalenia dotyczące bezpieczeństwa"
@@ -868,6 +868,7 @@
       "SETUP_PROGRESS": "etap {stage} z {total}",
       "SETUP_DONE": "Konfiguracja zakończona",
       "SETUP_HIDE": "Ukryj konfigurację",
+      "SETUP_SHOW": "Pokaż konfigurację",
       "STAGE_WATCH": "Obserwacja",
       "STAGE_WATCH_SHORT": "pierwszy skan, aktualizacje, prezentacja",
       "STAGE_WATCH_WHAT": "Na razie nic nie jest blokowane. Moduł sprawdza instalację i pobiera z Virto Commerce zaktualizowane kontrole i listy podatności. Co naprawić, znajdziesz poniżej.",
