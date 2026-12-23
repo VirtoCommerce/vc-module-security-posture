@@ -76,13 +76,11 @@ public static class ScoreCalculator
         {
             return null;
         }
-        var evaluated = outcomes.Where(o => o is CheckOutcome.Pass or CheckOutcome.Fail).ToList();
-        if (evaluated.Count == 0)
+        if (Outcome(outcomes, control, profile) is not { } outcome)
         {
             return null;
         }
-        var points = Points(EffectiveSeverity(control, profile));
-        var passed = evaluated.All(o => o == CheckOutcome.Pass);
+        var (points, passed) = outcome;
         if (passed)
         {
             assessment.Passed++;
@@ -92,6 +90,54 @@ public static class ScoreCalculator
             assessment.Failed++;
         }
         return (control.Category ?? OtherCategory, points, passed);
+    }
+
+    /// <summary>The points of one control on a run and whether every evaluated asset passed; null when nothing was evaluated.</summary>
+    private static (int Points, bool Passed)? Outcome(IList<CheckOutcome> outcomes, Control control, Profile profile)
+    {
+        var evaluated = outcomes.Where(o => o is CheckOutcome.Pass or CheckOutcome.Fail).ToList();
+        return evaluated.Count == 0 ? null : (Points(EffectiveSeverity(control, profile)), evaluated.All(o => o == CheckOutcome.Pass));
+    }
+
+    /// <summary>
+    /// Explains a stored score: points earned and possible, and the score points the failing checks hold back,
+    /// split into checks whose findings are all accepted risks and the rest.
+    /// </summary>
+    /// <param name="results">The check results of the assessment.</param>
+    /// <param name="controls">The active controls.</param>
+    /// <param name="profile">The profile the assessment was scored with.</param>
+    /// <param name="acceptedOnlyControls">Failing controls whose every unresolved finding is an accepted risk.</param>
+    public static ScoreBreakdown Explain(IEnumerable<CheckResult> results, IList<Control> controls, Profile profile, ISet<string> acceptedOnlyControls)
+    {
+        var controlMap = controls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        int earned = 0, possible = 0, accepted = 0, acceptedChecks = 0;
+        foreach (var group in results.GroupBy(r => r.ControlId, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!controlMap.TryGetValue(group.Key, out var control) || Outcome(group.Select(r => r.Outcome).ToList(), control, profile) is not { } outcome)
+            {
+                continue;
+            }
+            possible += outcome.Points;
+            if (outcome.Passed)
+            {
+                earned += outcome.Points;
+            }
+            else if (acceptedOnlyControls.Contains(group.Key))
+            {
+                accepted += outcome.Points;
+                acceptedChecks++;
+            }
+        }
+        var score = Percent(earned, possible);
+        var withAccepted = Percent(earned + accepted, possible);
+        return new ScoreBreakdown
+        {
+            PointsEarned = earned,
+            PointsPossible = possible,
+            AcceptedChecks = acceptedChecks,
+            HeldByAcceptedRisks = withAccepted - score,
+            HeldByOther = PerfectScore - withAccepted,
+        };
     }
 
     private static int Percent(int earned, int possible) =>

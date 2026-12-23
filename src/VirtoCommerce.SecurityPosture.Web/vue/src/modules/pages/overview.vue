@@ -299,6 +299,49 @@
           >
             {{ t("SECURITY_POSTURE.HOME.CATS_PASSING", { count: passingCategories }) }}
           </p>
+          <!-- why the score is what it is: accepted risks close findings but keep their points away -->
+          <div
+            v-if="breakdown"
+            class="sp-hn-why"
+            data-tour="score-why"
+          >
+            <p
+              v-if="breakdown.heldByAcceptedRisks > 0"
+              class="sp-hn-why__held"
+            >
+              <VcIcon
+                icon="lucide-info"
+                size="s"
+                aria-hidden="true"
+              />
+              <span>
+                {{ t("SECURITY_POSTURE.HOME.SCORE_HELD_ACCEPTED", { points: breakdown.heldByAcceptedRisks, count: breakdown.acceptedRisks }) }}
+                <template v-if="breakdown.nextAcceptanceExpiry">
+                  {{ t("SECURITY_POSTURE.HOME.SCORE_HELD_UNTIL", { date: formatDate(breakdown.nextAcceptanceExpiry) }) }}
+                </template>
+                <button
+                  type="button"
+                  class="sp-link"
+                  @click="openFindings({ state: 'RiskAccepted' })"
+                >
+                  {{ t("SECURITY_POSTURE.HOME.SCORE_HELD_OPEN") }}
+                </button>
+              </span>
+            </p>
+            <details class="sp-hn-why__how">
+              <summary>{{ t("SECURITY_POSTURE.HOME.SCORE_HOW_TITLE") }}</summary>
+              <p>
+                {{
+                  t("SECURITY_POSTURE.HOME.SCORE_HOW_TEXT", {
+                    earned: breakdown.pointsEarned,
+                    possible: breakdown.pointsPossible,
+                    passing: data.summary.controlsPassing,
+                    evaluated: data.summary.controlsEvaluated,
+                  })
+                }}
+              </p>
+            </details>
+          </div>
         </section>
 
         <!-- 4. Start here: risks that are worse together first, then the fixes that add the most -->
@@ -378,7 +421,7 @@ import { VcBanner, VcBlade, VcButton, VcContainer, VcIcon, VcStatus } from "@vc-
 import { computed, getCurrentInstance, onMounted, ref } from "vue";
 import { api, type NotificationsStatus, type Severity } from "../api";
 import ScoreRing from "../components/ScoreRing.vue";
-import { CATEGORY_ICONS, CATEGORY_LABELS, formatDateTime, relative, severityVariant } from "../format";
+import { CATEGORY_ICONS, CATEGORY_LABELS, formatDate, formatDateTime, relative, severityVariant } from "../format";
 import { modeName } from "../guard-format";
 import { guardMode, loadHome, type HomeData } from "../home/data";
 import { printFindingsReport } from "../findings-report";
@@ -1061,6 +1104,8 @@ const stateChips = computed(() => {
     { id: "late", tone: "warn", value: s.pastDue, zero: !s.pastDue, label: t("SECURITY_POSTURE.HOME.CHIP_LATE"), open: () => openFindings({ pastDue: true }) },
   ];
 });
+
+const breakdown = computed(() => data.value?.summary.scoreBreakdown ?? null);
 
 const openCategories = computed(() => [...(data.value?.summary.categories ?? [])].filter((c) => c.open > 0).sort((a, b) => b.critical - a.critical || b.open - a.open));
 const passingCategories = computed(() => (data.value?.summary.categories ?? []).filter((c) => c.open === 0).length);
@@ -1821,6 +1866,49 @@ useRefreshOnReturn(load);
 .sp-hn-cats-note {
   flex: 1 1 100%;
   margin: 0;
+}
+
+.sp-hn-why {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--hn-text-2);
+}
+
+.sp-hn-why__held {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--info-50, #eef6fd);
+  color: var(--hn-text);
+
+  .vc-icon {
+    flex: none;
+    margin-top: 2px;
+    color: var(--info-600, #2b7fc1);
+  }
+
+  .sp-link {
+    margin-inline-start: 4px;
+  }
+}
+
+.sp-hn-why__how {
+  summary {
+    cursor: pointer;
+    width: fit-content;
+    color: var(--hn-text-2);
+  }
+
+  p {
+    margin: 4px 0 0;
+  }
 }
 
 .sp-hn-up {

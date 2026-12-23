@@ -117,7 +117,7 @@ Walk the security officer through the weekly routine:
 5. **Compliance**: coverage per framework and evidence packs for auditors.
 6. **Rules**: review staged rule updates before activating them.
 
-The built-in **Demo tour** (the **Take the tour** step on the Security posture home) shows the same path in 19 steps. See [Lab and demo](lab-and-demo.md).
+The built-in **Demo tour** (the **Take the tour** step on the Security posture home) shows the same path in 20 steps. See [Lab and demo](lab-and-demo.md).
 
 ## Hosting notes
 

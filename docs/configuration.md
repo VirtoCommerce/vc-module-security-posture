@@ -116,6 +116,8 @@ Each evaluated control earns its points when every asset it checks passes:
 
 Score = earned points / possible points × 100, overall and per category. Controls that are not applicable or disabled don't count. With no evaluated control the score is 100. A control with severity `from-advisory` (`VC-SC-001`) counts as High unless the profile overrides it.
 
+An accepted risk closes the finding but not the check: the control still fails and earns no points. The score card on the home says how many score points accepted risks hold back, when the first acceptance ends, and opens them in **Findings › With accepted risk**; **How the score is counted** shows the points earned and possible. The summary API returns the same as `scoreBreakdown` (`pointsEarned`, `pointsPossible`, `heldByAcceptedRisks`, `acceptedRisks`, `acceptedChecks`, `nextAcceptanceExpiry`, `heldByOther`).
+
 ## Profile
 
 The profile adapts the controls of the active packs to one installation without changing the packs, so it survives pack updates. The module has one default profile, **VC Recommended** (id `vc-recommended`), created on first use.

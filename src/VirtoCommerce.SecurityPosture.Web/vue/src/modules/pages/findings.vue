@@ -119,6 +119,7 @@ const views = computed<SearchBarView[]>(() => [
   { id: "urgent", name: t("SECURITY_POSTURE.FINDINGS.VIEW_URGENT"), values: { state: "Open", severity: ["Critical", "High"] } },
   { id: "regressed", name: t("SECURITY_POSTURE.FINDINGS.STATE_REGRESSED"), values: { state: "Regressed" } },
   { id: "past-due", name: t("SECURITY_POSTURE.FINDINGS.STATE_PAST_DUE"), values: { state: "PastDue" } },
+  { id: "accepted", name: t("SECURITY_POSTURE.FINDINGS.STATE_RISK_ACCEPTED"), values: { state: "RiskAccepted" } },
 ]);
 
 type Options = { controlId?: string; category?: string; severity?: Severity; state?: string; pastDue?: boolean };

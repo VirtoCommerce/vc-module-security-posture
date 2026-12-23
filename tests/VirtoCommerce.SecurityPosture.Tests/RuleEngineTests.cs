@@ -274,6 +274,33 @@ public class RuleEngineTests
     }
 
     [Fact]
+    public void ScoreBreakdown_SaysWhatAcceptedRisksHoldBack()
+    {
+        var controls = new List<Control>
+        {
+            new() { Id = "A", Category = "IdentityAccess", Severity = "critical" },
+            new() { Id = "B", Category = "IdentityAccess", Severity = "low" },
+            new() { Id = "C", Category = "ApiIntegrations", Severity = "high" },
+        };
+        List<CheckResult> results =
+        [
+            new() { ControlId = "A", AssetKey = "installation", Outcome = CheckOutcome.Pass },
+            new() { ControlId = "B", AssetKey = "installation", Outcome = CheckOutcome.Fail },
+            new() { ControlId = "C", AssetKey = "k1", Outcome = CheckOutcome.Pass },
+            new() { ControlId = "C", AssetKey = "k2", Outcome = CheckOutcome.Fail },
+        ];
+
+        // C's failing key is an accepted risk: the score is 10 of 16 (63), with C it would be 15 of 16 (94)
+        var breakdown = ScoreCalculator.Explain(results, controls, new Profile(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "c" });
+
+        Assert.Equal(10, breakdown.PointsEarned);
+        Assert.Equal(16, breakdown.PointsPossible);
+        Assert.Equal(1, breakdown.AcceptedChecks);
+        Assert.Equal(31, breakdown.HeldByAcceptedRisks);
+        Assert.Equal(6, breakdown.HeldByOther);
+    }
+
+    [Fact]
     public void AdvisoryMatcher_FindsOnlyAffectedVersions()
     {
         var control = new Control { Id = "VC-SC-001", Check = new ControlCheck { Kind = "advisory" }, AppliesTo = new ControlScope { Asset = "package" } };

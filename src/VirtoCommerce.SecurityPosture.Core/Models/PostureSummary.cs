@@ -17,6 +17,8 @@ public class PostureSummary
     public double? MeanHoursToResolve { get; set; }
     public int ControlsPassing { get; set; }
     public int ControlsEvaluated { get; set; }
+    /// <summary>How the score is made and what holds it back; null before the first assessment.</summary>
+    public ScoreBreakdown ScoreBreakdown { get; set; }
     public IList<CategoryScore> Categories { get; set; } = [];
     public IList<PostureAction> TopActions { get; set; } = [];
     public IList<TrendPoint> Trend { get; set; } = [];

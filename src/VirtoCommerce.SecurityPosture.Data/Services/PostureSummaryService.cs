@@ -85,8 +85,8 @@ public class PostureSummaryService(
         var open = findings.Where(x => _openStates.Contains(x.State)).Select(x => x.ToModel(new Finding())).ToList();
         var resolved = findings.Where(x => x.ResolvedDate.HasValue && x.ResolvedDate > now.AddDays(-MeanTimeToResolveDays)).ToList();
         var controls = await controlRegistry.GetActiveControlsAsync();
-        // Creates the default profile when there is none yet.
-        await profileService.GetDefaultAsync();
+        // Creates the default profile when there is none yet; assessments are scored with it.
+        var profile = await profileService.GetDefaultAsync();
         var target = Convert.ToInt32(await settingsManager.GetValueAsync<int>(ModuleConstants.Settings.General.ScoreTarget));
 
         var summary = new PostureSummary
@@ -106,6 +106,7 @@ public class PostureSummaryService(
         }
 
         AddCategoryScores(summary.Categories, latest, controls, open);
+        summary.ScoreBreakdown = await GetScoreBreakdownAsync(latest, controls, profile, findings);
         summary.TopActions = GetTopActions(open);
 
         summary.Trend = recent
@@ -116,6 +117,30 @@ public class PostureSummaryService(
         await FillPendingCountsAsync(summary, now);
         summary.Frameworks = await GetCoverageAsync();
         return summary;
+    }
+
+    /// <summary>The score of the latest assessment explained, with what accepted risks hold back; null before the first assessment.</summary>
+    private async Task<ScoreBreakdown> GetScoreBreakdownAsync(AssessmentRow latest, IList<Control> controls, Profile profile, List<FindingEntity> findings)
+    {
+        if (latest is null)
+        {
+            return null;
+        }
+        var resultsJson = await db.Assessments.AsNoTracking().Where(x => x.Id == latest.Id).Select(x => x.ResultsJson).FirstOrDefaultAsync();
+        var results = resultsJson is null ? [] : Json.Read<List<CheckResult>>(resultsJson);
+
+        var unresolved = findings.Where(x => x.State != nameof(FindingState.Resolved)).ToList();
+        var acceptedOnly = unresolved.GroupBy(x => x.ControlId, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.All(x => x.State == nameof(FindingState.RiskAccepted)))
+            .Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var breakdown = ScoreCalculator.Explain(results, controls, profile, acceptedOnly);
+
+        var acceptedIds = unresolved.Where(x => acceptedOnly.Contains(x.ControlId)).Select(x => x.Id).ToList();
+        breakdown.AcceptedRisks = acceptedIds.Count;
+        breakdown.NextAcceptanceExpiry = acceptedIds.Count == 0 ? null : await db.RiskAcceptances
+            .Where(x => x.State == nameof(RiskAcceptanceState.Approved) && acceptedIds.Contains(x.FindingId))
+            .MinAsync(x => (DateTime?)x.ExpiresDate);
+        return breakdown;
     }
 
     /// <summary>What waits for someone: changes and risk acceptances to decide, exceptions about to expire, staged rule updates.</summary>

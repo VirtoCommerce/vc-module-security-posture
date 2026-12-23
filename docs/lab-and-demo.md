@@ -48,21 +48,22 @@ The Security posture home offers the tour once, on the first visit in a browser,
 | 2 | Security posture | What needs you: critical and overdue findings, requests waiting for your approval, Security Guard alerts |
 | 3 | Security posture | Start here: the fixes that raise the score the most |
 | 4 | Security posture | The security score: target, critical and high findings, Security Guard's mode, open areas |
-| 5 | Findings | Filters and the list (cards on a phone) |
-| 6 | Finding | Severity, state, regressions, points |
-| 7 | Finding | Request a fix or accept the risk; a second person approves either one |
-| 8 | Finding | Why it matters and how to fix it |
-| 9 | Finding | The history: who found, fixed and checked it |
-| 10 | Approvals | Four-eyes approval with before and after |
-| 11 | Approvals | Security Guard requests: becoming a temporary operator, turning Protect off |
-| 12 | Security Guard | The modes: Off, Observe, Protect |
-| 13 | Security Guard | Operators: permanent from the server configuration, temporary for 1 hour, 4 hours or a day |
-| 14 | Security Guard | What needs you, with the step that settles each item |
-| 15 | Compliance | Coverage per framework |
-| 16 | Compliance | Sealed evidence packs |
-| 17 | Rules | The active packs; a new version shows what it would change and another person turns it on |
-| 18 | Rules › Sources | A GitHub repository as a rule source; vulnerability databases |
-| 19 | Scan history | Every scan with what started it |
+| 5 | Security posture | How the score is counted: points by severity, and what accepted risks hold back |
+| 6 | Findings | Filters and the list (cards on a phone) |
+| 7 | Finding | Severity, state, regressions, points |
+| 8 | Finding | Request a fix or accept the risk; a second person approves either one |
+| 9 | Finding | Why it matters and how to fix it |
+| 10 | Finding | The history: who found, fixed and checked it |
+| 11 | Approvals | Four-eyes approval with before and after |
+| 12 | Approvals | Security Guard requests: becoming a temporary operator, turning Protect off |
+| 13 | Security Guard | The modes: Off, Observe, Protect |
+| 14 | Security Guard | Operators: permanent from the server configuration, temporary for 1 hour, 4 hours or a day |
+| 15 | Security Guard | What needs you, with the step that settles each item |
+| 16 | Compliance | Coverage per framework |
+| 17 | Compliance | Sealed evidence packs |
+| 18 | Rules | The active packs; a new version shows what it would change and another person turns it on |
+| 19 | Rules › Sources | A GitHub repository as a rule source; vulnerability databases |
+| 20 | Scan history | Every scan with what started it |
 
 The finding steps use the first open finding. When nothing waits for approval, steps 10 and 11 show the Approvals screen itself; when nothing needs you in Security Guard, step 14 shows the modes; when there is no GitHub repository source, step 18 shows the first source.
 

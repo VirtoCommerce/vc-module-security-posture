@@ -218,6 +218,17 @@ export interface FrameworkCoverage {
   items: RequirementCoverage[];
 }
 
+export interface ScoreBreakdown {
+  pointsEarned: number;
+  pointsPossible: number;
+  /** score points (0–100) that checks with only accepted risks hold back */
+  heldByAcceptedRisks: number;
+  acceptedRisks: number;
+  acceptedChecks: number;
+  nextAcceptanceExpiry?: string | null;
+  heldByOther: number;
+}
+
 export interface PostureSummary {
   score: number;
   scoreDelta: number;
@@ -232,6 +243,8 @@ export interface PostureSummary {
   meanHoursToResolve?: number;
   controlsPassing: number;
   controlsEvaluated: number;
+  /** how the score is made and what accepted risks hold back; absent before the first assessment */
+  scoreBreakdown?: ScoreBreakdown | null;
   categories: CategoryScore[];
   topActions: PostureAction[];
   trend: { date: string; score: number }[];

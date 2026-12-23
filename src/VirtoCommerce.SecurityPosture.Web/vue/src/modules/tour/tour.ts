@@ -51,6 +51,12 @@ export const STEPS: TourStep[] = [
     id: "CATEGORIES",
   },
   {
+    view: "overview",
+    target: "score-why",
+    id: "SCORE_HOW",
+    fallback: "categories",
+  },
+  {
     view: "findings",
     target: "findings-list",
     id: "FINDINGS_LIST",
