@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -41,7 +43,10 @@ public class SecurityGuardGate : IAsyncActionFilter
         return _endpoints.GetOrAdd((action, canonical), static key => GuardEndpoints.Match(key.Method, key.Action.AttributeRouteInfo?.Template));
     }
 
-    private static bool IsStandard(string method) =>
-        HttpMethods.IsGet(method) || HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsDelete(method)
-        || HttpMethods.IsPatch(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
+    private static readonly FrozenSet<string> _standardMethods = new[]
+    {
+        HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete, HttpMethods.Patch, HttpMethods.Head, HttpMethods.Options,
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsStandard(string method) => _standardMethods.Contains(method);
 }

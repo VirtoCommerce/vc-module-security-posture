@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -121,12 +122,10 @@ public class RuleSourceService(
 
     /// <summary>Ids of the module's own sources, past and present, that no person-made source may take.</summary>
     internal static bool IsReservedId(string id) =>
-        !string.IsNullOrEmpty(id)
-        && (id.StartsWith("virto-", StringComparison.OrdinalIgnoreCase)
-            || id.Equals(BuiltinSourceId, StringComparison.OrdinalIgnoreCase)
-            || id.Equals(CustomSourceId, StringComparison.OrdinalIgnoreCase)
-            || id.Equals(OsvSourceId, StringComparison.OrdinalIgnoreCase)
-            || id.Equals(KevSourceId, StringComparison.OrdinalIgnoreCase));
+        !string.IsNullOrEmpty(id) && (id.StartsWith("virto-", StringComparison.OrdinalIgnoreCase) || _reservedIds.Contains(id));
+
+    private static readonly FrozenSet<string> _reservedIds =
+        new[] { BuiltinSourceId, CustomSourceId, OsvSourceId, KevSourceId }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     private static void ValidateSource(RuleSource source)
     {

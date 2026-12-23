@@ -192,6 +192,45 @@ public class ChangeFlowTests
     }
 
     [Fact]
+    public async Task PassingCheck_ResolvesARiskAcceptedFinding_AndRevokesItsAcceptances()
+    {
+        using var db = NewDb();
+        var clock = new TestClock();
+        var facts = new FakeFacts(LoadFacts("example-default-production.json"));
+        var assessments = NewAssessmentService(db, facts, clock);
+
+        var stillFailing = await FailingFingerprintsAsync("example-hardened-production.json");
+
+        await assessments.RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
+        var fixable = (await db.Findings.Where(x => x.State == nameof(FindingState.Open)).ToListAsync(Ct))
+            .Where(x => !stillFailing.Contains(x.Fingerprint)).Take(2).ToList();
+        Assert.True(fixable.Count == 2, "the test needs two findings that the hardened facts fix");
+        var (accepted, open) = (fixable[0], fixable[1]);
+        accepted.State = nameof(FindingState.RiskAccepted);
+        db.RiskAcceptances.AddRange(
+            NewRisk("approved", accepted.Id, RiskAcceptanceState.Approved),
+            NewRisk("pending", open.Id, RiskAcceptanceState.Pending),
+            NewRisk("old", accepted.Id, RiskAcceptanceState.Rejected));
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+
+        // the problems are fixed: the hardened installation passes the checks
+        facts.Replace(LoadFacts("example-hardened-production.json"));
+        await assessments.RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
+
+        var resolved = await db.Findings.AsNoTracking().SingleAsync(x => x.Id == accepted.Id, Ct);
+        Assert.Equal(nameof(FindingState.Resolved), resolved.State);
+        Assert.Equal(nameof(FindingState.Resolved), (await db.Findings.AsNoTracking().SingleAsync(x => x.Id == open.Id, Ct)).State);
+        var risks = await db.RiskAcceptances.AsNoTracking().ToDictionaryAsync(x => x.Id, Ct);
+        Assert.Equal(nameof(RiskAcceptanceState.Revoked), risks["approved"].State);
+        Assert.Equal(nameof(RiskAcceptanceState.Revoked), risks["pending"].State);
+        Assert.Equal(nameof(RiskAcceptanceState.Rejected), risks["old"].State);
+        var resolvedEvent = await db.FindingEvents.AsNoTracking().SingleAsync(x => x.FindingId == accepted.Id && x.Type == "Resolved", Ct);
+        Assert.Equal(nameof(FindingState.RiskAccepted), resolvedEvent.FromState);
+        Assert.Equal("The check passes; the accepted risk is no longer needed.", resolvedEvent.Comment);
+    }
+
+    [Fact]
     public async Task FailedAssessment_IsStillStored()
     {
         var failing = new FailFindingInserts();
@@ -208,6 +247,20 @@ public class ChangeFlowTests
     }
 
     // ---------- helpers ----------
+
+    private static async Task<HashSet<string>> FailingFingerprintsAsync(string factsFile)
+    {
+        using var db = NewDb();
+        await NewAssessmentService(db, new FakeFacts(LoadFacts(factsFile)), new TestClock()).RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
+        return (await db.Findings.AsNoTracking().Where(x => x.State == nameof(FindingState.Open)).Select(x => x.Fingerprint).ToListAsync(Ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static RiskAcceptanceEntity NewRisk(string id, string findingId, RiskAcceptanceState state) => new()
+    {
+        Id = id, FindingId = findingId, State = state.ToString(), Reason = "x", RequestedBy = "alice", ApprovedBy = "bob",
+        ExpiresDate = DateTime.UtcNow.AddDays(30), CreatedDate = DateTime.UtcNow,
+    };
 
     private static async Task<string> SeedMfaFindingAsync(SecurityPostureDbContext db, FindingState state = FindingState.Open)
     {
@@ -316,6 +369,10 @@ public class ChangeFlowTests
 
     private sealed class FakeFacts(IDictionary<string, object> facts) : IFactCollector
     {
+        private IDictionary<string, object> facts = facts;
+
+        public void Replace(IDictionary<string, object> value) => facts = value;
+
         public Task<IDictionary<string, object>> CollectAsync(string scenarioId, CancellationToken cancellationToken)
         {
             using var doc = JsonDocument.Parse(JsonSerializer.Serialize(facts));

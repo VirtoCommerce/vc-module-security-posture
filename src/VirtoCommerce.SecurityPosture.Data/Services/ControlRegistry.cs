@@ -30,9 +30,13 @@ public partial class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatfor
     public static bool MayDefineVirtoControls(string id, string kind, string location, bool isSystem, string sourceRef) =>
         kind == nameof(RuleSourceKind.Builtin)
         || IsTrustedVirtoFeed(id, kind, isSystem, sourceRef)
-        || (kind == nameof(RuleSourceKind.GitHubRepository)
-            && location?.Trim().StartsWith("VirtoCommerce/", StringComparison.OrdinalIgnoreCase) == true
-            && IsBranchOrTag(sourceRef));
+        || IsVirtoRepository(kind, location, sourceRef);
+
+    /// <summary>A branch or tag of a repository in the VirtoCommerce GitHub organization.</summary>
+    private static bool IsVirtoRepository(string kind, string location, string reference) =>
+        kind == nameof(RuleSourceKind.GitHubRepository)
+        && location?.Trim().StartsWith("VirtoCommerce/", StringComparison.OrdinalIgnoreCase) == true
+        && IsBranchOrTag(reference);
 
     /// <summary>
     /// A branch or tag of the repository (or none: the default branch). Not a commit id or a pull request ref: GitHub

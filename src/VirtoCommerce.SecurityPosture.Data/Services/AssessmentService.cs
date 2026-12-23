@@ -38,10 +38,16 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
     public const string RunLockResource = "security-posture:assessment";
     private static readonly TimeSpan RunLockWait = TimeSpan.FromMinutes(5);
 
-    /// <summary>The states of a finding that is still open: a passing check resolves it.</summary>
-    private static readonly FrozenSet<FindingState> _openFindingStates = new[]
+    /// <summary>How many finding ids one risk-acceptance lookup takes, well under the parameter limits of SQL Server and PostgreSQL.</summary>
+    private const int LookupBatchSize = 500;
+
+    /// <summary>
+    /// The states a passing check resolves: the open ones, and an accepted risk, which is no longer needed once the problem is fixed.
+    /// A false positive stays as it is.
+    /// </summary>
+    private static readonly FrozenSet<FindingState> _resolvableStates = new[]
     {
-        FindingState.Open, FindingState.InProgress, FindingState.FixProposed, FindingState.Fixed, FindingState.Regressed,
+        FindingState.Open, FindingState.InProgress, FindingState.FixProposed, FindingState.Fixed, FindingState.Regressed, FindingState.RiskAccepted,
     }.ToFrozenSet();
 
     /// <summary>What a run evaluates the controls with.</summary>
@@ -64,6 +70,8 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         public DateTime Now { get; } = now;
         public Dictionary<string, FindingEntity> ByFingerprint { get; } = byFingerprint;
         public List<(Finding Finding, FindingState? From)> Events { get; } = [];
+        /// <summary>Findings this run resolved: their approved and pending risk acceptances no longer apply.</summary>
+        public List<string> Resolved { get; } = [];
     }
 
     public async Task<Assessment> RunAsync(string trigger, string triggerKey, string userName, CancellationToken cancellationToken = default)
@@ -370,6 +378,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         {
             CloseFindingsOfRemovedControls(update, existing, controlMap);
         }
+        await RevokeRiskAcceptancesOfResolvedAsync(update);
 
         await db.SaveChangesAsync();
         foreach (var (finding, from) in update.Events)
@@ -500,14 +509,15 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
     private void ResolvePassingFinding(FindingUpdate update, FindingEntity entity, CheckResult result)
     {
         var state = Enum.Parse<FindingState>(entity.State);
-        if (!_openFindingStates.Contains(state))
+        if (!_resolvableStates.Contains(state))
         {
             return;
         }
         entity.LastSeenDate = update.Now;
         // the passing values, so a later regression can say what changed
         entity.EvidenceJson = Models.Json.Write(result.Evidence);
-        Resolve(update, entity, state, "Resolved", "The check passes.");
+        Resolve(update, entity, state, "Resolved",
+            state is FindingState.RiskAccepted ? "The check passes; the accepted risk is no longer needed." : "The check passes.");
     }
 
     /// <summary>An open finding of an evaluated control whose asset no longer fails (key deleted, package updated) is resolved too.</summary>
@@ -521,7 +531,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         foreach (var entity in existing.Where(x => evaluatedControls.Contains(x.ControlId) && !failing.Contains(x.Fingerprint)))
         {
             var state = Enum.Parse<FindingState>(entity.State);
-            if (_openFindingStates.Contains(state))
+            if (_resolvableStates.Contains(state))
             {
                 Resolve(update, entity, state, "Resolved", "The asset no longer fails the check.");
             }
@@ -533,7 +543,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         foreach (var entity in existing.Where(x => !controlMap.ContainsKey(x.ControlId) && !FindingService.IsImported(x.Fingerprint)))
         {
             var state = Enum.Parse<FindingState>(entity.State);
-            if (_openFindingStates.Contains(state))
+            if (_resolvableStates.Contains(state))
             {
                 Resolve(update, entity, state, "ControlRemoved", $"{entity.ControlId} is no longer an active control, so the finding is closed.");
             }
@@ -546,8 +556,29 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         entity.ResolvedDate = update.Now;
         entity.LastAssessmentId = update.Assessment.Id;
         update.Assessment.ResolvedFindings++;
+        update.Resolved.Add(entity.Id);
         update.Events.Add((entity.ToModel(new Finding()), state));
         db.FindingEvents.Add(NewEvent(entity.Id, eventType, state, FindingState.Resolved, SystemActor, ActorType.System, comment));
+    }
+
+    /// <summary>
+    /// A resolved finding needs no accepted risk: revokes its approved and pending acceptances, so they don't expire later,
+    /// reopen the finding and remind anybody about a problem that is gone.
+    /// </summary>
+    private async Task RevokeRiskAcceptancesOfResolvedAsync(FindingUpdate update)
+    {
+        foreach (var batch in update.Resolved.Chunk(LookupBatchSize))
+        {
+            var risks = await db.RiskAcceptances
+                .Where(x => batch.Contains(x.FindingId) && (x.State == nameof(RiskAcceptanceState.Approved) || x.State == nameof(RiskAcceptanceState.Pending)))
+                .ToListAsync();
+            foreach (var risk in risks)
+            {
+                risk.State = nameof(RiskAcceptanceState.Revoked);
+                risk.ModifiedBy = SystemActor;
+                risk.ModifiedDate = update.Now;
+            }
+        }
     }
 
     /// <summary>What each control concluded for each asset, in a stable order: two runs with the same signature changed nothing.</summary>
