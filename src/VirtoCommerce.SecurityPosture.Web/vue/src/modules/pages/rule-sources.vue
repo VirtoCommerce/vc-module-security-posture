@@ -37,6 +37,7 @@
               v-model="editing.location"
               :label="locationLabel"
               :placeholder="locationPlaceholder"
+              :disabled="editing.isSystem && editing.id === PUBLIC_FEED"
             />
             <template v-if="editing.kind === 'GitHubRepository'">
               <VcInput
@@ -55,6 +56,7 @@
               v-model="editing.ref"
               :label="t('SECURITY_POSTURE.RULES.TRUSTED_KEY')"
               placeholder="44374b8b481466d3"
+              :disabled="editing.isSystem"
             />
             <VcInput
               v-if="editing.kind === 'GitHubRepository' || editing.kind === 'GitHubAdvisories'"
@@ -182,7 +184,7 @@ import { api, type RuleSource } from "../api";
 import { relative } from "../format";
 import { t } from "../i18n";
 import { useRefreshOnReturn } from "../refresh-on-return";
-import { PRIVATE_FEED, sourceKinds, sourceStatus } from "../rule-options";
+import { PRIVATE_FEED, PUBLIC_FEED, sourceKinds, sourceStatus } from "../rule-options";
 
 defineBlade({ url: "/security-rule-sources", name: "SecurityPostureRuleSources", permissions: ["security-posture:read"] });
 

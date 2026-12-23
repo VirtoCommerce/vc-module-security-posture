@@ -56,6 +56,36 @@ public class GuardRateLimiter(ISecurityPostureClock clock)
         return false;
     }
 
+    /// <summary>True (with the time until the window ends) when the key has reached the limit in this window; counts nothing.</summary>
+    public bool IsOver(string key, int limit, out TimeSpan retryAfter)
+    {
+        retryAfter = TimeSpan.Zero;
+        if (limit <= 0 || string.IsNullOrEmpty(key))
+        {
+            return false;
+        }
+        var now = clock.UtcNow.Ticks;
+        var windowStart = now - now % Window.Ticks;
+        if (!_counters.TryGetValue(key, out var counter))
+        {
+            return false;
+        }
+        int count;
+        lock (counter)
+        {
+            count = counter.WindowStart == windowStart ? counter.Count : 0;
+        }
+        if (count < limit)
+        {
+            return false;
+        }
+        retryAfter = TimeSpan.FromTicks(windowStart + Window.Ticks - now);
+        return true;
+    }
+
+    /// <summary>Counts one event for the key (a failed sign-in) without asking for a permit.</summary>
+    public void Record(string key) => TryAcquire(key, int.MaxValue, out _);
+
     public int Count => _counters.Count;
 
     private void Cleanup(long windowStart)

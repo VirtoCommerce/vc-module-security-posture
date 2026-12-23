@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Inloggningsförsök per minut",
-          "description": "I läget Skydda: tillåtna inloggningsförsök med lösenord per IP-adress och minut."
+          "description": "I Protect-läge: tillåtna misslyckade lösenordsinloggningar per minut för ett användarnamn från en IP-adress; för alla användarnamn från en adress tio gånger så många."
         },
         "SecurityApiPerMinute": {
           "title": "Säkerhetsändringar per minut",

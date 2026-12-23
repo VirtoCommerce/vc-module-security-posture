@@ -39,7 +39,7 @@ Change the mode on the Guard screen or through `PUT api/security-posture/guard/m
 |---|---|---|---|
 | `SecurityPosture.Guard.Mode` | Text | `Observe` | `Off`, `Observe` or `Protect`. A new installation starts in Observe; turn Protect on when the setup is done ([Getting started › 3](getting-started.md#3-set-up-security-guard)). |
 | `SecurityPosture.Guard.TrustedClients` | Text | empty | Comma-separated OAuth client ids of integrations let through (recorded with reason `trusted client`). |
-| `SecurityPosture.Guard.SignInPerMinute` | Integer | `10` | Protect: password sign-in attempts per IP address per minute. |
+| `SecurityPosture.Guard.SignInPerMinute` | Integer | `10` | Protect: failed password sign-ins per minute for one user name from one IP address; over all user names from one address, ten times that. Only failed token sign-ins count (the login API counts every attempt), so a storefront's customers behind one proxy address don't share one budget. |
 | `SecurityPosture.Guard.SecurityApiPerMinute` | Integer | `60` | Protect: changes to users, roles, API keys and applications per user per minute. |
 
 ### Notifications

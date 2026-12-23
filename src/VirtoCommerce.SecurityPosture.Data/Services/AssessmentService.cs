@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Common;
+using VirtoCommerce.Platform.Core.DistributedLock;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Models;
@@ -24,6 +25,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
     IProfileService profileService,
     IEmulatorService emulator,
     IEventPublisher eventPublisher,
+    IDistributedLock distributedLock,
     ISecurityPostureClock clock,
     ILogger<AssessmentService> logger) : IAssessmentService
 {
@@ -32,7 +34,9 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
     private const string InstallationAssetKey = "installation";
     private const string InstallationAssetName = "Installation";
 
-    private static readonly SemaphoreSlim _runLock = new(1, 1);
+    /// <summary>One assessment at a time on the whole platform: runs of several instances would open the same findings.</summary>
+    public const string RunLockResource = "security-posture:assessment";
+    private static readonly TimeSpan RunLockWait = TimeSpan.FromMinutes(5);
 
     /// <summary>The states of a finding that is still open: a passing check resolves it.</summary>
     private static readonly FrozenSet<FindingState> _openFindingStates = new[]
@@ -64,15 +68,9 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
 
     public async Task<Assessment> RunAsync(string trigger, string triggerKey, string userName, CancellationToken cancellationToken = default)
     {
-        await _runLock.WaitAsync(cancellationToken);
-        try
-        {
-            return await RunInternalAsync(trigger, triggerKey, userName, cancellationToken);
-        }
-        finally
-        {
-            _runLock.Release();
-        }
+        // cluster-wide with Redis, in-process without it; the next run waits for the current one
+        await using var handle = await distributedLock.AcquireAsync(RunLockResource, RunLockWait, cancellationToken);
+        return await RunInternalAsync(trigger, triggerKey, userName, cancellationToken);
     }
 
     public const string NoActiveRules = "No rule is active yet, so nothing was checked. The scan runs again once the rule packs are loaded.";

@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Kirjautumisyrityksiä minuutissa",
-          "description": "Suojaus-tilassa: sallitut salasanakirjautumisyritykset IP-osoitetta kohden minuutissa."
+          "description": "Protect-tilassa: sallitut epäonnistuneet salasanakirjautumiset minuutissa yhdelle käyttäjätunnukselle yhdestä IP-osoitteesta; kaikille käyttäjätunnuksille yhdestä osoitteesta kymmenkertainen määrä."
         },
         "SecurityApiPerMinute": {
           "title": "Tietoturvamuutoksia minuutissa",

@@ -112,6 +112,8 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         // Security emails: built here, sent through the Notifications module when it is installed (a no-op without it).
         serviceCollection.AddSingleton<INotificationPeopleDirectory, NotificationPeopleDirectory>();
         serviceCollection.AddTransient<INotificationRecipientService, NotificationRecipientService>();
+        serviceCollection.AddTransient<SecurityMailQueries>();
+        serviceCollection.AddTransient<SecurityMailEnvironment>();
         serviceCollection.AddTransient<ISecurityNotifier, SecurityNotifier>();
         serviceCollection.AddTransient<ISecurityMailer, NullSecurityMailer>();
         serviceCollection.AddSingleton<SecurityNotificationHandler>();

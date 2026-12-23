@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Anmeldeversuche pro Minute",
-          "description": "Im Modus Schützen: erlaubte Passwort-Anmeldeversuche pro IP-Adresse und Minute."
+          "description": "Im Modus Protect: erlaubte fehlgeschlagene Passwort-Anmeldungen pro Minute für einen Benutzernamen von einer IP-Adresse; über alle Benutzernamen von einer Adresse das Zehnfache."
         },
         "SecurityApiPerMinute": {
           "title": "Sicherheitsänderungen pro Minute",

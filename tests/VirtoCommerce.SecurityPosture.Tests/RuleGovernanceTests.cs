@@ -99,7 +99,7 @@ public class RuleGovernanceTests
 
             var version = await harness.Db.RulePackVersions.SingleAsync(x => x.SourceId == "org", TestContext.Current.CancellationToken);
             Assert.Equal(nameof(RulePackState.Staged), version.State);
-            Assert.Contains("auto-activation applies to signed feeds only", checkedSource.LastStatus, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("auto-activation applies to Virto's own feeds only", checkedSource.LastStatus, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
@@ -137,14 +137,18 @@ public class RuleGovernanceTests
     }
 
     [Theory]
-    [InlineData(RuleSourceKind.Builtin, false, true)]
-    [InlineData(RuleSourceKind.Feed, true, true)]
-    [InlineData(RuleSourceKind.Feed, false, false)]
-    [InlineData(RuleSourceKind.LocalFolder, true, false)]
-    [InlineData(RuleSourceKind.GitHubRepository, true, false)]
-    public void AutoActivation_AppliesToBuiltinAndSignedFeedsOnly(RuleSourceKind kind, bool autoActivate, bool expected)
+    [InlineData("builtin", RuleSourceKind.Builtin, false, false, null, true)]
+    [InlineData(VirtoFeeds.PublicSourceId, RuleSourceKind.Feed, true, true, null, true)]
+    [InlineData(VirtoFeeds.PrivateSourceId, RuleSourceKind.Feed, true, true, "0d46adcfbc0050d1", true)]
+    [InlineData(VirtoFeeds.PrivateSourceId, RuleSourceKind.Feed, true, true, null, false)]
+    [InlineData(VirtoFeeds.PublicSourceId, RuleSourceKind.Feed, false, true, null, false)]
+    // a feed a person added is never trusted, signed or not: anyone who can add a source can sign a feed of their own
+    [InlineData("acme-feed", RuleSourceKind.Feed, true, false, "0d46adcfbc0050d1", false)]
+    [InlineData("s", RuleSourceKind.LocalFolder, true, false, null, false)]
+    [InlineData("s", RuleSourceKind.GitHubRepository, true, false, null, false)]
+    public void AutoActivation_AppliesToBuiltinAndVirtosOwnFeedsOnly(string id, RuleSourceKind kind, bool autoActivate, bool isSystem, string pinnedKey, bool expected)
     {
-        var source = new RuleSource { Id = "s", Kind = kind, AutoActivate = autoActivate, Location = "VirtoCommerce/security-posture-rules" };
+        var source = new RuleSource { Id = id, Kind = kind, AutoActivate = autoActivate, IsSystem = isSystem, Ref = pinnedKey, Location = "VirtoCommerce/security-posture-rules" };
         Assert.Equal(expected, RuleSourceService.AutoActivationApplies(source));
     }
 
@@ -193,14 +197,17 @@ public class RuleGovernanceTests
     }
 
     [Theory]
-    [InlineData(nameof(RuleSourceKind.Builtin), null, true)]
-    [InlineData(nameof(RuleSourceKind.Feed), "https://feeds.example.com", true)]
-    [InlineData(nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", true)]
-    [InlineData(nameof(RuleSourceKind.GitHubRepository), "acme/VirtoCommerce", false)]
-    [InlineData(nameof(RuleSourceKind.GitHubRepository), "VirtoCommerceFork/rules", false)]
-    [InlineData(nameof(RuleSourceKind.LocalFolder), "VirtoCommerce/rules", false)]
-    public void OnlyVirtosSources_MayDefineVcControls(string kind, string location, bool expected) =>
-        Assert.Equal(expected, ControlRegistry.MayDefineVirtoControls(kind, location));
+    [InlineData("builtin", nameof(RuleSourceKind.Builtin), null, false, null, true)]
+    [InlineData(VirtoFeeds.PublicSourceId, nameof(RuleSourceKind.Feed), "https://rules.virtocommerce.org/v1/", true, null, true)]
+    [InlineData(VirtoFeeds.PrivateSourceId, nameof(RuleSourceKind.Feed), "https://x.blob.core.windows.net/cust-acme/", true, "0d46adcfbc0050d1", true)]
+    [InlineData(VirtoFeeds.PrivateSourceId, nameof(RuleSourceKind.Feed), "https://evil.example.com/", true, null, false)]
+    [InlineData("acme-feed", nameof(RuleSourceKind.Feed), "https://feeds.example.com", false, "0d46adcfbc0050d1", false)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, null, true)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "acme/VirtoCommerce", false, null, false)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerceFork/rules", false, null, false)]
+    [InlineData("s", nameof(RuleSourceKind.LocalFolder), "VirtoCommerce/rules", false, null, false)]
+    public void OnlyVirtosSources_MayDefineVcControls(string id, string kind, string location, bool isSystem, string pinnedKey, bool expected) =>
+        Assert.Equal(expected, ControlRegistry.MayDefineVirtoControls(id, kind, location, isSystem, pinnedKey));
 }
 
 /// <summary>A rule source service and control registry over one in-memory database.</summary>

@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Påloggingsforsøk per minutt",
-          "description": "I Beskytt-modus: tillatte påloggingsforsøk med passord per IP-adresse per minutt."
+          "description": "I Protect-modus: tillatte mislykkede passordpålogginger per minutt for ett brukernavn fra én IP-adresse; for alle brukernavn fra én adresse ti ganger så mange."
         },
         "SecurityApiPerMinute": {
           "title": "Sikkerhetsendringer per minutt",

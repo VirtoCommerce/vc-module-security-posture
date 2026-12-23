@@ -302,6 +302,54 @@ public class GuardEnforcementTests
     }
 
     [Fact]
+    public async Task Filter_WhenTheCheckFailsInProtect_RefusesWith503_AndTheActionDoesNotRun()
+    {
+        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Allow } };
+        var loader = NewLoader();
+        loader.Broken = true;
+        var (filter, _) = NewFilter(guard, loader, new GuardEnforcementSnapshot { Mode = GuardMode.Protect });
+        var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
+        var ran = false;
+
+        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+
+        Assert.False(ran);
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<ContentResult>(context.Result).StatusCode);
+        Assert.False(GuardRequestInfo.IsChecked(context.HttpContext));
+    }
+
+    [Fact]
+    public async Task Filter_WhenTheCheckFailsInObserve_RunsTheAction_ButLeavesItToTheAfterTheFactRecord()
+    {
+        var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Allow } };
+        var loader = NewLoader();
+        loader.Broken = true;
+        var (filter, _) = NewFilter(guard, loader, new GuardEnforcementSnapshot { Mode = GuardMode.Observe });
+        var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
+        var ran = false;
+
+        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+
+        Assert.True(ran);
+        Assert.Null(context.Result);
+        // not marked: the detector of user changes records it after the fact instead of skipping it
+        Assert.False(GuardRequestInfo.IsChecked(context.HttpContext));
+    }
+
+    [Fact]
+    public void Gate_MatchesEachActionOnce_AndIgnoresUnguardedActions()
+    {
+        var gate = new SecurityGuardGate();
+        var guarded = new ActionDescriptor { AttributeRouteInfo = new AttributeRouteInfo { Template = "api/platform/security/users" } };
+        var other = new ActionDescriptor { AttributeRouteInfo = new AttributeRouteInfo { Template = "api/catalog/products" } };
+
+        Assert.Equal(GuardOperations.UserChanging, gate.Match(guarded, "PUT")?.Operation);
+        Assert.Same(gate.Match(guarded, "PUT"), gate.Match(guarded, "PUT"));
+        Assert.Null(gate.Match(guarded, "GET"));
+        Assert.Null(gate.Match(other, "POST"));
+    }
+
+    [Fact]
     public async Task Filter_WhenAllowed_RunsTheAction_AndMarksTheUserChangeAsChecked()
     {
         var guard = new FakeGuard { Next = new GuardDecision { Action = GuardAction.Notify } };
@@ -417,25 +465,65 @@ public class GuardEnforcementTests
     }
 
     [Fact]
-    public async Task Middleware_InProtect_RateLimitsSignInPerIp_With429AndRetryAfter()
+    public async Task Middleware_InProtect_LimitsFailedSignInsPerIpAndUser_With429AndRetryAfter()
     {
         var guard = new FakeGuard();
         var snapshot = new GuardEnforcementSnapshot { Mode = GuardMode.Protect, SignInPerMinute = 2 };
         var limiter = new GuardRateLimiter(new FixedClock());
-        HttpContext http = null;
         var answers = new List<bool>();
+        HttpContext http = null;
 
-        for (var i = 0; i < 3; i++)
+        async Task<bool> SignInAsync(string path, string user, int status)
         {
             http = NewHttpContext(guard, NewLoader(), snapshot, limiter);
             http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.7");
-            SetForm(http, "/connect/token", "grant_type=password&username=elena&password=secret");
-            answers.Add(await SecurityGuardMiddleware.TryStopAsync(http));
+            SetForm(http, path, $"grant_type=password&username={user}&password=wrong");
+            var stopped = await SecurityGuardMiddleware.TryStopAsync(http);
+            if (!stopped)
+            {
+                http.Response.StatusCode = status;
+                SecurityGuardMiddleware.RecordSignInResult(http);
+            }
+            return stopped;
         }
 
-        Assert.Equal(new[] { false, false, true }, answers);
+        // successful sign-ins don't count
+        for (var i = 0; i < 5; i++)
+        {
+            answers.Add(await SignInAsync("/connect/token", "elena", StatusCodes.Status200OK));
+        }
+        // two failures, then elena is stopped from this address; a trailing slash changes nothing
+        answers.Add(await SignInAsync("/connect/token", "elena", StatusCodes.Status400BadRequest));
+        answers.Add(await SignInAsync("/connect/token/", "Elena", StatusCodes.Status400BadRequest));
+        answers.Add(await SignInAsync("/connect/token/", "elena", StatusCodes.Status400BadRequest));
+
+        Assert.Equal(new[] { false, false, false, false, false, false, false, true }, answers);
         Assert.Equal(StatusCodes.Status429TooManyRequests, http.Response.StatusCode);
         Assert.True(int.Parse(http.Response.Headers["Retry-After"].ToString()) >= 1);
+        // another user behind the same address (a storefront proxy) still signs in
+        Assert.False(await SignInAsync("/connect/token", "bob", StatusCodes.Status200OK));
+    }
+
+    [Fact]
+    public async Task Middleware_InProtect_LimitsFailedSignInsPerIp_OverAllUserNames()
+    {
+        var guard = new FakeGuard();
+        var snapshot = new GuardEnforcementSnapshot { Mode = GuardMode.Protect, SignInPerMinute = 1 };
+        var limiter = new GuardRateLimiter(new FixedClock());
+        var stopped = false;
+
+        for (var i = 0; i <= SecurityGuardMiddleware.PerIpFactor && !stopped; i++)
+        {
+            var http = NewHttpContext(guard, NewLoader(), snapshot, limiter);
+            http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.8");
+            SetForm(http, "/connect/token", $"grant_type=password&username=user{i}&password=wrong");
+            stopped = await SecurityGuardMiddleware.TryStopAsync(http);
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            SecurityGuardMiddleware.RecordSignInResult(http);
+        }
+
+        // credential stuffing over many user names from one address is stopped at ten times the per-user limit
+        Assert.True(stopped);
     }
 
     [Fact]
@@ -612,14 +700,18 @@ public class GuardEnforcementTests
     {
         public List<ApplicationUser> Users { get; } = [];
         public List<GuardRoleInfo> Roles { get; } = [];
+        /// <summary>Makes every user lookup fail, as an unreachable database would.</summary>
+        public bool Broken { get; set; }
         public List<UserApiKey> Keys { get; } = [];
         public List<GuardOAuthAppInfo> Apps { get; } = [];
         public Dictionary<string, object> Settings { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public Task<ApplicationUser> FindUserByIdAsync(string id) => Task.FromResult(Users.Find(u => u.Id == id));
+        public Task<ApplicationUser> FindUserByIdAsync(string id) =>
+            Broken ? throw new InvalidOperationException("database down") : Task.FromResult(Users.Find(u => u.Id == id));
 
         public Task<ApplicationUser> FindUserByNameAsync(string userName) =>
-            Task.FromResult(Users.Find(u => string.Equals(u.UserName, userName, StringComparison.OrdinalIgnoreCase)));
+            Broken ? throw new InvalidOperationException("database down")
+                : Task.FromResult(Users.Find(u => string.Equals(u.UserName, userName, StringComparison.OrdinalIgnoreCase)));
 
         public Task<GuardRoleInfo> FindRoleAsync(string id, string name) =>
             Task.FromResult(Roles.Find(r => r.Id == id) ?? Roles.Find(r => name != null && string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)));

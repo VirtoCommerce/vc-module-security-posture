@@ -18,6 +18,8 @@ public static class GuardResponses
     public const string ProblemTitle = "Stopped by Security Guard";
     public const string RateLimitTitle = "Too many requests";
     public const string RateLimitMessage = "Too many requests. Security Guard limits this operation; try again later.";
+    public const string UnavailableTitle = "Security Guard couldn't check this change";
+    public const string UnavailableMessage = "Security Guard couldn't check this change, so in Protect it wasn't made. Try again in a moment; if it keeps failing, check the platform log.";
     public const string AccessDenied = "access_denied";
     public const string RetryAfterHeader = "Retry-After";
 
@@ -54,6 +56,17 @@ public static class GuardResponses
         ["detail"] = message,
         ["message"] = message,
         ["action"] = nameof(GuardAction.Block),
+        ["mode"] = mode.ToString(),
+    };
+
+    /// <summary>Protect couldn't check a risky change (its state couldn't be read, the evaluation failed), so it didn't run.</summary>
+    public static IDictionary<string, object> Unavailable(GuardMode mode) => new Dictionary<string, object>
+    {
+        ["type"] = ProblemType,
+        ["title"] = UnavailableTitle,
+        ["status"] = StatusCodes.Status503ServiceUnavailable,
+        ["detail"] = UnavailableMessage,
+        ["message"] = UnavailableMessage,
         ["mode"] = mode.ToString(),
     };
 

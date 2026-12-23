@@ -1,7 +1,7 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 using PlatformAuthorizationOptions = VirtoCommerce.Platform.Core.Security.AuthorizationOptions;
 
@@ -25,7 +26,8 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
     private const string CustomerUserType = "Customer";
     private const int MaxSearchTake = 200;
 
-    private string UserName => User.Identity?.Name ?? "unknown";
+    // the person really acting: during impersonation the operator, so no one approves their own request by signing in as another
+    private string UserName => GuardRequestInfo.GetActor(User) ?? "unknown";
 
     private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
 

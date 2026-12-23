@@ -1,19 +1,20 @@
-using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
-using ModelContextProtocol;
 using ModelContextProtocol.Server;
-using VirtoCommerce.MCP.Core;
+using ModelContextProtocol;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Services;
-using VirtoCommerce.Platform.Core;
+using VirtoCommerce.MCP.Core;
 using VirtoCommerce.Platform.Core.Security.SignInLog;
+using VirtoCommerce.Platform.Core;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SecurityPosture.MCP;
@@ -44,7 +45,8 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     // the OAuth client of the agent: the client_id claim, then the authorized party, then the presenter
     private static readonly string[] _clientClaimTypes = ["client_id", "azp", "oi_prst"];
 
-    private string UserName => httpContextAccessor.HttpContext?.User?.Identity?.Name ?? "agent";
+    // the person really acting: during impersonation the operator (see GuardRequestInfo.GetActor)
+    private string UserName => GuardRequestInfo.GetActor(httpContextAccessor.HttpContext?.User) ?? "agent";
 
     private string Client
     {

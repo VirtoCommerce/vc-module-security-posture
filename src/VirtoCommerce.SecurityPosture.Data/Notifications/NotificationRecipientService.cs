@@ -38,48 +38,53 @@ public class NotificationRecipientService(INotificationPeopleDirectory directory
     /// </summary>
     public static IList<NotificationRecipient> Choose(IList<NotificationPerson> people, NotificationAudience audience, string exceptUserName, IList<string> additional)
     {
-        var active = people.Where(p => !p.IsLocked && IsAddress(p.Email)).ToList();
-        var chosen = active
-            .Select(p => (Person: p, Sources: (IList<string>)RoleSources(p, audience)))
-            .Where(x => x.Sources.Count > 0)
-            .ToList();
-        if (chosen.Count == 0)
-        {
-            chosen = active.Where(p => p.IsAdministrator).Select(p => (Person: p, Sources: (IList<string>)[NotificationRecipientSources.Administrator])).ToList();
-        }
-
         var byEmail = new Dictionary<string, NotificationRecipient>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (person, sources) in chosen.Where(x => !IsSameUser(x.Person.UserName, exceptUserName)))
+        foreach (var (person, sources) in ChoosePeople(people, audience).Where(x => !IsSameUser(x.Person.UserName, exceptUserName)))
         {
-            if (!byEmail.TryGetValue(person.Email, out var recipient))
-            {
-                byEmail[person.Email] = recipient = new NotificationRecipient { UserName = person.UserName, Email = person.Email };
-            }
-            foreach (var source in sources.Where(s => !recipient.Sources.Contains(s)))
-            {
-                recipient.Sources.Add(source);
-            }
+            AddSources(Recipient(byEmail, person.Email, person.UserName), sources);
         }
 
         foreach (var email in additional)
         {
             var owner = people.FirstOrDefault(p => string.Equals(p.Email, email, StringComparison.OrdinalIgnoreCase));
             // a locked account doesn't get security emails, and the person a request is about doesn't approve it
-            if (owner is not null && (owner.IsLocked || IsSameUser(owner.UserName, exceptUserName)))
+            if (owner is null || !(owner.IsLocked || IsSameUser(owner.UserName, exceptUserName)))
             {
-                continue;
-            }
-            if (!byEmail.TryGetValue(email, out var recipient))
-            {
-                byEmail[email] = recipient = new NotificationRecipient { UserName = owner?.UserName, Email = email };
-            }
-            if (!recipient.Sources.Contains(NotificationRecipientSources.Setting))
-            {
-                recipient.Sources.Add(NotificationRecipientSources.Setting);
+                AddSources(Recipient(byEmail, email, owner?.UserName), [NotificationRecipientSources.Setting]);
             }
         }
 
         return byEmail.Values.OrderBy(r => r.UserName is null).ThenBy(r => r.UserName ?? r.Email, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>The people of the audience with why they get it; administrators while nobody of the audience is there.</summary>
+    private static List<(NotificationPerson Person, IList<string> Sources)> ChoosePeople(IList<NotificationPerson> people, NotificationAudience audience)
+    {
+        var active = people.Where(p => !p.IsLocked && IsAddress(p.Email)).ToList();
+        var chosen = active
+            .Select(p => (Person: p, Sources: (IList<string>)RoleSources(p, audience)))
+            .Where(x => x.Sources.Count > 0)
+            .ToList();
+        return chosen.Count > 0
+            ? chosen
+            : active.Where(p => p.IsAdministrator).Select(p => (Person: p, Sources: (IList<string>)[NotificationRecipientSources.Administrator])).ToList();
+    }
+
+    private static NotificationRecipient Recipient(Dictionary<string, NotificationRecipient> byEmail, string email, string userName)
+    {
+        if (!byEmail.TryGetValue(email, out var recipient))
+        {
+            byEmail[email] = recipient = new NotificationRecipient { UserName = userName, Email = email };
+        }
+        return recipient;
+    }
+
+    private static void AddSources(NotificationRecipient recipient, IEnumerable<string> sources)
+    {
+        foreach (var source in sources.Where(s => !recipient.Sources.Contains(s)))
+        {
+            recipient.Sources.Add(source);
+        }
     }
 
     private static List<string> RoleSources(NotificationPerson person, NotificationAudience audience)

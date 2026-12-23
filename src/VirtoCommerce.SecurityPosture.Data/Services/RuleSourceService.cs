@@ -56,6 +56,7 @@ public class RuleSourceService(
     // the length of the advisory Id column, and the hash that replaces the tail of a longer key
     private const int MaxAdvisoryKeyLength = 128;
     private const int AdvisoryKeyHashLength = 16;
+    private const int AdvisoryLookupBatch = 500;
     // major.minor.patch
     private const int SemVerParts = 3;
     private const int PatchIndex = 2;
@@ -142,9 +143,17 @@ public class RuleSourceService(
             location = url;
             token = string.IsNullOrEmpty(token) ? query : token;
         }
-        entity.Location = location;
+        // Virto's feeds are trusted for what they are: the public feed's address and every system feed's trusted key come
+        // from the server configuration only, so no one can point them at a feed of their own through the API
+        if (!(entity.IsSystem && entity.Id == VirtoFeeds.PublicSourceId))
+        {
+            entity.Location = location;
+        }
         entity.Path = source.Path?.Trim();
-        entity.Ref = string.IsNullOrWhiteSpace(source.Ref) ? null : source.Ref.Trim();
+        if (!entity.IsSystem)
+        {
+            entity.Ref = string.IsNullOrWhiteSpace(source.Ref) ? null : source.Ref.Trim();
+        }
         entity.Enabled = source.Enabled;
         entity.AutoActivate = source.AutoActivate;
         entity.Priority = source.Priority;
@@ -266,8 +275,12 @@ public class RuleSourceService(
         else
         {
             var retired = string.Equals(entity.Location?.Trim(), feed.RetiredUrl, StringComparison.OrdinalIgnoreCase);
-            entity.Location = feed.ConfiguredUrl ?? (retired ? feed.DefaultUrl : entity.Location);
-            entity.Ref = trustedKey ?? entity.Ref;
+            // the public feed's address and the trusted key come from the configuration only (see ApplySource): a value
+            // set through the API by an earlier build doesn't survive a restart
+            entity.Location = feed.Id == VirtoFeeds.PublicSourceId
+                ? feed.ConfiguredUrl ?? feed.DefaultUrl
+                : feed.ConfiguredUrl ?? (retired ? feed.DefaultUrl : entity.Location);
+            entity.Ref = trustedKey;
         }
         await db.SaveChangesAsync();
         return entity;
@@ -327,7 +340,7 @@ public class RuleSourceService(
         }
         if (source.AutoActivate && !AutoActivationApplies(source))
         {
-            messages.Add("Auto-activation applies to signed feeds only; new versions from this source are staged for review.");
+            messages.Add("Auto-activation applies to Virto's own feeds only; new versions from this source are staged for review.");
         }
         try
         {
@@ -397,7 +410,7 @@ public class RuleSourceService(
         // Every source returns its whole list on each check, so what it no longer lists is withdrawn: a folder, a feed
         // or a repository that drops an advisory (or a mistaken one) stops reporting it at the next assessment.
         var isAdvisorySource = source.Kind is RuleSourceKind.Osv or RuleSourceKind.GitHubAdvisories;
-        await UpsertAdvisoriesAsync(source.Id, content.Advisories, replace: true);
+        await UpsertAdvisoriesAsync(source.Id, content.Advisories);
         if (content.Advisories.Count > 0 || isAdvisorySource)
         {
             messages.Add(AdvisoriesStatus(content.Advisories));
@@ -491,7 +504,7 @@ public class RuleSourceService(
 
     // An organization pack can't replace Virto's controls: its VC- controls are ignored when it runs (see ControlRegistry).
     private static List<string> IgnoredVirtoControls(RuleSource source, ParsedRulePack pack) =>
-        ControlRegistry.MayDefineVirtoControls(source.Kind.ToString(), source.Location)
+        ControlRegistry.MayDefineVirtoControls(source.Id, source.Kind.ToString(), source.Location, source.IsSystem, source.Ref)
             ? []
             : pack.Controls.Where(c => ControlRegistry.IsVirtoControl(c.Id)).Select(c => c.Id).ToList();
 
@@ -507,11 +520,13 @@ public class RuleSourceService(
     }
 
     /// <summary>
-    /// Versions activate without review only from the built-in pack and from a signed feed that asks for it: their content
-    /// is verified against a trusted key. Every other source stages new versions for a second person, whatever AutoActivate says.
+    /// Versions activate without review only from the built-in pack and from a feed Virto runs that asks for it
+    /// (<see cref="ControlRegistry.IsTrustedVirtoFeed"/>). Every other source, a feed a person added included, stages new
+    /// versions for a second person, whatever AutoActivate says: one person must not be able to change the rules alone.
     /// </summary>
     internal static bool AutoActivationApplies(RuleSource source) =>
-        source.Kind == RuleSourceKind.Builtin || (source.AutoActivate && source.Kind == RuleSourceKind.Feed && source.Id != CustomSourceId);
+        source.Kind == RuleSourceKind.Builtin
+        || (source.AutoActivate && source.Id != CustomSourceId && ControlRegistry.IsTrustedVirtoFeed(source.Id, source.Kind.ToString(), source.IsSystem, source.Ref));
 
     /// <summary>The parts of a control that differ between two pack versions, in words a reviewer reads.</summary>
     internal static IList<string> ChangedParts(Control before, Control after)
@@ -749,44 +764,48 @@ public class RuleSourceService(
     private static bool SameAdvisory(string rowId, string prefix) =>
         string.Equals(rowId, prefix, StringComparison.Ordinal) || rowId.StartsWith(prefix + "|", StringComparison.Ordinal);
 
-    private async Task UpsertAdvisoriesAsync(string sourceId, IList<Advisory> advisories, bool replace)
+    /// <summary>
+    /// Replaces the source's advisories with the ones it lists now, in one save: an error part-way keeps the previous set
+    /// (an empty set would let the vulnerable-library check pass on nothing). Rows are read in batches, not one by one.
+    /// </summary>
+    private async Task UpsertAdvisoriesAsync(string sourceId, IList<Advisory> advisories)
     {
         var previous = await db.Advisories.Where(x => x.SourceId == sourceId).ToListAsync();
         var exploitedIds = previous.Where(x => x.Exploited).Select(x => x.Id).ToList();
-        if (replace)
-        {
-            db.Advisories.RemoveRange(previous);
-            await db.SaveChangesAsync();
-            previous = [];
-        }
-        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var incoming = new Dictionary<string, Advisory>(StringComparer.Ordinal);
         foreach (var advisory in advisories)
         {
-            var id = AdvisoryKey(advisory);
-            if (!keys.Add(id))
+            incoming.TryAdd(AdvisoryKey(advisory), advisory);
+        }
+
+        // the rows with these keys: this source's, and another source's (the key doesn't name the source)
+        var existing = previous.ToDictionary(x => x.Id, StringComparer.Ordinal);
+        foreach (var batch in incoming.Keys.Where(id => !existing.ContainsKey(id)).Chunk(AdvisoryLookupBatch))
+        {
+            foreach (var row in await db.Advisories.Where(x => batch.Contains(x.Id)).ToListAsync())
             {
-                continue;
-            }
-            var existing = await db.Advisories.FirstOrDefaultAsync(x => x.Id == id);
-            advisory.SourceId = sourceId;
-            if (existing is null)
-            {
-                var entity = AdvisoryEntity.FromModel(advisory);
-                entity.Id = id;
-                // a new or re-keyed range keeps the advisory's exploited mark until the next KEV check
-                var prefix = AdvisoryPrefix(advisory);
-                entity.Exploited = exploitedIds.Exists(x => SameAdvisory(x, prefix));
-                db.Advisories.Add(entity);
-            }
-            else
-            {
-                existing.Summary = advisory.Summary; existing.Details = advisory.Details; existing.Severity = (int)advisory.Severity; existing.Fixed = advisory.Fixed;
-                existing.Introduced = advisory.Introduced; existing.AliasesJson = Json.Write(advisory.Aliases); existing.Url = advisory.Url;
+                existing[row.Id] = row;
             }
         }
-        // Ranges of an advisory in this batch that the source no longer lists, and rows keyed the old way ({Id}|{PackageName}).
-        var prefixes = advisories.Select(AdvisoryPrefix).ToHashSet(StringComparer.Ordinal);
-        db.Advisories.RemoveRange(previous.Where(x => !keys.Contains(x.Id) && prefixes.Any(p => SameAdvisory(x.Id, p))));
+
+        foreach (var (id, advisory) in incoming)
+        {
+            advisory.SourceId = sourceId;
+            if (existing.TryGetValue(id, out var row))
+            {
+                row.Summary = advisory.Summary; row.Details = advisory.Details; row.Severity = (int)advisory.Severity; row.Fixed = advisory.Fixed;
+                row.Introduced = advisory.Introduced; row.AliasesJson = Json.Write(advisory.Aliases); row.Url = advisory.Url;
+                continue;
+            }
+            var entity = AdvisoryEntity.FromModel(advisory);
+            entity.Id = id;
+            // a new or re-keyed range keeps the advisory's exploited mark until the next KEV check
+            var prefix = AdvisoryPrefix(advisory);
+            entity.Exploited = exploitedIds.Exists(x => SameAdvisory(x, prefix));
+            db.Advisories.Add(entity);
+        }
+        // what the source no longer lists, and rows keyed the old way ({Id}|{PackageName})
+        db.Advisories.RemoveRange(previous.Where(x => !incoming.ContainsKey(x.Id)));
         await db.SaveChangesAsync();
     }
 

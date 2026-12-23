@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Tentativas de login por minuto",
-          "description": "No modo Proteger: tentativas de login com senha permitidas por endereço IP por minuto."
+          "description": "No modo Protect: entradas com senha malsucedidas permitidas por minuto para um nome de usuário a partir de um endereço IP; para todos os nomes de usuário a partir de um endereço, dez vezes mais."
         },
         "SecurityApiPerMinute": {
           "title": "Alterações de segurança por minuto",

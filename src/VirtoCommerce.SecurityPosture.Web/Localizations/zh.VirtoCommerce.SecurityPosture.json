@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "每分钟登录尝试次数",
-          "description": "保护模式下：每个 IP 地址每分钟允许的密码登录尝试次数。"
+          "description": "Protect 模式下：同一 IP 地址的同一用户名每分钟允许的密码登录失败次数；同一地址的所有用户名合计为其十倍。"
         },
         "SecurityApiPerMinute": {
           "title": "每分钟安全更改次数",

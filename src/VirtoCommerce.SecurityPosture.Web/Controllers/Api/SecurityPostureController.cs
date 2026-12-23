@@ -1,13 +1,14 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirtoCommerce.Platform.Core.Common;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
+using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
 using Permissions = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Security.Permissions;
 
 namespace VirtoCommerce.SecurityPosture.Web.Controllers.Api;
@@ -37,7 +38,8 @@ public class SecurityPostureController(
     private const int MaxSearchTake = 200;
     private const int DefaultEvidencePeriodDays = 90;
 
-    private string UserName => User.Identity?.Name ?? "unknown";
+    // the person really acting: during impersonation the operator, so no one approves their own request by signing in as another
+    private string UserName => GuardRequestInfo.GetActor(User) ?? "unknown";
 
     private BadRequestObjectResult Problem(InvalidOperationException ex) => BadRequest(new { message = ex.Message });
 

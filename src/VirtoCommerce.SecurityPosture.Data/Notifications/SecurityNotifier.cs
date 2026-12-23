@@ -3,15 +3,10 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
-using VirtoCommerce.SecurityPosture.Data.Guard;
-using VirtoCommerce.SecurityPosture.Data.Repositories;
 using GeneralSettings = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Settings.General;
 using GuardSettings = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Settings.Guard;
 using NotificationSettings = VirtoCommerce.SecurityPosture.Core.ModuleConstants.Settings.Notifications;
@@ -25,21 +20,16 @@ namespace VirtoCommerce.SecurityPosture.Data.Notifications;
 /// in Observe. Nothing is sent without the Notifications module, with the setting off, or when there is nothing to say.
 /// </summary>
 public class SecurityNotifier(
-    SecurityPostureDbContext db,
+    SecurityMailQueries queries,
+    SecurityMailEnvironment mailEnvironment,
     INotificationRecipientService recipients,
     ISecurityMailer mailer,
     ISettingsManager settings,
-    IGuardRuleProvider guardRules,
     ISecurityPostureClock clock,
-    IHostEnvironment environment,
-    IConfiguration configuration,
     ILogger<SecurityNotifier> logger) : ISecurityNotifier
 {
     public static readonly TimeSpan BlockThrottle = TimeSpan.FromMinutes(15);
-    private const int TopCount = 5;
     private const int MaxFindingsInMail = 50;
-    private const string Opened = "Opened";
-    private const string Regressed = "Regressed";
 
     // per process: a restart may send one block or one request email twice, never lose one
     private static readonly ConcurrentDictionary<string, DateTime> _sent = new(StringComparer.OrdinalIgnoreCase);
@@ -56,7 +46,7 @@ public class SecurityNotifier(
         var lowest = (Severity)Math.Max((int)Severity.High, (int)minSeverity);
         var from = assessment.StartedDate ?? assessment.CreatedDate;
         var to = assessment.CompletedDate ?? clock.UtcNow;
-        var findings = await NewFindingsAsync(from, to, f => f.Severity >= (int)lowest);
+        var findings = await queries.NewFindingsAsync(from, to, f => f.Severity >= (int)lowest);
         if (findings.Count == 0)
         {
             return;
@@ -151,10 +141,10 @@ public class SecurityNotifier(
         var from = now.AddDays(-1);
         var minSeverity = await MinSeverityAsync();
         var findings = minSeverity <= Severity.Medium
-            ? await NewFindingsAsync(from, now, f => f.Severity == (int)Severity.Medium)
+            ? await queries.NewFindingsAsync(from, now, f => f.Severity == (int)Severity.Medium)
             : [];
         var mode = await GuardModeAsync();
-        var guard = mode == GuardMode.Protect ? await GuardStatisticsAsync(from, now, mode) : null;
+        var guard = mode == GuardMode.Protect ? await queries.GuardStatisticsAsync(from, now, mode) : null;
         if (findings.Count == 0 && (guard is null || guard.IsEmpty))
         {
             return 0;
@@ -178,7 +168,7 @@ public class SecurityNotifier(
             return 0;
         }
         var from = now.AddDays(-7);
-        var guard = await GuardStatisticsAsync(from, now, GuardMode.Observe);
+        var guard = await queries.GuardStatisticsAsync(from, now, GuardMode.Observe);
         if (guard.IsEmpty)
         {
             return 0;
@@ -218,89 +208,6 @@ public class SecurityNotifier(
         return await SendCoreAsync(mail, NotificationAudience.OfficersAndApprovers, null, true);
     }
 
-    // ---------- findings ----------
-
-    private async Task<IList<NotificationFinding>> NewFindingsAsync(DateTime from, DateTime to, Func<Models.FindingEntity, bool> severity)
-    {
-        var ids = await db.FindingEvents
-            .Where(e => e.CreatedDate >= from && e.CreatedDate <= to && (e.Type == Opened || e.Type == Regressed))
-            .Select(e => e.FindingId)
-            .Distinct()
-            .ToListAsync();
-        if (ids.Count == 0)
-        {
-            return [];
-        }
-        var open = new[] { nameof(FindingState.Open), nameof(FindingState.Regressed) };
-        var entities = await db.Findings.Where(f => ids.Contains(f.Id) && open.Contains(f.State)).ToListAsync();
-        return entities
-            .Where(severity)
-            .OrderByDescending(f => f.Severity)
-            .ThenByDescending(f => f.Exploited)
-            .ThenBy(f => f.Title, StringComparer.OrdinalIgnoreCase)
-            .Select(f => new NotificationFinding
-            {
-                Id = f.Id,
-                ControlId = f.ControlId,
-                Title = f.Title,
-                Severity = ((Severity)f.Severity).ToString(),
-                AssetName = f.AssetName,
-                Regressed = f.State == nameof(FindingState.Regressed),
-                Exploited = f.Exploited,
-                DueDate = f.DueDate,
-            })
-            .ToList();
-    }
-
-    // ---------- guard statistics ----------
-
-    public async Task<SecurityGuardStatistics> GuardStatisticsAsync(DateTime from, DateTime to, GuardMode mode)
-    {
-        // the guard's own changes (mode, operators, access) have no rule: they aren't decisions
-        var events = await db.GuardEvents
-            .Where(e => e.CreatedDate >= from && e.CreatedDate <= to && e.RuleId != null && e.Level == (int)mode)
-            .Select(e => new { e.Action, e.RuleId, e.RuleTitle, e.Actor, e.Client, e.Reason, e.AfterTheFact })
-            .ToListAsync();
-
-        var statistics = new SecurityGuardStatistics { Watched = events.Count };
-        if (mode == GuardMode.Protect)
-        {
-            var blocked = events.Where(e => e.Action == nameof(GuardAction.Block)).ToList();
-            statistics.Blocked = blocked.Count;
-            statistics.AllowedForOperators = events.Count(e => e.Reason == GuardService.ReasonPermanentOperator);
-            statistics.AllowedByEmergencyAccess = events.Count(e => e.Reason?.StartsWith(GuardService.ReasonEmergencyAccess + " ", StringComparison.Ordinal) == true);
-            statistics.AllowedByAccess = events.Count(e => e.Reason?.StartsWith(GuardService.ReasonAccess + " ", StringComparison.Ordinal) == true);
-            statistics.AllowedForTrustedClients = events.Count(e => e.Reason == GuardService.ReasonTrustedClient);
-            statistics.TopRules = Top(blocked.Select(e => e.RuleTitle ?? e.RuleId));
-            statistics.TopActors = Top(blocked.Select(e => e.Actor));
-            return statistics;
-        }
-
-        // Observe stops nothing: count what Protect would have stopped (rules that need an operator, before the fact)
-        var needOperator = (await guardRules.GetRulesAsync())
-            .Where(r => r.Protect == GuardProtect.Access)
-            .Select(r => r.Id)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // permanent operators and trusted integrations would have been let through
-        var guard = await new GuardSettingsStore(settings, configuration).ReadAsync();
-        var wouldStop = events
-            .Where(e => !e.AfterTheFact && needOperator.Contains(e.RuleId) && !guard.IsOperator(e.Actor) && !guard.IsTrustedClient(e.Client))
-            .ToList();
-        statistics.WouldStop = wouldStop.Count;
-        statistics.TopRules = Top(wouldStop.Select(e => e.RuleTitle ?? e.RuleId));
-        statistics.TopActors = Top(wouldStop.Select(e => e.Actor));
-        return statistics;
-    }
-
-    private static List<NotificationCount> Top(IEnumerable<string> names) => names
-        .Where(n => !string.IsNullOrEmpty(n))
-        .GroupBy(n => n, StringComparer.OrdinalIgnoreCase)
-        .Select(g => new NotificationCount { Name = g.Key, Count = g.Count() })
-        .OrderByDescending(c => c.Count)
-        .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
-        .Take(TopCount)
-        .ToList();
-
     // ---------- sending ----------
 
     private Task<int> SendAsync(SecurityMail mail, NotificationAudience audience, string exceptUserName = null, bool includeAdditional = true) =>
@@ -309,13 +216,7 @@ public class SecurityNotifier(
     private async Task<int> SendCoreAsync(SecurityMail mail, NotificationAudience audience, string exceptUserName, bool includeAdditional)
     {
         mail.CreatedDate = clock.UtcNow;
-        var backoffice = await BackofficeAddressAsync();
-        mail.Url = backoffice is null ? null : $"{backoffice}/apps/admin-shell/#/security-posture";
-        (mail.EnvironmentTheme, mail.EnvironmentTag) = SecurityEnvironment.Describe(
-            configuration[NotificationSettings.EnvironmentBannerNameConfigKey],
-            configuration[NotificationSettings.EnvironmentBannerThemeConfigKey],
-            backoffice is null ? null : new Uri(backoffice).Host,
-            environment.EnvironmentName);
+        await mailEnvironment.ApplyAsync(mail);
         var to = await recipients.GetRecipientsAsync(audience, exceptUserName, includeAdditional);
         if (to.Count == 0)
         {
@@ -338,22 +239,6 @@ public class SecurityNotifier(
     {
         var value = await settings.GetValueAsync<string>(GuardSettings.Mode);
         return Enum.TryParse<GuardMode>(value, true, out var mode) ? mode : GuardMode.Observe;
-    }
-
-    /// <summary>The back office address: the server configuration first, then the setting; null without a valid one.</summary>
-    private async Task<string> BackofficeAddressAsync()
-    {
-        var value = configuration[NotificationSettings.BackofficeUrlConfigKey];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            value = await settings.GetValueAsync<string>(NotificationSettings.BackofficeUrl);
-        }
-        value = value?.Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(value) || !Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
-        {
-            return null;
-        }
-        return value;
     }
 
     /// <summary>True the first time a key is seen within the period; remembers it until then.</summary>

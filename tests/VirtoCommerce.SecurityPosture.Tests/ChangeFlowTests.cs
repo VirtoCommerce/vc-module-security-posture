@@ -234,7 +234,7 @@ public class ChangeFlowTests
         new(new DbContextOptionsBuilder<SecurityPostureDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).AddInterceptors(interceptors).Options);
 
     private static AssessmentService NewAssessmentService(SecurityPostureDbContext db, IFactCollector facts, ISecurityPostureClock clock) =>
-        new(db, facts, new BuiltinControls(), new CelRuleEvaluator(), new DefaultProfile(), new NoEmulator(), new NoEvents(), clock,
+        new(db, facts, new BuiltinControls(), new CelRuleEvaluator(), new DefaultProfile(), new NoEmulator(), new NoEvents(), new TestDistributedLock(), clock,
             NullLogger<AssessmentService>.Instance);
 
     private static FindingService NewFindingService(SecurityPostureDbContext db, ISecurityPostureClock clock) =>

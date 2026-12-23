@@ -54,6 +54,8 @@ export const sourceFailed = (s: RuleSource) => s.enabled && s.id !== "custom" &&
 
 /** Virto's private feed of security advisories: read with the customer's SAS token. */
 export const PRIVATE_FEED = "virto-private";
+/** Virto's public feed: its address and trusted key come from the server configuration only */
+export const PUBLIC_FEED = "virto-public";
 
 // A source that was never checked isn't a failed one.
 export function sourceStatus(s: RuleSource): { label: string; variant: "info-dark" | "danger" | "success" | "info" | "warning" } {

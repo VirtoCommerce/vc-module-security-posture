@@ -20,7 +20,7 @@ Common fields:
 |---|---|
 | `name` | Required. Shown in the list and on staged pack versions |
 | `enabled` | Disabled sources are not checked by the scheduled job |
-| `autoActivate` | New pack versions from this source are activated without review. Applies to `Feed` sources only, whose content is verified against a trusted key; on any other kind it is ignored, versions are staged and the source status says "Auto-activation applies to signed feeds only". See [Staging](#how-rule-updates-are-staged) |
+| `autoActivate` | New pack versions from this source are activated without review. Applies to Virto's own feeds only: `virto-public`, and `virto-private` once a trusted key is configured. On any other source, a feed a person added included, it is ignored, versions are staged for a second person and the source status says "Auto-activation applies to Virto's own feeds only": one person who can add a source could otherwise sign a feed of their own and change the rules alone. See [Staging](#how-rule-updates-are-staged) |
 | `priority` | When two active packs define the same control id, the control from the source with the higher priority wins. The built-in source has 100, **Custom rules** 200 |
 | `token` | Write-only. Send a value to set it, an empty string to clear it, or leave it out to keep it. The API returns only `hasToken` |
 
@@ -56,7 +56,7 @@ Any failure imports nothing. Set `ref` to the key you trust: its key id (16 hex 
 
 ### Virto's feeds
 
-Every installation has two system `Feed` sources. They can be turned off and edited (address, trusted key, token), but not deleted or changed to another kind.
+Every installation has two system `Feed` sources. They can be turned off and edited, but not deleted or changed to another kind. What makes them trusted comes from the server configuration only: the public feed's address (`SecurityPosture:Feeds:PublicUrl`, else the default) and the trusted key of both (`SecurityPosture:Feeds:TrustedKey`) can't be changed through the API, and a value set by an earlier build is replaced on start. The private feed's address comes with the customer's SAS URL. Only these feeds (the private one with a trusted key), the built-in pack and `VirtoCommerce/` GitHub repositories may define `VC-` controls and `VC-` guard rules and activate versions without review.
 
 | Source | Id | Gives | Address | Token |
 |---|---|---|---|---|
@@ -166,7 +166,7 @@ Deleting a source removes its pack versions, **including the active ones**, and 
 
 The module works without internet access:
 
-1. **Rules.** The built-in pack needs nothing. For organization packs or newer Virto packs, use a `LocalFolder` source (a folder synced by your deployment) or a `Feed` source on an internal web server or folder. A mirrored feed keeps its signatures, so set `ref` to the trusted key id. Point `virto-public` and `virto-private` at the mirror (edit them, or set `SecurityPosture:Feeds:PublicUrl` and `PrivateUrl`), or turn them off.
+1. **Rules.** The built-in pack needs nothing. For organization packs or newer Virto packs, use a `LocalFolder` source (a folder synced by your deployment) or a `Feed` source on an internal web server or folder. A mirrored feed keeps its signatures, so set `ref` to the trusted key id. Point `virto-public` and `virto-private` at the mirror with `SecurityPosture:Feeds:PublicUrl` and `PrivateUrl` (the public feed's address can't be edited through the API), or turn them off.
 2. **Advisories.**
    * Put OSV JSON records in `<folder>/advisories/osv/` of a `LocalFolder` source; or include them in the feed.
    * Or point an `Osv` source at an internal OSV-compatible API.

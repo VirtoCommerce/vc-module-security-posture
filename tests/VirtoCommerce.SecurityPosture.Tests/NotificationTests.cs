@@ -539,8 +539,10 @@ public class NotificationTests
             SecurityNotifier.ResetSent();
             var recipients = new NotificationRecipientService(new FakeDirectory([Admin, Elena, Tomas]), Settings, Mailer);
             var config = new ConfigurationBuilder().AddInMemoryCollection(configuration ?? new Dictionary<string, string>()).Build();
-            Notifier = new SecurityNotifier(Db, recipients, Mailer, Settings, new FakeGuardRules(), new FixedClock(Start.AddHours(1)),
-                new FakeHost(environment), config, NullLogger<SecurityNotifier>.Instance);
+            Notifier = new SecurityNotifier(
+                new SecurityMailQueries(Db, new FakeGuardRules(), Settings, config),
+                new SecurityMailEnvironment(Settings, config, new FakeHost(environment)),
+                recipients, Mailer, Settings, new FixedClock(Start.AddHours(1)), NullLogger<SecurityNotifier>.Instance);
         }
 
         public void Finding(string id, Severity severity, string eventType, DateTime at, FindingState state = FindingState.Open)

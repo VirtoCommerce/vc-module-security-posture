@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Próby logowania na minutę",
-          "description": "W trybie Ochrona: dozwolone próby logowania hasłem z jednego adresu IP na minutę."
+          "description": "W trybie Protect: dozwolona liczba nieudanych logowań hasłem na minutę dla jednej nazwy użytkownika z jednego adresu IP; dla wszystkich nazw użytkowników z jednego adresu dziesięć razy więcej."
         },
         "SecurityApiPerMinute": {
           "title": "Zmiany bezpieczeństwa na minutę",

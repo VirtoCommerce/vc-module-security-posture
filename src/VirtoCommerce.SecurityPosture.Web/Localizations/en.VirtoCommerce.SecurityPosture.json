@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Sign-in attempts per minute",
-          "description": "In Protect mode: password sign-in attempts allowed per IP address per minute."
+          "description": "In Protect mode: failed password sign-ins allowed per minute for one user name from one IP address; over all user names from one address, ten times that."
         },
         "SecurityApiPerMinute": {
           "title": "Security changes per minute",

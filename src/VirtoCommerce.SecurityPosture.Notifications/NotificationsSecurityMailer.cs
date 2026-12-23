@@ -25,7 +25,10 @@ public class NotificationsSecurityMailer(INotificationSearchService notification
             var notification = await CreateAsync(mail);
             if (notification is null)
             {
-                logger.LogInformation("Security Posture: the {Kind} email is turned off in the Notifications module", mail.Kind);
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("Security Posture: the {Kind} email is turned off in the Notifications module", mail.Kind);
+                }
                 return sent;
             }
             notification.To = recipient.Email;

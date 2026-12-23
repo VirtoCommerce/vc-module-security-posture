@@ -155,8 +155,14 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 |---|---|---|
 | `SecurityPosture.Guard.Mode` | Observe | `Off`, `Observe` or `Protect` (changed through the Guard screen or API only) |
 | `SecurityPosture.Guard.TrustedClients` | "" | comma-separated OAuth client ids |
-| `SecurityPosture.Guard.SignInPerMinute` | 10 | Protect: sign-in attempts per IP per minute |
+| `SecurityPosture.Guard.SignInPerMinute` | 10 | Protect: failed sign-ins per minute per IP address and user name (ten times that per IP address over all names) |
 | `SecurityPosture.Guard.SecurityApiPerMinute` | 60 | Protect: changes to users, roles, keys, apps per user per minute |
+
+## When the guard can't check a change
+
+If the guard can't read what it needs (the database doesn't answer, the evaluation fails), Protect refuses the change with
+503 and the title "Security Guard couldn't check this change": nothing risky runs unchecked. Observe and Off let it run,
+and a user change is then recorded after the fact like any other change that bypassed the API. The error is in the log.
 
 ## Limits
 

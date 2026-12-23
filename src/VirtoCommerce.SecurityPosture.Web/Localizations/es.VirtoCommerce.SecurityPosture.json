@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Intentos de inicio de sesión por minuto",
-          "description": "En el modo Proteger: intentos de inicio de sesión con contraseña permitidos por dirección IP y minuto."
+          "description": "En modo Protect: inicios de sesión con contraseña fallidos permitidos por minuto para un nombre de usuario desde una dirección IP; para todos los nombres de usuario desde una dirección, diez veces más."
         },
         "SecurityApiPerMinute": {
           "title": "Cambios de seguridad por minuto",

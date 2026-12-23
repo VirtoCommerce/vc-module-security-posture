@@ -45,13 +45,13 @@ public class GuardRuleProvider(IServiceScopeFactory scopeFactory, IPlatformMemor
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SecurityPostureDbContext>();
         var active = await db.RulePackVersions.AsNoTracking().Where(x => x.State == nameof(RulePackState.Active)).ToListAsync();
-        var sources = await db.RuleSources.AsNoTracking().ToDictionaryAsync(x => x.Id, x => (x.Kind, x.Location));
+        var sources = await db.RuleSources.AsNoTracking().ToDictionaryAsync(x => x.Id, x => (x.Id, x.Kind, x.Location, x.IsSystem, x.Ref));
         foreach (var version in active.Where(v => !IsOlderBuiltin(v.PackId, v.Version, builtinVersion)))
         {
             try
             {
                 var mayDefineVirto = version.SourceId is not null && sources.TryGetValue(version.SourceId, out var source)
-                    && ControlRegistry.MayDefineVirtoControls(source.Kind, source.Location);
+                    && ControlRegistry.MayDefineVirtoControls(source.Id, source.Kind, source.Location, source.IsSystem, source.Ref);
                 AddPackRules(version.PackId, version.Version, GuardRuleParser.Parse(version.Content), mayDefineVirto, rules);
             }
             catch (Exception ex)

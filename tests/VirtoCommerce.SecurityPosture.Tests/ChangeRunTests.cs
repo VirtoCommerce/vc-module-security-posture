@@ -95,7 +95,7 @@ public class ChangeRunTests
         new(new DbContextOptionsBuilder<SecurityPostureDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
 
     private static AssessmentService NewService(SecurityPostureDbContext db, IFactCollector facts) =>
-        new(db, facts, new BuiltinControls(), new CelRuleEvaluator(), new DefaultProfile(), new NoEmulator(), new NoEvents(), new FixedClock(),
+        new(db, facts, new BuiltinControls(), new CelRuleEvaluator(), new DefaultProfile(), new NoEmulator(), new NoEvents(), new TestDistributedLock(), new FixedClock(),
             NullLogger<AssessmentService>.Instance);
 
     private sealed class FakeFacts(IDictionary<string, object> facts) : IFactCollector

@@ -72,7 +72,7 @@
         },
         "SignInPerMinute": {
           "title": "Tentatives de connexion par minute",
-          "description": "En mode Protéger : tentatives de connexion par mot de passe autorisées par adresse IP et par minute."
+          "description": "En mode Protect : connexions par mot de passe échouées autorisées par minute pour un nom d'utilisateur depuis une adresse IP ; pour tous les noms d'utilisateur depuis une adresse, dix fois plus."
         },
         "SecurityApiPerMinute": {
           "title": "Changements de sécurité par minute",

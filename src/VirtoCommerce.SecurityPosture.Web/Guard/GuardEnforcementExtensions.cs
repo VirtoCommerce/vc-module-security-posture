@@ -24,8 +24,10 @@ public static class GuardEnforcementExtensions
         services.TryAddSingleton<IGuardEnforcementSettings, GuardEnforcementSettings>();
         services.TryAddSingleton<GuardRateLimiter>();
         services.TryAddSingleton<GuardUserChangeDetector>();
-        services.AddTransient<SecurityGuardFilter>();
-        services.Configure<MvcOptions>(options => options.Filters.Add<SecurityGuardFilter>());
+        // the gate runs on every action of every module and only matches the route; the check is created for guarded endpoints only
+        services.TryAddSingleton<SecurityGuardGate>();
+        services.TryAddScoped<SecurityGuardFilter>();
+        services.Configure<MvcOptions>(options => options.Filters.AddService<SecurityGuardGate>());
         services.AddTransient<IStartupFilter, SecurityGuardStartupFilter>();
         return services;
     }

@@ -10,6 +10,7 @@ using VirtoCommerce.Platform.Core.Caching;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Repositories;
+using VirtoCommerce.SecurityPosture.Data.Sources;
 
 namespace VirtoCommerce.SecurityPosture.Data.Services;
 
@@ -20,13 +21,24 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
     private const string CacheKey = "SecurityPosture:ActiveControls";
 
     /// <summary>
-    /// Only Virto's own sources may define VC- controls: the built-in pack, a signed feed, or a GitHub repository of the
-    /// VirtoCommerce organization. An organization pack that reuses a VC- id is skipped, so it can't replace Virto's control.
+    /// Only Virto's own sources may define VC- controls and VC- guard rules: the built-in pack, a feed Virto runs (see
+    /// <see cref="IsTrustedVirtoFeed"/>), or a GitHub repository of the VirtoCommerce organization. A pack from any other
+    /// source that reuses a VC- id is skipped, so a person who can add sources can't replace Virto's control or guard rule.
     /// </summary>
-    public static bool MayDefineVirtoControls(string kind, string location) =>
+    public static bool MayDefineVirtoControls(string id, string kind, string location, bool isSystem, string pinnedKey) =>
         kind == nameof(RuleSourceKind.Builtin)
-        || kind == nameof(RuleSourceKind.Feed)
+        || IsTrustedVirtoFeed(id, kind, isSystem, pinnedKey)
         || (kind == nameof(RuleSourceKind.GitHubRepository) && location?.Trim().StartsWith("VirtoCommerce/", StringComparison.OrdinalIgnoreCase) == true);
+
+    /// <summary>
+    /// A feed Virto runs, which no one can point elsewhere through the API: the system public feed (its address comes
+    /// from the server configuration only), or a system feed pinned to a trusted key (the key comes from the server
+    /// configuration only, and every file of the feed is verified against it). A feed a person added is never trusted:
+    /// anyone who can add a source could sign a feed of their own.
+    /// </summary>
+    public static bool IsTrustedVirtoFeed(string id, string kind, bool isSystem, string pinnedKey) =>
+        kind == nameof(RuleSourceKind.Feed) && isSystem
+        && (string.Equals(id, VirtoFeeds.PublicSourceId, StringComparison.Ordinal) || !string.IsNullOrWhiteSpace(pinnedKey));
 
     public static bool IsVirtoControl(string controlId) =>
         controlId?.StartsWith(VirtoControlPrefix, StringComparison.OrdinalIgnoreCase) == true;
@@ -51,7 +63,7 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SecurityPostureDbContext>();
         var active = await db.RulePackVersions.AsNoTracking().Where(x => x.State == nameof(RulePackState.Active)).ToListAsync();
-        var sources = await db.RuleSources.AsNoTracking().ToDictionaryAsync(x => x.Id, x => new SourceInfo(x.Priority, x.Kind, x.Location));
+        var sources = await db.RuleSources.AsNoTracking().ToDictionaryAsync(x => x.Id, x => new SourceInfo(x.Id, x.Priority, x.Kind, x.Location, x.IsSystem, x.Ref));
         var controls = new Dictionary<string, (Control Control, int Priority)>(StringComparer.OrdinalIgnoreCase);
         var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var version in active)
@@ -74,7 +86,7 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
         return controls.Values.Select(x => x.Control).OrderBy(x => x.Category).ThenBy(x => x.Id).ToList();
     }
 
-    private sealed record SourceInfo(int Priority, string Kind, string Location);
+    private sealed record SourceInfo(string Id, int Priority, string Kind, string Location, bool IsSystem, string Ref);
 
     /// <summary>Adds the controls of one active pack version; a control of a higher-priority source wins.</summary>
     private void AddPackControls(
@@ -107,7 +119,7 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
     {
         var source = sourceId is not null && sources.TryGetValue(sourceId, out var s) ? s : null;
         var priority = source?.Priority ?? 0;
-        var mayDefineVirto = source is not null && MayDefineVirtoControls(source.Kind, source.Location);
+        var mayDefineVirto = source is not null && MayDefineVirtoControls(source.Id, source.Kind, source.Location, source.IsSystem, source.Ref);
         return (priority, mayDefineVirto);
     }
 

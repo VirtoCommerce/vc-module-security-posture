@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Net;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -17,14 +18,20 @@ namespace VirtoCommerce.SecurityPosture.Web.Guard;
 
 /// <summary>
 /// Sign-in, impersonation and the sign-in rate limit. Runs at the start of the pipeline, before OpenIddict and the
-/// platform's controllers: password sign-ins (<c>/connect/token</c> with grant_type=password and the login API) are
-/// counted per IP in Protect mode; <c>grant_type=impersonate</c> is evaluated as <c>user.impersonating</c>.
+/// platform's controllers. In Protect mode, password sign-ins (<c>/connect/token</c> with grant_type=password, and the
+/// login API) are limited per IP address and user name, and per IP address at ten times that: only failed token
+/// sign-ins count, so the customers of a storefront behind one proxy address don't share one budget of successful
+/// sign-ins. <c>grant_type=impersonate</c> is evaluated as <c>user.impersonating</c>.
 /// </summary>
 public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuardMiddleware> logger)
 {
     public const string TokenPath = "/connect/token";
     public const string LoginPath = "/api/platform/security/login";
     public const string SignInKeyPrefix = "signin:";
+    /// <summary>The per-IP limit of failed sign-ins over all user names is this many times the per-user limit.</summary>
+    public const int PerIpFactor = 10;
+    private const string FailureKeysItem = "SecurityPosture.Guard.SignInKeys";
+    private const string UserNameField = "username";
 
     private const string GrantTypeField = "grant_type";
     private const string UserIdField = "user_id";
@@ -54,18 +61,33 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
         if (!handled)
         {
             await next(context);
+            RecordSignInResult(context);
+        }
+    }
+
+    /// <summary>After the platform answered a sign-in that counts only when it fails: a failure counts against its keys.</summary>
+    public static void RecordSignInResult(HttpContext context)
+    {
+        if (context.Items.TryGetValue(FailureKeysItem, out var value) && value is string[] keys && context.Response.StatusCode >= StatusCodes.Status400BadRequest)
+        {
+            var limiter = context.RequestServices.GetRequiredService<GuardRateLimiter>();
+            foreach (var key in keys)
+            {
+                limiter.Record(key);
+            }
         }
     }
 
     /// <summary>True when the request was answered here and must not go on.</summary>
     public static async Task<bool> TryStopAsync(HttpContext context)
     {
-        var path = context.Request.Path;
-        if (path.Equals(TokenPath, StringComparison.OrdinalIgnoreCase) && context.Request.HasFormContentType)
+        // routing accepts a trailing slash, so the check does too
+        var path = context.Request.Path.Value?.TrimEnd('/');
+        if (string.Equals(path, TokenPath, StringComparison.OrdinalIgnoreCase) && context.Request.HasFormContentType)
         {
             return await CheckTokenRequestAsync(context);
         }
-        if (path.Equals(LoginPath, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(path, LoginPath, StringComparison.OrdinalIgnoreCase))
         {
             return await CheckLoginRequestAsync(context);
         }
@@ -81,7 +103,7 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
         var grantType = form[GrantTypeField].ToString();
         if (string.Equals(grantType, PasswordGrant, StringComparison.Ordinal))
         {
-            return await CheckSignInAsync(context);
+            return await CheckSignInAsync(context, form[UserNameField].ToString(), failuresOnly: true);
         }
         if (string.Equals(grantType, ImpersonateGrant, StringComparison.Ordinal))
         {
@@ -90,9 +112,11 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
         return false;
     }
 
-    private static Task<bool> CheckLoginRequestAsync(HttpContext context) => CheckSignInAsync(context);
+    // the login API answers 200 for a wrong password too: every attempt counts there
+    private static async Task<bool> CheckLoginRequestAsync(HttpContext context) =>
+        await CheckSignInAsync(context, await ReadLoginUserNameAsync(context), failuresOnly: false);
 
-    private static async Task<bool> CheckSignInAsync(HttpContext context)
+    private static async Task<bool> CheckSignInAsync(HttpContext context, string userName, bool failuresOnly)
     {
         var services = context.RequestServices;
         var snapshot = await services.GetRequiredService<IGuardEnforcementSettings>().GetAsync();
@@ -100,15 +124,68 @@ public class SecurityGuardMiddleware(RequestDelegate next, ILogger<SecurityGuard
         {
             return false;
         }
-        var ipAddress = ResolveIpAddress(context);
+        var ipKey = SignInKeyPrefix + (ResolveIpAddress(context) ?? Anonymous);
+        var userKey = $"{ipKey}|{userName?.Trim().ToLowerInvariant()}";
         var limiter = services.GetRequiredService<GuardRateLimiter>();
-        if (limiter.TryAcquire(SignInKeyPrefix + (ipAddress ?? Anonymous), snapshot.SignInPerMinute, out var retryAfter))
+        var perUser = snapshot.SignInPerMinute;
+        var perIp = perUser * PerIpFactor;
+
+        TimeSpan retryAfter;
+        bool over;
+        if (failuresOnly)
+        {
+            over = limiter.IsOver(userKey, perUser, out retryAfter) || limiter.IsOver(ipKey, perIp, out retryAfter);
+            if (!over)
+            {
+                // counted after the platform answers, if the sign-in fails
+                context.Items[FailureKeysItem] = new[] { userKey, ipKey };
+            }
+        }
+        else
+        {
+            over = !limiter.TryAcquire(userKey, perUser, out retryAfter) || !limiter.TryAcquire(ipKey, perIp, out retryAfter);
+        }
+        if (!over)
         {
             return false;
         }
         GuardResponses.SetRetryAfter(context.Response, retryAfter);
         await GuardResponses.WriteProblemAsync(context.Response, GuardResponses.RateLimited(snapshot.Mode));
         return true;
+    }
+
+    /// <summary>The user name of a login API request (JSON <c>userName</c>), read without consuming the body.</summary>
+    private static async Task<string> ReadLoginUserNameAsync(HttpContext context)
+    {
+        if (context.Request.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            return null;
+        }
+        context.Request.EnableBuffering();
+        try
+        {
+            using var json = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
+            if (json.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+            foreach (var property in json.RootElement.EnumerateObject())
+            {
+                if (string.Equals(property.Name, "userName", StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                {
+                    return property.Value.GetString();
+                }
+            }
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        finally
+        {
+            context.Request.Body.Position = 0;
+        }
     }
 
     private static async Task<bool> CheckImpersonationAsync(HttpContext context, string userId, string client)

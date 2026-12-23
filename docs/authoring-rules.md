@@ -172,10 +172,10 @@ Before applying a setting, the module checks that the current value is still the
 | | Virto packs | Organization packs |
 |---|---|---|
 | Id prefix | `VC-` | Your own, for example `ACME-` |
-| Published by | Virto (built in, `VirtoCommerce/` GitHub repository, signed feed) | The partner or the customer (their GitHub repository, local folder) |
+| Published by | Virto (built in, `VirtoCommerce/` GitHub repository, Virto's own feeds) | The partner or the customer (their GitHub repository, local folder) |
 | Change Virto's controls | — | Not by editing them: use the profile to disable a control or change its severity and thresholds |
 
-If two active packs define the same control id, the one from the source with the higher `priority` wins. Organization packs can't replace Virto's controls: a `VC-` control is taken only from the built-in source, a signed feed or a GitHub repository in the `VirtoCommerce/` organization, and is skipped (with a warning in the log and a note in the diff) in a pack from any other source. To change a Virto check, disable the Virto control in the profile and add your own.
+If two active packs define the same control id, the one from the source with the higher `priority` wins. Organization packs can't replace Virto's controls: a `VC-` control (and a `VC-` guard rule) is taken only from the built-in source, Virto's own feeds (`virto-public`; `virto-private` with a trusted key from the configuration) or a GitHub repository in the `VirtoCommerce/` organization, and is skipped (with a warning in the log and a note in the diff) in a pack from any other source. To change a Virto check, disable the Virto control in the profile and add your own.
 
 ## Custom rules in the back office
 
