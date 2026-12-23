@@ -114,7 +114,7 @@ Each evaluated control earns its points when every asset it checks passes:
 | Medium | 2 |
 | Low | 1 |
 
-Score = earned points / possible points × 100, overall and per category. Controls that are not applicable or disabled don't count. With no evaluated control the score is 100. A control with severity `from-advisory` (`VC-SC-001`) counts as High unless the profile overrides it.
+Score = earned points / possible points × 100, overall and per category. Controls that are not applicable or disabled don't count. With no evaluated control the score is 100. A failing control weighs as its worst failure: a `from-advisory` control (`VC-SC-001`) costs the points of its worst advisory, as its finding shows (a Medium advisory costs 2), and counts as High while it passes. A severity set in the profile wins over the advisory, for the finding and for the score.
 
 An accepted risk closes the finding but not the check: the control still fails and earns no points. The score card on the home says how many score points accepted risks hold back, when the first acceptance ends, and opens them in **Findings › With accepted risk**; **How the score is counted** shows the points earned and possible. The summary API returns the same as `scoreBreakdown` (`pointsEarned`, `pointsPossible`, `heldByAcceptedRisks`, `acceptedRisks`, `acceptedChecks`, `nextAcceptanceExpiry`, `heldByOther`).
 

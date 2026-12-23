@@ -35,6 +35,24 @@ public static class ScoreCalculator
         return control.Severity == "from-advisory" ? Severity.High : control.GetSeverity();
     }
 
+    /// <summary>
+    /// The severity of one failure: the profile's override when it names one, else the advisory's for an advisory
+    /// failure, else the control's. The finding and the score both use it.
+    /// </summary>
+    public static Severity FailureSeverity(CheckResult result, Control control, Profile profile)
+    {
+        if (HasSeverityOverride(control, profile))
+        {
+            return EffectiveSeverity(control, profile);
+        }
+        return result.Evidence is not null && result.Evidence.TryGetValue("advisory.severity", out var advisory) && Enum.TryParse<Severity>(advisory?.ToString(), true, out var parsed)
+            ? parsed
+            : EffectiveSeverity(control, profile);
+    }
+
+    private static bool HasSeverityOverride(Control control, Profile profile) =>
+        profile?.Overrides.Any(o => string.Equals(o.ControlId, control.Id, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(o.Severity)) == true;
+
     /// <summary>A control earns its points when every asset it checks passes. Score = earned / possible, per category and overall.</summary>
     public static void Apply(Assessment assessment, IList<Control> controls, Profile profile)
     {
@@ -65,7 +83,8 @@ public static class ScoreCalculator
     private static (string Category, int Points, bool Passed)? ScoreControl(
         Assessment assessment, IGrouping<string, CheckResult> group, Dictionary<string, Control> controlMap, Profile profile)
     {
-        var outcomes = group.Select(r => r.Outcome).ToList();
+        var results = group.ToList();
+        var outcomes = results.Select(r => r.Outcome).ToList();
         assessment.Errors += outcomes.Count(o => o == CheckOutcome.Error);
         if (outcomes.All(o => o is CheckOutcome.NotApplicable or CheckOutcome.Disabled))
         {
@@ -76,7 +95,7 @@ public static class ScoreCalculator
         {
             return null;
         }
-        if (Outcome(outcomes, control, profile) is not { } outcome)
+        if (Outcome(results, control, profile) is not { } outcome)
         {
             return null;
         }
@@ -92,11 +111,21 @@ public static class ScoreCalculator
         return (control.Category ?? OtherCategory, points, passed);
     }
 
-    /// <summary>The points of one control on a run and whether every evaluated asset passed; null when nothing was evaluated.</summary>
-    private static (int Points, bool Passed)? Outcome(IList<CheckOutcome> outcomes, Control control, Profile profile)
+    /// <summary>
+    /// The points of one control on a run and whether every evaluated asset passed; null when nothing was evaluated.
+    /// A failing control weighs as its worst failure, so a Medium advisory costs Medium points, as its finding says.
+    /// </summary>
+    private static (int Points, bool Passed)? Outcome(IList<CheckResult> results, Control control, Profile profile)
     {
-        var evaluated = outcomes.Where(o => o is CheckOutcome.Pass or CheckOutcome.Fail).ToList();
-        return evaluated.Count == 0 ? null : (Points(EffectiveSeverity(control, profile)), evaluated.All(o => o == CheckOutcome.Pass));
+        var evaluated = results.Where(r => r.Outcome is CheckOutcome.Pass or CheckOutcome.Fail).ToList();
+        if (evaluated.Count == 0)
+        {
+            return null;
+        }
+        var failing = evaluated.Where(r => r.Outcome == CheckOutcome.Fail).ToList();
+        return failing.Count == 0
+            ? (Points(EffectiveSeverity(control, profile)), true)
+            : (failing.Max(r => Points(FailureSeverity(r, control, profile))), false);
     }
 
     /// <summary>
@@ -113,7 +142,7 @@ public static class ScoreCalculator
         int earned = 0, possible = 0, accepted = 0, acceptedChecks = 0;
         foreach (var group in results.GroupBy(r => r.ControlId, StringComparer.OrdinalIgnoreCase))
         {
-            if (!controlMap.TryGetValue(group.Key, out var control) || Outcome(group.Select(r => r.Outcome).ToList(), control, profile) is not { } outcome)
+            if (!controlMap.TryGetValue(group.Key, out var control) || Outcome(group.ToList(), control, profile) is not { } outcome)
             {
                 continue;
             }

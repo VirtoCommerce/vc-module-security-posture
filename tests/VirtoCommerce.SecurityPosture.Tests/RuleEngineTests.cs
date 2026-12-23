@@ -301,6 +301,43 @@ public class RuleEngineTests
     }
 
     [Fact]
+    public void Score_WeighsAnAdvisoryFailureAsItsAdvisory_UnlessTheProfileOverridesIt()
+    {
+        var controls = new List<Control>
+        {
+            new() { Id = "A", Category = "IdentityAccess", Severity = "critical" },
+            new() { Id = "VC-SC-001", Category = "ModulesSupplyChain", Severity = "from-advisory" },
+        };
+        Assessment Run(Profile profile)
+        {
+            var assessment = new Assessment
+            {
+                Results =
+                [
+                    new() { ControlId = "A", AssetKey = "installation", Outcome = CheckOutcome.Pass },
+                    new()
+                    {
+                        ControlId = "VC-SC-001", AssetKey = "Lib.A", Outcome = CheckOutcome.Fail,
+                        Evidence = new Dictionary<string, object> { ["advisory.severity"] = "Medium" },
+                    },
+                ],
+            };
+            ScoreCalculator.Apply(assessment, controls, profile);
+            return assessment;
+        }
+
+        // a Medium advisory costs Medium points (2), as its finding says: 10 of 12
+        Assert.Equal(83, Run(new Profile()).Score);
+        // the profile's override wins over the advisory: Low (1), 10 of 11
+        var low = new Profile { Overrides = [new ProfileOverride { ControlId = "VC-SC-001", Severity = "Low" }] };
+        Assert.Equal(91, Run(low).Score);
+        Assert.Equal(Severity.Low, ScoreCalculator.FailureSeverity(new CheckResult
+        {
+            ControlId = "VC-SC-001", Outcome = CheckOutcome.Fail, Evidence = new Dictionary<string, object> { ["advisory.severity"] = "Medium" },
+        }, controls[1], low));
+    }
+
+    [Fact]
     public void AdvisoryMatcher_FindsOnlyAffectedVersions()
     {
         var control = new Control { Id = "VC-SC-001", Check = new ControlCheck { Kind = "advisory" }, AppliesTo = new ControlScope { Asset = "package" } };

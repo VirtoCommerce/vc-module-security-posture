@@ -143,7 +143,10 @@ public class FindingService(
             RiskAcceptances = risks.Select(r => r.ToModel()).ToList(),
             // one entry per advisory, under the id people know; the stored rows are per affected range
             Advisories = advisories.Select(a => a.ToModel()).Select(a => { a.Id = Advisory.DisplayId(a.Id); return a; }).DistinctBy(a => a.Id).ToList(),
-            Points = control is null ? ScoreCalculator.Points(finding.Severity) : ScoreCalculator.Points(ScoreCalculator.EffectiveSeverity(control, profile)),
+            // an advisory finding weighs as its advisory, as the score counts it; any other as its control
+            Points = control is null || control.Severity == "from-advisory"
+                ? ScoreCalculator.Points(finding.Severity)
+                : ScoreCalculator.Points(ScoreCalculator.EffectiveSeverity(control, profile)),
             CanAutoFix = CanAutoFix(finding, control),
         };
     }

@@ -425,11 +425,8 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
 
     private static string Truncate(string title) => title is { Length: > MaxTitleLength } ? title[..MaxTitleLength] : title;
 
-    /// <summary>An advisory failure has the advisory's severity; any other failure has the control's.</summary>
     private static Severity GetFailureSeverity(CheckResult result, Control control, Profile profile) =>
-        result.Evidence.TryGetValue("advisory.severity", out var advSeverity) && Enum.TryParse<Severity>(advSeverity?.ToString(), true, out var parsed)
-            ? parsed
-            : ScoreCalculator.EffectiveSeverity(control, profile);
+        ScoreCalculator.FailureSeverity(result, control, profile);
 
     private void OpenFinding(FindingUpdate update, CheckResult result, Control control, string fingerprint, Severity severity)
     {
