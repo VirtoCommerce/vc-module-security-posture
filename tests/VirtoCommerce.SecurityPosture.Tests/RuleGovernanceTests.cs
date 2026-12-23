@@ -203,6 +203,12 @@ public class RuleGovernanceTests
     [InlineData(VirtoFeeds.PrivateSourceId, nameof(RuleSourceKind.Feed), "https://evil.example.com/", true, null, false)]
     [InlineData("acme-feed", nameof(RuleSourceKind.Feed), "https://feeds.example.com", false, "0d46adcfbc0050d1", false)]
     [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, null, true)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, "main", true)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, "v2026.12.18", true)]
+    // a commit id or a pull request ref: GitHub serves commits pushed to forks through the repository too
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, "6f1cf129bd7cea5e05cdf657dd9af19dccf53b4e", false)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, "6f1cf12", false)]
+    [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerce/security-posture-rules", false, "refs/pull/12/head", false)]
     [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "acme/VirtoCommerce", false, null, false)]
     [InlineData("s", nameof(RuleSourceKind.GitHubRepository), "VirtoCommerceFork/rules", false, null, false)]
     [InlineData("s", nameof(RuleSourceKind.LocalFolder), "VirtoCommerce/rules", false, null, false)]
@@ -232,11 +238,11 @@ internal sealed class GovernanceHarness : IDisposable
     public SecurityPostureDbContext Db { get; }
 
     public void AddSource(string id, RuleSourceKind kind, string createdBy, string modifiedBy = null, string location = null, bool autoActivate = false, int priority = 200,
-        string configuredBy = null)
+        string configuredBy = null, bool isSystem = false)
     {
         Db.RuleSources.Add(new RuleSourceEntity
         {
-            Id = id, Name = id, Kind = kind.ToString(), Location = location, Enabled = true, AutoActivate = autoActivate, Priority = priority,
+            Id = id, Name = id, Kind = kind.ToString(), Location = location, Enabled = true, AutoActivate = autoActivate, Priority = priority, IsSystem = isSystem,
             CreatedBy = createdBy, CreatedDate = DateTime.UtcNow, ModifiedBy = modifiedBy, ConfiguredBy = configuredBy,
         });
         Db.SaveChanges();

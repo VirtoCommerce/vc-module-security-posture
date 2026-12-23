@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +27,21 @@ public class SecurityGuardGate : IAsyncActionFilter
         return check.ExecuteAsync(context, endpoint, next);
     }
 
-    /// <summary>The guarded endpoint of an action and method, or null; computed once per pair.</summary>
-    public GuardEndpoint Match(ActionDescriptor action, string method) =>
-        _endpoints.GetOrAdd((action, method), static key => GuardEndpoints.Match(key.Method, key.Action.AttributeRouteInfo?.Template));
+    /// <summary>
+    /// The guarded endpoint of an action and method, or null; computed once per pair. Only the standard methods are
+    /// cached: an action without a verb attribute takes any method string, none of which is guarded.
+    /// </summary>
+    public GuardEndpoint Match(ActionDescriptor action, string method)
+    {
+        var canonical = HttpMethods.GetCanonicalizedValue(method ?? string.Empty);
+        if (!IsStandard(canonical))
+        {
+            return null;
+        }
+        return _endpoints.GetOrAdd((action, canonical), static key => GuardEndpoints.Match(key.Method, key.Action.AttributeRouteInfo?.Template));
+    }
+
+    private static bool IsStandard(string method) =>
+        HttpMethods.IsGet(method) || HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsDelete(method)
+        || HttpMethods.IsPatch(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
 }

@@ -91,6 +91,12 @@ public class RuleSourceService(
         var entity = source.Id is null ? null : await db.RuleSources.FirstOrDefaultAsync(x => x.Id == source.Id);
         if (entity is null)
         {
+            // the ids of the module's own sources mean something on start (the legacy one is moved to the public feed):
+            // a new source can't take one
+            if (IsReservedId(source.Id))
+            {
+                throw new InvalidOperationException($"The id {source.Id} is reserved for the module's own sources. Leave the id empty.");
+            }
             entity = new RuleSourceEntity { Id = source.Id ?? Guid.NewGuid().ToString("N"), CreatedBy = actor, CreatedDate = clock.UtcNow };
             db.RuleSources.Add(entity);
         }
@@ -112,6 +118,15 @@ public class RuleSourceService(
         await db.SaveChangesAsync();
         return ToModel(entity);
     }
+
+    /// <summary>Ids of the module's own sources, past and present, that no person-made source may take.</summary>
+    internal static bool IsReservedId(string id) =>
+        !string.IsNullOrEmpty(id)
+        && (id.StartsWith("virto-", StringComparison.OrdinalIgnoreCase)
+            || id.Equals(BuiltinSourceId, StringComparison.OrdinalIgnoreCase)
+            || id.Equals(CustomSourceId, StringComparison.OrdinalIgnoreCase)
+            || id.Equals(OsvSourceId, StringComparison.OrdinalIgnoreCase)
+            || id.Equals(KevSourceId, StringComparison.OrdinalIgnoreCase));
 
     private static void ValidateSource(RuleSource source)
     {
@@ -291,7 +306,8 @@ public class RuleSourceService(
     /// </summary>
     private async Task RetireLegacyAdvisoriesSourceAsync()
     {
-        var legacy = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == VirtoFeeds.LegacyAdvisoriesSourceId);
+        // only the row an earlier build made (a system source): a person-made row with that id is not Virto's
+        var legacy = await db.RuleSources.FirstOrDefaultAsync(x => x.Id == VirtoFeeds.LegacyAdvisoriesSourceId && x.IsSystem);
         if (legacy is null)
         {
             return;

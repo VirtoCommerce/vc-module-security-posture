@@ -20,15 +20,9 @@ public class SecurityGuardFilter(
     GuardContextBuilder builder,
     IGuardEnforcementSettings settings,
     GuardRateLimiter rateLimiter,
-    ILogger<SecurityGuardFilter> logger) : IAsyncActionFilter
+    ILogger<SecurityGuardFilter> logger)
 {
     public const string ApiKeyPrefix = "api:";
-
-    public Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
-    {
-        var endpoint = GuardEndpoints.Match(context.HttpContext.Request.Method, context.ActionDescriptor.AttributeRouteInfo?.Template);
-        return endpoint is null ? next() : ExecuteAsync(context, endpoint, next);
-    }
 
     /// <summary>Checks a guarded endpoint, then runs it or answers instead of it.</summary>
     public async Task ExecuteAsync(ActionExecutingContext context, GuardEndpoint endpoint, ActionExecutionDelegate next)

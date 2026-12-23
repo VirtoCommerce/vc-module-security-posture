@@ -1,8 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirtoCommerce.Platform.Core.Common;
@@ -67,9 +67,14 @@ public class SecurityPostureController(
     [Authorize(Permissions.Assess)]
     public async Task<ActionResult<Assessment>> RunAssessment()
     {
-        var assessment = await assessmentService.RunAsync(AssessmentTriggers.Manual, null, UserName);
-        assessment.Results = [];
-        return Ok(assessment);
+        try
+        {
+            var assessment = await assessmentService.RunAsync(AssessmentTriggers.Manual, null, UserName, HttpContext.RequestAborted);
+            assessment.Results = [];
+            return Ok(assessment);
+        }
+        // another assessment is running, or the lock store can't be reached
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpGet("assessments")]
@@ -338,13 +343,21 @@ public class SecurityPostureController(
     [Authorize(Permissions.Manage)]
     public async Task<ActionResult<RulePackVersion>> ActivatePack(string id)
     {
+        RulePackVersion result;
         try
         {
-            var result = await sourceService.ActivateAsync(id, UserName);
-            await assessmentService.RunAsync(AssessmentTriggers.RulePack, $"pack:{id}", UserName);
-            return Ok(result);
+            result = await sourceService.ActivateAsync(id, UserName);
         }
         catch (InvalidOperationException ex) { return Problem(ex); }
+        try
+        {
+            await assessmentService.RunAsync(AssessmentTriggers.RulePack, $"pack:{id}", UserName, HttpContext.RequestAborted);
+        }
+        catch (InvalidOperationException)
+        {
+            // the pack is active: the next scheduled assessment uses it
+        }
+        return Ok(result);
     }
 
     [HttpPost("packs/{id}/dismiss")]

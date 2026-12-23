@@ -283,7 +283,7 @@ public class GuardEnforcementTests
         var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
         var ran = false;
 
-        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+        await RunFilterAsync(filter, context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
 
         Assert.False(ran);
         var result = Assert.IsType<ContentResult>(context.Result);
@@ -311,7 +311,7 @@ public class GuardEnforcementTests
         var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
         var ran = false;
 
-        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+        await RunFilterAsync(filter, context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
 
         Assert.False(ran);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<ContentResult>(context.Result).StatusCode);
@@ -328,7 +328,7 @@ public class GuardEnforcementTests
         var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
         var ran = false;
 
-        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+        await RunFilterAsync(filter, context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
 
         Assert.True(ran);
         Assert.Null(context.Result);
@@ -357,7 +357,7 @@ public class GuardEnforcementTests
         var context = NewActionContext("POST", "api/platform/security/users/create", new() { ["newUser"] = new ApplicationUser { UserName = "bob", UserType = "Manager", Roles = [] } });
         var ran = false;
 
-        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+        await RunFilterAsync(filter, context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
 
         Assert.True(ran);
         Assert.Null(context.Result);
@@ -375,7 +375,7 @@ public class GuardEnforcementTests
         for (var i = 0; i < 3; i++)
         {
             last = NewActionContext("PUT", "api/platform/security/roles", new() { ["role"] = new Role { Name = $"r{i}", Permissions = [] } });
-            await filter.OnActionExecutionAsync(last, () => Task.FromResult<ActionExecutedContext>(null));
+            await RunFilterAsync(filter, last, () => Task.FromResult<ActionExecutedContext>(null));
         }
 
         var result = Assert.IsType<ContentResult>(last.Result);
@@ -395,7 +395,7 @@ public class GuardEnforcementTests
             ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Mode", Value = "Off" } },
         });
 
-        await filter.OnActionExecutionAsync(context, () => Task.FromResult<ActionExecutedContext>(null));
+        await RunFilterAsync(filter, context, () => Task.FromResult<ActionExecutedContext>(null));
 
         var result = Assert.IsType<ContentResult>(context.Result);
         Assert.Equal(StatusCodes.Status403Forbidden, result.StatusCode);
@@ -411,7 +411,7 @@ public class GuardEnforcementTests
         var context = NewActionContext("PUT", "api/platform/security/users", new() { ["user"] = new ApplicationUser { Id = "u1", UserName = "elena", UserType = "Manager", IsAdministrator = true } });
         var ran = false;
 
-        await filter.OnActionExecutionAsync(context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
+        await RunFilterAsync(filter, context, () => { ran = true; return Task.FromResult<ActionExecutedContext>(null); });
 
         Assert.True(ran);
         Assert.Empty(guard.Contexts);
@@ -424,7 +424,7 @@ public class GuardEnforcementTests
         {
             ["objectSettings"] = new[] { new ObjectSettingEntry { Name = "SecurityPosture.Guard.Mode", Value = "Observe" } },
         });
-        await offFilter.OnActionExecutionAsync(settings, () => Task.FromResult<ActionExecutedContext>(null));
+        await RunFilterAsync(offFilter, settings, () => Task.FromResult<ActionExecutedContext>(null));
         Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ContentResult>(settings.Result).StatusCode);
     }
 
@@ -502,6 +502,51 @@ public class GuardEnforcementTests
         Assert.True(int.Parse(http.Response.Headers["Retry-After"].ToString()) >= 1);
         // another user behind the same address (a storefront proxy) still signs in
         Assert.False(await SignInAsync("/connect/token", "bob", StatusCodes.Status200OK));
+    }
+
+    [Fact]
+    public async Task Middleware_LoginApi_CountsEveryAttemptPerUser_AndLeavesTheBodyReadable()
+    {
+        var guard = new FakeGuard();
+        var snapshot = new GuardEnforcementSnapshot { Mode = GuardMode.Protect, SignInPerMinute = 1 };
+        var limiter = new GuardRateLimiter(new FixedClock());
+        const string Body = "{\"userName\":\"Elena\",\"password\":\"secret\"}";
+
+        async Task<(bool Stopped, string Body)> LoginAsync(string userName)
+        {
+            var http = NewHttpContext(guard, NewLoader(), snapshot, limiter);
+            http.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.9");
+            SetBody(http, "/api/platform/security/login/", "application/json", Body.Replace("Elena", userName));
+            var stopped = await SecurityGuardMiddleware.TryStopAsync(http);
+            using var reader = new StreamReader(http.Request.Body);
+            return (stopped, await reader.ReadToEndAsync(TestContext.Current.CancellationToken));
+        }
+
+        var first = await LoginAsync("Elena");
+        var second = await LoginAsync("elena ");
+        var other = await LoginAsync("bob");
+
+        // the body is still there for MVC; the second attempt of the same account (another spelling) is stopped
+        Assert.Equal((false, Body), first);
+        Assert.True(second.Stopped);
+        Assert.False(other.Stopped);
+    }
+
+    [Theory]
+    [InlineData("admin", "ADMIN")]
+    [InlineData(" Elena ", "ELENA")]
+    [InlineData(null, "")]
+    public void SignInKeys_NormalizeUserNames_AsIdentityDoes(string userName, string expected) =>
+        Assert.Equal(expected, SecurityGuardMiddleware.NormalizeUserName(userName));
+
+    [Fact]
+    public void Gate_IgnoresNonStandardMethods_WithoutCachingThem()
+    {
+        var gate = new SecurityGuardGate();
+        var action = new ActionDescriptor { AttributeRouteInfo = new AttributeRouteInfo { Template = "api/platform/security/users" } };
+
+        Assert.Null(gate.Match(action, "FOO1"));
+        Assert.Equal(GuardOperations.UserChanging, gate.Match(action, "put")?.Operation);
     }
 
     [Fact]
@@ -598,6 +643,13 @@ public class GuardEnforcementTests
 
     private static async Task<GuardContext> BuildSingleAsync(FakeLoader loader, string method, string template, Dictionary<string, object> arguments) =>
         Assert.Single((await BuildAsync(loader, method, template, arguments)).Contexts);
+
+    /// <summary>What the gate does: a guarded endpoint goes through the check, anything else runs as it is.</summary>
+    private static Task RunFilterAsync(SecurityGuardFilter filter, ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        var endpoint = new SecurityGuardGate().Match(context.ActionDescriptor, context.HttpContext.Request.Method);
+        return endpoint is null ? next() : filter.ExecuteAsync(context, endpoint, next);
+    }
 
     private static (SecurityGuardFilter, FakeSettings) NewFilter(FakeGuard guard, FakeLoader loader, GuardEnforcementSnapshot snapshot = null)
     {

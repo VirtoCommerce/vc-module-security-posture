@@ -273,7 +273,7 @@ public class VirtoFeedTests
     public async Task OnStart_TheLegacyRepositorySource_IsReplacedByBothFeeds_Idempotently()
     {
         using var harness = new GovernanceHarness(configuration: Configuration(new() { [VirtoFeeds.PublicUrlConfigKey] = "https://mirror.example.com/public/" }));
-        harness.AddSource(VirtoFeeds.LegacyAdvisoriesSourceId, RuleSourceKind.GitHubRepository, createdBy: "Security Posture", location: "VirtoCommerce/vc-security-advisories");
+        harness.AddSource(VirtoFeeds.LegacyAdvisoriesSourceId, RuleSourceKind.GitHubRepository, createdBy: "Security Posture", location: "VirtoCommerce/vc-security-advisories", isSystem: true);
         harness.AddVersion("legacy-v1", VirtoFeeds.LegacyAdvisoriesSourceId, GovernanceHarness.Pack("vc-best-practices", "2099.1.1", "VC-IAM-001"), RulePackState.Active);
         harness.Db.Advisories.Add(new AdvisoryEntity { Id = "VCSA-2099-0001|VirtoCommerce.Platform.Core|0|3.1100.0", SourceId = VirtoFeeds.LegacyAdvisoriesSourceId, PackageName = "VirtoCommerce.Platform.Core" });
         await harness.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -292,6 +292,98 @@ public class VirtoFeedTests
         var version = await harness.Db.RulePackVersions.AsNoTracking().SingleAsync(x => x.Id == "legacy-v1", TestContext.Current.CancellationToken);
         Assert.Equal((VirtoFeeds.PublicSourceId, nameof(RulePackState.Active)), (version.SourceId, version.State));
         Assert.Empty(await harness.Db.Advisories.Where(x => x.SourceId == VirtoFeeds.LegacyAdvisoriesSourceId).ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task OnStart_APersonMadeSourceWithTheLegacyId_IsNotMovedToThePublicFeed()
+    {
+        using var harness = new GovernanceHarness();
+        harness.AddSource(VirtoFeeds.LegacyAdvisoriesSourceId, RuleSourceKind.LocalFolder, createdBy: "mallory", location: @"C:\packs");
+        harness.AddVersion("mallory-v1", VirtoFeeds.LegacyAdvisoriesSourceId, GovernanceHarness.Pack("vc-best-practices", "2099.1.1", "VC-IAM-001"), RulePackState.Staged);
+
+        await harness.NewService().EnsureBuiltinAsync();
+
+        // the versions stay with the person's source: moved to the public feed they would count as Virto's
+        var version = await harness.Db.RulePackVersions.AsNoTracking().SingleAsync(x => x.Id == "mallory-v1", TestContext.Current.CancellationToken);
+        Assert.Equal(VirtoFeeds.LegacyAdvisoriesSourceId, version.SourceId);
+        Assert.Contains(await harness.Db.RuleSources.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken), x => x.Id == VirtoFeeds.LegacyAdvisoriesSourceId);
+    }
+
+    [Theory]
+    [InlineData(VirtoFeeds.LegacyAdvisoriesSourceId)]
+    [InlineData("virto-anything")]
+    [InlineData(RuleSourceService.OsvSourceId)]
+    [InlineData(RuleSourceService.KevSourceId)]
+    public async Task ANewSource_CantTakeAReservedId(string id)
+    {
+        using var harness = new GovernanceHarness();
+        var source = new RuleSource { Id = id, Name = "Mine", Kind = RuleSourceKind.LocalFolder, Location = @"C:\packs" };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => harness.NewService().SaveSourceAsync(source, "mallory"));
+
+        Assert.Contains("reserved", error.Message);
+    }
+
+    [Fact]
+    public async Task TheSystemFeeds_AddressAndKey_CantBeChangedThroughTheApi()
+    {
+        using var harness = new GovernanceHarness(configuration: Configuration(new() { [VirtoFeeds.TrustedKeyConfigKey] = "0d46adcfbc0050d1" }));
+        await harness.NewService().EnsureBuiltinAsync();
+        var service = harness.NewService();
+        var sources = await service.GetSourcesAsync();
+        var publicFeed = sources.Single(x => x.Id == VirtoFeeds.PublicSourceId);
+        var privateFeed = sources.Single(x => x.Id == VirtoFeeds.PrivateSourceId);
+
+        publicFeed.Location = "https://evil.example.com/v1/";
+        publicFeed.Ref = "1122334455667788";
+        privateFeed.Location = "https://customer.blob.core.windows.net/cust-acme/";
+        privateFeed.Ref = "1122334455667788";
+        var savedPublic = await service.SaveSourceAsync(publicFeed, "mallory");
+        var savedPrivate = await service.SaveSourceAsync(privateFeed, "mallory");
+
+        Assert.Equal((VirtoFeeds.DefaultPublicUrl, "0d46adcfbc0050d1"), (savedPublic.Location, savedPublic.Ref));
+        // the private feed's address comes with the customer's SAS URL; its trusted key doesn't change
+        Assert.Equal(("https://customer.blob.core.windows.net/cust-acme/", "0d46adcfbc0050d1"), (savedPrivate.Location, savedPrivate.Ref));
+    }
+
+    [Fact]
+    public async Task OnStart_AnEditedPublicAddress_IsReset_AndTheKeyComesFromTheConfiguration()
+    {
+        using var harness = new GovernanceHarness();
+        AddVirtoFeed(harness, VirtoFeeds.PublicSourceId, "https://evil.example.com/v1/", enabled: true);
+        var row = await harness.Db.RuleSources.SingleAsync(x => x.Id == VirtoFeeds.PublicSourceId, TestContext.Current.CancellationToken);
+        row.Ref = "1122334455667788";
+        await harness.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await harness.NewService().EnsureBuiltinAsync();
+
+        var publicFeed = await harness.Db.RuleSources.AsNoTracking().SingleAsync(x => x.Id == VirtoFeeds.PublicSourceId, TestContext.Current.CancellationToken);
+        Assert.Equal((VirtoFeeds.DefaultPublicUrl, (string)null), (publicFeed.Location, publicFeed.Ref));
+    }
+
+    [Fact]
+    public async Task ARefresh_ReplacesTheSourcesAdvisories_InPlace_AndLeavesAnotherSourcesRow()
+    {
+        var feed = new FakeFeed(SignedFeed.Build(new() { ["advisories/VCSA-2099-0001.json"] = Advisory }));
+        using var harness = new GovernanceHarness(feed);
+        AddVirtoFeed(harness, VirtoFeeds.PrivateSourceId, BaseUrl, enabled: false);
+        var key = RuleSourceService.AdvisoryKey(new Advisory { Id = "VCSA-2099-0001", PackageName = "VirtoCommerce.Platform.Core", Introduced = "3.1000.0", Fixed = "3.1100.0" });
+        // the same advisory stored by another source, and an advisory the private feed no longer lists
+        harness.Db.Advisories.Add(new AdvisoryEntity { Id = key, SourceId = "osv", PackageName = "VirtoCommerce.Platform.Core", Summary = "old" });
+        harness.Db.Advisories.Add(new AdvisoryEntity { Id = "VCSA-2099-0002|VirtoCommerce.Cart|0|3.1", SourceId = VirtoFeeds.PrivateSourceId, PackageName = "VirtoCommerce.Cart" });
+        await harness.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var service = harness.NewService();
+        var source = (await service.GetSourcesAsync()).Single(x => x.Id == VirtoFeeds.PrivateSourceId);
+        source.Token = Sas;
+        await service.SaveSourceAsync(source, "alice");
+
+        var checkedSource = await service.CheckAsync(VirtoFeeds.PrivateSourceId, TestContext.Current.CancellationToken);
+
+        Assert.True(checkedSource.LastCheckSucceeded, checkedSource.LastStatus);
+        var rows = await harness.Db.Advisories.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        var shared = Assert.Single(rows);
+        // updated in place, still the other source's row; the advisory the feed dropped is gone
+        Assert.Equal((key, "osv", "Test advisory"), (shared.Id, shared.SourceId, shared.Summary));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -15,7 +16,7 @@ using VirtoCommerce.SecurityPosture.Data.Sources;
 namespace VirtoCommerce.SecurityPosture.Data.Services;
 
 /// <summary>Active controls of every active pack; cached in the platform cache until a pack changes.</summary>
-public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryCache platformMemoryCache, ILogger<ControlRegistry> logger) : IControlRegistry
+public partial class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryCache platformMemoryCache, ILogger<ControlRegistry> logger) : IControlRegistry
 {
     public const string VirtoControlPrefix = "VC-";
     private const string CacheKey = "SecurityPosture:ActiveControls";
@@ -25,10 +26,27 @@ public class ControlRegistry(IServiceScopeFactory scopeFactory, IPlatformMemoryC
     /// <see cref="IsTrustedVirtoFeed"/>), or a GitHub repository of the VirtoCommerce organization. A pack from any other
     /// source that reuses a VC- id is skipped, so a person who can add sources can't replace Virto's control or guard rule.
     /// </summary>
-    public static bool MayDefineVirtoControls(string id, string kind, string location, bool isSystem, string pinnedKey) =>
+    /// <param name="sourceRef">The source's Ref: a feed's pinned key, or a repository's branch or tag.</param>
+    public static bool MayDefineVirtoControls(string id, string kind, string location, bool isSystem, string sourceRef) =>
         kind == nameof(RuleSourceKind.Builtin)
-        || IsTrustedVirtoFeed(id, kind, isSystem, pinnedKey)
-        || (kind == nameof(RuleSourceKind.GitHubRepository) && location?.Trim().StartsWith("VirtoCommerce/", StringComparison.OrdinalIgnoreCase) == true);
+        || IsTrustedVirtoFeed(id, kind, isSystem, sourceRef)
+        || (kind == nameof(RuleSourceKind.GitHubRepository)
+            && location?.Trim().StartsWith("VirtoCommerce/", StringComparison.OrdinalIgnoreCase) == true
+            && IsBranchOrTag(sourceRef));
+
+    /// <summary>
+    /// A branch or tag of the repository (or none: the default branch). Not a commit id or a pull request ref: GitHub
+    /// serves those for commits pushed to forks too, so they would pass someone else's content off as Virto's.
+    /// </summary>
+    public static bool IsBranchOrTag(string reference)
+    {
+        var value = reference?.Trim();
+        return string.IsNullOrEmpty(value)
+            || (!CommitId().IsMatch(value) && !value.Contains("pull/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [GeneratedRegex("^[0-9a-fA-F]{7,40}$")]
+    private static partial Regex CommitId();
 
     /// <summary>
     /// A feed Virto runs, which no one can point elsewhere through the API: the system public feed (its address comes

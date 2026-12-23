@@ -1,17 +1,17 @@
+using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using System;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
-using ModelContextProtocol.Server;
 using ModelContextProtocol;
+using ModelContextProtocol.Server;
+using VirtoCommerce.MCP.Core;
 using VirtoCommerce.MCP.Core.Attributes;
 using VirtoCommerce.MCP.Core.Services;
-using VirtoCommerce.MCP.Core;
-using VirtoCommerce.Platform.Core.Security.SignInLog;
 using VirtoCommerce.Platform.Core;
+using VirtoCommerce.Platform.Core.Security.SignInLog;
 using VirtoCommerce.SecurityPosture.Core.Models;
 using VirtoCommerce.SecurityPosture.Core.Services;
 using VirtoCommerce.SecurityPosture.Data.Guard.Enforcement;
@@ -294,7 +294,15 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
     public async Task<object> RunAssessment()
     {
         await CountAsync("run_assessment");
-        var a = await assessmentService.RunAsync(AssessmentTriggers.Agent, null, UserName);
+        Assessment a;
+        try
+        {
+            a = await assessmentService.RunAsync(AssessmentTriggers.Agent, null, UserName);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new McpException(ex.Message);
+        }
         return new { assessment_id = a.Id, state = a.State.ToString(), a.Score, passed = a.Passed, failed = a.Failed, opened = a.OpenedFindings, resolved = a.ResolvedFindings, regressed = a.RegressedFindings, error = a.Error };
     }
 
@@ -434,13 +442,20 @@ public class SecurityPostureTools( // NOSONAR S107: primary constructor of an MC
         try
         {
             await sourceService.ActivateAsync(version_id, UserName);
-            await assessmentService.RunAsync(AssessmentTriggers.RulePack, $"pack:{version_id}", UserName);
-            return preview with { dry_run = false };
         }
         catch (InvalidOperationException ex)
         {
             throw new McpException(ex.Message);
         }
+        try
+        {
+            await assessmentService.RunAsync(AssessmentTriggers.RulePack, $"pack:{version_id}", UserName);
+        }
+        catch (InvalidOperationException)
+        {
+            // the pack is active: the next scheduled assessment uses it
+        }
+        return preview with { dry_run = false };
     }
 
     [McpServerTool(Name = "export_evidence_pack", ReadOnly = false, Destructive = false, Idempotent = true)]

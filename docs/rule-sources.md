@@ -166,7 +166,7 @@ Deleting a source removes its pack versions, **including the active ones**, and 
 
 The module works without internet access:
 
-1. **Rules.** The built-in pack needs nothing. For organization packs or newer Virto packs, use a `LocalFolder` source (a folder synced by your deployment) or a `Feed` source on an internal web server or folder. A mirrored feed keeps its signatures, so set `ref` to the trusted key id. Point `virto-public` and `virto-private` at the mirror with `SecurityPosture:Feeds:PublicUrl` and `PrivateUrl` (the public feed's address can't be edited through the API), or turn them off.
+1. **Rules.** The built-in pack needs nothing. For newer Virto packs, mirror Virto's feeds on an internal web server or folder (a mirrored feed keeps its signatures) and point `virto-public` and `virto-private` at the mirror with `SecurityPosture:Feeds:PublicUrl` and `PrivateUrl`, with `SecurityPosture:Feeds:TrustedKey` set: only these system feeds may bring `VC-` controls and activate them without review, and the public feed's address can't be edited through the API. For organization packs, use a `LocalFolder` source (a folder synced by your deployment) or a `Feed` source of your own; their `VC-` controls are skipped and new versions wait for a second person. Or turn the Virto feeds off.
 2. **Advisories.**
    * Put OSV JSON records in `<folder>/advisories/osv/` of a `LocalFolder` source; or include them in the feed.
    * Or point an `Osv` source at an internal OSV-compatible API.

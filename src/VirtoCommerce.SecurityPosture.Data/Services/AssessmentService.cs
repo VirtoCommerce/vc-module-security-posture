@@ -69,9 +69,27 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
     public async Task<Assessment> RunAsync(string trigger, string triggerKey, string userName, CancellationToken cancellationToken = default)
     {
         // cluster-wide with Redis, in-process without it; the next run waits for the current one
-        await using var handle = await distributedLock.AcquireAsync(RunLockResource, RunLockWait, cancellationToken);
-        return await RunInternalAsync(trigger, triggerKey, userName, cancellationToken);
+        IDistributedLockHandle handle;
+        try
+        {
+            handle = await distributedLock.AcquireAsync(RunLockResource, RunLockWait, cancellationToken);
+        }
+        catch (DistributedLockTimeoutException ex)
+        {
+            throw new InvalidOperationException(AlreadyRunning, ex);
+        }
+        catch (DistributedLockUnavailableException ex)
+        {
+            throw new InvalidOperationException(LockUnavailable, ex);
+        }
+        await using (handle)
+        {
+            return await RunInternalAsync(trigger, triggerKey, userName, cancellationToken);
+        }
     }
+
+    public const string AlreadyRunning = "Another assessment has been running for several minutes. Try again when it ends.";
+    public const string LockUnavailable = "The assessment couldn't start: the lock store (Redis) didn't answer. Try again later.";
 
     public const string NoActiveRules = "No rule is active yet, so nothing was checked. The scan runs again once the rule packs are loaded.";
 
