@@ -137,7 +137,7 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
 | GET | `status` | read | mode, permanent operators (`operators`), temporary operators (`activeAccess`), trusted clients, rules, pending requests, last 7 days (`wouldStopLastWeek`, `wouldStopBy` with `canBeOperator`); MCP tool `guard_status` returns the same |
-| PUT | `mode` | manage | raise at once / ask to leave Protect (`GuardModeRequest`) |
+| PUT | `mode` | manage | raise at once (200) / ask to leave Protect (`GuardModeRequest`): 202, `pendingModeRequest` and a `Location` header of the request |
 | POST | `access` | read (for yourself); manage or approve for others | make a temporary operator or ask to become one (`GuardAccessRequest`: `users`, `hours`, `reason`, `emergency`) |
 | POST | `access/{id}/revoke` | manage | end a temporary operator's rights early |
 | POST | `emergency` | manage | end every temporary operator, reject access requests, sign out backoffice users but the caller (`GuardEmergencyResult`) |

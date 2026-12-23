@@ -72,7 +72,14 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
         {
             return BadRequest(new { message = NoSecondPerson });
         }
-        try { return Ok(await guardService.SetModeAsync(request, UserName)); }
+        try
+        {
+            var status = await guardService.SetModeAsync(request, UserName);
+            // leaving Protect waits for another person: 202 with the request to follow, the mode itself is unchanged
+            return status.Mode != request.Mode && status.PendingModeRequest is { } waiting
+                ? Accepted($"/api/security-posture/guard/requests/{waiting.Id}", status)
+                : Ok(status);
+        }
         catch (InvalidOperationException ex) { return Problem(ex); }
     }
 
