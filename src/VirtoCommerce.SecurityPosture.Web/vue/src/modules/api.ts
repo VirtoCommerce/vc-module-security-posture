@@ -743,6 +743,7 @@ export const api = {
   /** revokes all access, rejects access requests and signs out every backoffice user but the caller */
   guardEmergencyStop: (comment?: string) => request<GuardEmergencyResult>("POST", "/guard/emergency", { comment }),
   guardEvents: (criteria: GuardEventSearch) => request<SearchResult<GuardEvent>>("POST", "/guard/events/search", criteria),
+  guardEvent: (id: string) => request<GuardEvent>("GET", `/guard/events/${id}`),
   guardRequests: (criteria: GuardRequestSearch = {}) => request<SearchResult<GuardRequest>>("POST", "/guard/requests/search", { take: 50, ...criteria }),
   guardRequest: (id: string) => request<GuardRequest>("GET", `/guard/requests/${id}`),
   approveGuardRequest: (id: string, comment?: string) => request<GuardRequest>("POST", `/guard/requests/${id}/approve`, { comment }),

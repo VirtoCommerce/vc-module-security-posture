@@ -37,6 +37,9 @@ public interface IGuardService
     Task<GuardEmergencyResult> EmergencyStopAsync(string actor, string comment);
 
     Task<GuardEventSearchResult> SearchEventsAsync(GuardEventSearchCriteria criteria);
+
+    /// <summary>One event for its details screen; null when there is none with this id.</summary>
+    Task<GuardEvent> GetEventAsync(string id);
     Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria);
     Task<GuardRequest> GetRequestAsync(string id);
 

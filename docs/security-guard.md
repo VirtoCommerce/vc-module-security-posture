@@ -52,7 +52,7 @@ Customer accounts created by the storefront (registration) are never guarded.
 **Admin Shell › Security › Security Guard**, from the top:
 
 1. **Mode**: Off, Observe or Protect. Switching opens a confirmation dialog; the dialog for Protect lists the people who would be blocked and can make them temporary operators.
-2. **Last 7 days**: blocked and recorded operations; each tile opens those events.
+2. **Last 7 days**: blocked and recorded operations; each tile opens those events. The log answers "an attack or our own team?": each row says the result (blocked, allowed, recorded), what happened and to what, who and on what grounds (permanent operator, access GR-0010, not an operator), the rule's risk and when. Repeats of one person, rule and target within 15 minutes are one row (`Blocked ×3`). Views: **All**, **Blocked**, **Allowed by exception**, **Recorded**. A wide blade shows a table, a narrow one a compact list. A row opens the event's details: the rule's reason, the change, where it came from, the repeats and the request behind it, with **Give access for a time** for a blocked person and **All events of** that person.
 3. **What needs you**: shown only when something needs a person, such as emergency access or a request waiting for you.
 4. **Operators**: permanent ones read-only, with a folded **How to change them** hint; temporary ones with **Revoke**; **Add a temporary operator**.
 5. **What Security Guard watches**: each rule labelled **Only operators** or **Only recorded** for Protect.
@@ -142,6 +142,7 @@ Rate-limited requests (Protect) return **429** with `Retry-After`.
 | POST | `access/{id}/revoke` | manage | end a temporary operator's rights early |
 | POST | `emergency` | manage | end every temporary operator, reject access requests, sign out backoffice users but the caller (`GuardEmergencyResult`) |
 | POST | `events/search` | read | audit trail (`GuardEventSearchCriteria` → `GuardEventSearchResult`) |
+| GET | `events/{id}` | read | one event, for its details (`GuardEvent`; 404 when there is none) |
 | POST | `requests/search` | read | requests (`GuardRequestSearchCriteria` → `GuardRequestSearchResult`) |
 | GET | `requests/{id}` | read | one request |
 | POST | `requests/{id}/approve` | approve | another person approves (`GuardDecisionRequest`) |

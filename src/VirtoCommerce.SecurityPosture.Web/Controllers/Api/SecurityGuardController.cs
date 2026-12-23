@@ -149,6 +149,14 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
         return Ok(await guardService.SearchEventsAsync(criteria));
     }
 
+    [HttpGet("events/{id}")]
+    [Authorize(Permissions.Read)]
+    public async Task<ActionResult<GuardEvent>> GetEvent(string id)
+    {
+        var guardEvent = await guardService.GetEventAsync(id);
+        return guardEvent is null ? NotFound() : Ok(guardEvent);
+    }
+
     [HttpPost("requests/search")]
     [Authorize(Permissions.Read)]
     public async Task<ActionResult<GuardRequestSearchResult>> SearchRequests([FromBody] GuardRequestSearchCriteria criteria)

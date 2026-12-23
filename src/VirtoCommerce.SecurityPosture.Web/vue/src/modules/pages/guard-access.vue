@@ -225,7 +225,8 @@ import { useRefreshOnReturn } from "../refresh-on-return";
 
 defineBlade({ url: "/security-guard-access", name: "SecurityPostureGuardAccess", permissions: ["security-posture:read"] });
 
-const { openBlade, callParent } = useBlade();
+/** users: the people to make temporary operators, such as the person a blocked event names */
+const { openBlade, callParent, options } = useBlade<{ users?: string[] }>();
 const { hasAccess } = usePermissions();
 const { user } = useUser();
 
@@ -240,7 +241,7 @@ const canGive = computed(() => hasAccess("security-posture:manage") || hasAccess
 const me = computed(() => user.value?.userName);
 const isPermanent = computed(() => !!status.value?.operators.some((o) => sameUser(o, me.value)));
 
-const users = ref<string[]>([]);
+const users = ref<string[]>([...(options.value?.users ?? [])]);
 const hasMe = computed(() => users.value.some((u) => sameUser(u, me.value)));
 const hours = ref<number>(GUARD_ACCESS_HOURS[0]);
 const reason = ref<string | number | Date | null | undefined>("");

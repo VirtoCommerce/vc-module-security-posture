@@ -759,6 +759,9 @@ public class GuardService(
         return new GuardEventSearchResult { TotalCount = total, Results = items.Select(x => x.ToModel()).ToList() };
     }
 
+    public async Task<GuardEvent> GetEventAsync(string id) =>
+        string.IsNullOrEmpty(id) ? null : (await db.GuardEvents.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id))?.ToModel();
+
     // the keyword is looked for in six columns; the conditions are written in pairs and joined with OR into one filter
     private static IQueryable<GuardEventEntity> WithKeyword(IQueryable<GuardEventEntity> query, string keyword)
     {

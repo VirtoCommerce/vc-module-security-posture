@@ -94,6 +94,7 @@ Base route `api/security-posture/guard`; see [Security Guard](security-guard.md)
 | `POST` | `/guard/access/{id}/revoke` | `manage` | End a temporary operator's rights (or withdraw an access request) early (`comment`) |
 | `POST` | `/guard/emergency` | `manage` | End every temporary operator, reject every access request and sign out every backoffice user but the caller (new security stamp); returns `{ accessRevoked, requestsRejected, signedOut }` |
 | `POST` | `/guard/events/search` | `read` | Audit trail by keyword, actions, operation, since; newest first, `take` up to 200 |
+| `GET` | `/guard/events/{id}` | `read` | One event, for its details; 404 when there is none |
 | `POST` | `/guard/requests/search` | `read` | Guard requests by states and requester; newest first, `take` up to 200 |
 | `GET` | `/guard/requests/{id}` | `read` | One guard request |
 | `POST` | `/guard/requests/{id}/approve` | `approve` | Approve (`comment`). Not by the requester, nor by the people the request makes temporary operators. An access request starts for its hours; a mode request applies the mode |

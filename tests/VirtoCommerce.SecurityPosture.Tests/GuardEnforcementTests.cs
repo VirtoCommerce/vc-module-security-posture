@@ -740,6 +740,7 @@ public class GuardEnforcementTests
         public Task<GuardEmergencyResult> EmergencyStopAsync(string actor, string comment) => throw new NotSupportedException();
         public Task<GuardRequest> WithdrawAsync(string requestId, string actor, string comment) => throw new NotSupportedException();
         public Task<GuardEventSearchResult> SearchEventsAsync(GuardEventSearchCriteria criteria) => throw new NotSupportedException();
+        public Task<GuardEvent> GetEventAsync(string id) => throw new NotSupportedException();
         public Task<GuardRequestSearchResult> SearchRequestsAsync(GuardRequestSearchCriteria criteria) => throw new NotSupportedException();
         public Task<GuardRequest> GetRequestAsync(string id) => throw new NotSupportedException();
         public Task<GuardRequest> ApproveAsync(string requestId, string approver, string comment) => throw new NotSupportedException();

@@ -684,7 +684,8 @@ useBladeWidgets([
   },
 ]);
 
-exposeToChildren({ reload: load });
+// an event's details opened by a link sit right under this screen: "All events of leo.park" opens the log on that person
+exposeToChildren({ reload: load, filterByActor: (actor: string) => openBlade({ name: "SecurityPostureGuardEvents", options: { keyword: actor } }) });
 
 const toolbar = computed<IBladeToolbar[]>(() => []);
 
@@ -1169,6 +1170,68 @@ useRefreshOnReturn(load);
 
     .sp-guard-events__what {
       overflow-wrap: normal;
+    }
+  }
+
+  // A narrow blade (beside the Guard screen): one compact row per event instead of a card of labelled values.
+  //   rule and change .................... when
+  //   [result] who · client · address
+  @container (max-width: 520px) {
+    &.sp-table--stack tr {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "what what when"
+        "badge who who";
+      column-gap: 8px;
+      row-gap: 4px;
+      align-items: center;
+      padding: 8px 0;
+    }
+
+    &.sp-table--stack td {
+      display: block;
+
+      &::before {
+        content: none;
+      }
+
+      &:nth-child(1) {
+        grid-area: badge;
+
+        .sp-guard-events__badge {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 2px 6px;
+        }
+      }
+
+      &:nth-child(2) {
+        grid-area: what;
+      }
+
+      &:nth-child(3) {
+        grid-area: who;
+      }
+
+      &:nth-child(4) {
+        grid-area: when;
+        font-size: 12px;
+        color: var(--fg-2, #737373);
+      }
+    }
+
+    // the third line (operation · rule id · mode) repeats the first two; the full table shows it
+    .sp-guard-events__what > .sp-note {
+      display: none;
+    }
+
+    .sp-guard-events__who .sp-guard-events__what {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 0 6px;
+      font-size: 12px;
+      color: var(--fg-2, #737373);
     }
   }
 }

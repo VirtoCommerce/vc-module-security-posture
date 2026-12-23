@@ -35,6 +35,11 @@ const ACTION_KEYS: Record<GuardAction, string> = {
 };
 
 /** An event's badge: "Blocked", "Waiting for access", "Recorded", "Allowed: access GR-0012". */
+/** The action alone, short enough for a badge: "Allowed", "Blocked", "Recorded". */
+export function actionLabel(action: GuardAction): string {
+  return t(ACTION_KEYS[action] ?? ACTION_KEYS.Notify);
+}
+
 export function eventLabel(event: Pick<GuardEvent, "action" | "reason">): string {
   if (event.action === "Allow" && event.reason) return t("SECURITY_POSTURE.GUARD.ACTION_ALLOW_REASON", { reason: reasonLabel(event.reason) });
   return t(ACTION_KEYS[event.action] ?? ACTION_KEYS.Notify);
@@ -129,4 +134,57 @@ export function durationLabel(hours: number) {
   if (hours === 24) return t("SECURITY_POSTURE.GUARD.DURATION_DAY");
   if (hours === 1) return t("SECURITY_POSTURE.GUARD.DURATION_HOUR");
   return t("SECURITY_POSTURE.GUARD.DURATION_HOURS", { hours });
+}
+
+// ---- Event rows of the log -----------------------------------------------------------------------------------------
+
+export const ACTION_ICONS: Record<GuardAction, string> = {
+  Block: "lucide-ban",
+  RequireApproval: "lucide-hourglass",
+  Notify: "lucide-eye",
+  Allow: "lucide-circle-check",
+};
+
+/** What happened, in the words of the rule; an event without a rule (a mode change, access given) says it in its summary. */
+export const eventTitle = (e: GuardEvent) => e.ruleTitle ?? e.summary ?? operationLabel(e.operation);
+
+/** What the change was made to; nothing when the title already is the summary. */
+export const eventTarget = (e: GuardEvent) => (e.ruleTitle || !e.summary ? (e.targetName ?? e.targetKey) : undefined);
+
+/** "Critical", "High": the rule's severity as the findings show it. */
+export const eventSeverity = (e: GuardEvent) => (e.severity ? e.severity.charAt(0).toUpperCase() + e.severity.slice(1).toLowerCase() : undefined);
+
+/** On what grounds: let through as a permanent operator or with access GR-0010, stopped as not an operator. */
+export function eventGrounds(e: GuardEvent): string | undefined {
+  if (e.action === "Allow") return e.reason ? reasonLabel(e.reason) : undefined;
+  if (e.action === "Block") return t("SECURITY_POSTURE.GUARD.GROUNDS_NOT_OPERATOR");
+  return undefined;
+}
+
+export interface EventRow {
+  event: GuardEvent;
+  /** the events of the row, newest first: one, or the repeats it stands for */
+  items: GuardEvent[];
+  count: number;
+}
+
+/** How close repeats are folded into one row: the same person, rule, target and result within this many minutes. */
+export const REPEAT_WINDOW_MINUTES = 15;
+
+/** Folds repeats that follow each other in the log (newest first) into one row: three blocked attempts are "Blocked ×3". */
+export function groupRepeats(events: GuardEvent[]): EventRow[] {
+  const rows: EventRow[] = [];
+  const key = (e: GuardEvent) => [e.action, e.actor ?? "", e.ruleId ?? e.operation, e.targetKey ?? ""].join("|");
+  for (const e of events) {
+    const last = rows[rows.length - 1];
+    const oldest = last?.items[last.items.length - 1];
+    const close = oldest && Date.parse(oldest.createdDate) - Date.parse(e.createdDate) <= REPEAT_WINDOW_MINUTES * 60_000;
+    if (last && close && e.ruleId && key(last.event) === key(e)) {
+      last.items.push(e);
+      last.count++;
+    } else {
+      rows.push({ event: e, items: [e], count: 1 });
+    }
+  }
+  return rows;
 }
