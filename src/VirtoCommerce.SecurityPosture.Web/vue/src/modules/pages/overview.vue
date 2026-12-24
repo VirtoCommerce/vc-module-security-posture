@@ -573,6 +573,15 @@ interface Stage {
 
 const showRoleHelp = ref(false);
 const showSetup = ref(false);
+/** the toolbar's Show setup / Hide setup once the setup is done */
+function toggleShowSetup() {
+  if (showSetup.value) {
+    showSetup.value = false;
+  } else {
+    void openSetup();
+  }
+}
+
 /** the setup opens at the top of the page: take the reader there */
 async function openSetup() {
   showSetup.value = true;
@@ -1187,7 +1196,7 @@ const toolbar = computed<IBladeToolbar[]>(() => [
           title: showSetup.value ? t("SECURITY_POSTURE.HOME.SETUP_HIDE") : t("SECURITY_POSTURE.HOME.SETUP_SHOW"),
           icon: "lucide-list-checks",
           separator: "left" as const,
-          clickHandler: () => (showSetup.value ? (showSetup.value = false) : void openSetup()),
+          clickHandler: toggleShowSetup,
         },
       ]
     : []),

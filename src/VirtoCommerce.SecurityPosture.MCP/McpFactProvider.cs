@@ -33,11 +33,11 @@ public class McpFactProvider(System.IServiceProvider services) : IFactProvider
 
         // a tool is switched off per scope: Agent activity switches the UCP tools off in the ucp scope, not in admin
         var disabledByScope = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var scope in scopes)
+        foreach (var name in scopes.Select(x => x.Name))
         {
-            disabledByScope[scope.Name] = availability is null
+            disabledByScope[name] = availability is null
                 ? new HashSet<string>()
-                : await availability.GetDisabledToolNamesAsync(new McpToolAvailabilityContext(scope.Name));
+                : await availability.GetDisabledToolNamesAsync(new McpToolAvailabilityContext(name));
         }
 
         return new Dictionary<string, object>

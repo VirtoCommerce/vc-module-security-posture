@@ -28,6 +28,16 @@ public class DataFactProvider(IConfiguration configuration) : IFactProvider
     /// Whether this platform version returns a mask instead of secret setting values (VCST-7333): Edge 3.1119.0 and
     /// later, and Stable 16 from its hotfix 3.1076.33.
     /// </summary>
-    public static bool MasksSecureSettings(int major, int minor, int patch) =>
-        major > 3 || (major == 3 && (minor >= 1119 || (minor == 1076 && patch >= 33)));
+    public static bool MasksSecureSettings(int major, int minor, int patch)
+    {
+        if (major != 3)
+        {
+            return major > 3;
+        }
+        return minor >= FirstMaskingEdgeMinor || (minor == Stable16Minor && patch >= FirstMaskingStable16Patch);
+    }
+
+    private const int FirstMaskingEdgeMinor = 1119;
+    private const int Stable16Minor = 1076;
+    private const int FirstMaskingStable16Patch = 33;
 }

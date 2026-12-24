@@ -139,7 +139,10 @@ public static class ScoreCalculator
     public static ScoreBreakdown Explain(IEnumerable<CheckResult> results, IList<Control> controls, Profile profile, ISet<string> acceptedOnlyControls)
     {
         var controlMap = controls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
-        int earned = 0, possible = 0, accepted = 0, acceptedChecks = 0;
+        var earned = 0;
+        var possible = 0;
+        var accepted = 0;
+        var acceptedChecks = 0;
         foreach (var group in results.GroupBy(r => r.ControlId, StringComparer.OrdinalIgnoreCase))
         {
             if (!controlMap.TryGetValue(group.Key, out var control) || Outcome(group.ToList(), control, profile) is not { } outcome)
