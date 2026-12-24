@@ -4,7 +4,7 @@
     <SonarQubeTestProject>false</SonarQubeTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="VirtoCommerce.Platform.Data" Version="3.1007.29" />
+    <PackageReference Include="VirtoCommerce.Platform.Data" Version="3.1113.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Core\VirtoCommerce.SecurityPosture.Core.csproj" />
