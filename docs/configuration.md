@@ -129,7 +129,7 @@ Read it with `GET /api/security-posture/profile` (`security-posture:read`) and s
 | `overrides[].controlId` | The control to change |
 | `overrides[].enabled` | `false` disables the control; its result is `Disabled` with the reason as detail |
 | `overrides[].severity` | `critical`, `high`, `medium` or `low`; used for the score and the severity of its findings |
-| `overrides[].parameters` | Values that replace the control's `parameters`, for example `{ "maxAgeDays": 180 }` for `VC-API-001` |
+| `overrides[].parameters` | Values that replace the control's `parameters`, for example `{ "maxAgeDays": 180 }` for `VC-API-003` |
 | `overrides[].reason` | Why; shown with a disabled control |
 | `slaDays` | Days to fix per severity. Defaults: `Critical` 7, `High` 30, `Medium` 90, `Low` 180. Use these capitalized keys. |
 
@@ -141,7 +141,7 @@ Example:
   "name": "VC Recommended",
   "overrides": [
     { "controlId": "VC-APP-010", "enabled": false, "reason": "Search window is limited by the hosting proxy" },
-    { "controlId": "VC-API-001", "severity": "high", "parameters": { "maxAgeDays": 180, "maxIdleDays": 30 } }
+    { "controlId": "VC-API-003", "severity": "high", "parameters": { "maxAgeDays": 180 } }
   ],
   "slaDays": { "Critical": 3, "High": 14, "Medium": 60, "Low": 180 }
 }

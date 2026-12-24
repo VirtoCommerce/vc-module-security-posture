@@ -291,7 +291,6 @@ public class ChangeFlowTests
         fake.Replace(none);
         await assessments.RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
         Assert.Equal(nameof(FindingState.Resolved), await StateOf("key-old"));
-        Assert.Equal(nameof(FindingState.Resolved), await StateOf("key-erp"));
     }
 
     [Fact]

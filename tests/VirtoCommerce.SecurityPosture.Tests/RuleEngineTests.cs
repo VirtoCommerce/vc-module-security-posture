@@ -84,10 +84,15 @@ public class RuleEngineTests
         Outcome("VC-SES-001", CheckOutcome.Fail);
         Outcome("VC-AUD-001", CheckOutcome.Fail);
 
-        var keys = evaluator.Evaluate(controls["VC-API-001"], facts, null).ToDictionary(r => r.AssetKey, r => r.Outcome);
-        Assert.Equal(CheckOutcome.Fail, keys["key-erp"]);
-        Assert.Equal(CheckOutcome.Pass, keys["key-pim"]);
-        Assert.Equal(CheckOutcome.Fail, keys["key-old"]);
+        // unused keys are turned off (VC-API-001), old keys in use are replaced (VC-API-003): each key fails one at most
+        var unused = evaluator.Evaluate(controls["VC-API-001"], facts, null).ToDictionary(r => r.AssetKey, r => r.Outcome);
+        Assert.Equal(CheckOutcome.Pass, unused["key-erp"]);
+        Assert.Equal(CheckOutcome.Pass, unused["key-pim"]);
+        Assert.Equal(CheckOutcome.Fail, unused["key-old"]);
+        var old = evaluator.Evaluate(controls["VC-API-003"], facts, null).ToDictionary(r => r.AssetKey, r => r.Outcome);
+        Assert.Equal(CheckOutcome.Fail, old["key-erp"]);
+        Assert.Equal(CheckOutcome.Pass, old["key-pim"]);
+        Assert.Equal(CheckOutcome.Pass, old["key-old"]);
 
         void Outcome(string id, CheckOutcome expected) =>
             Assert.All(evaluator.Evaluate(controls[id], facts, null), r => Assert.Equal(expected, r.Outcome));

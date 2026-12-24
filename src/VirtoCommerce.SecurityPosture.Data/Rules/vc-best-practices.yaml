@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.23
+  version: 2026.12.24
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -352,23 +352,42 @@ controls:
 
   # API and integrations
   - id: VC-API-001
-    title: "Every API key is recent and in use"
-    problem: "API key \"{asset}\" is old or unused"
-    description: "Old or unused API keys are often copied into scripts and tickets. Replacing old keys and turning off unused ones limits the damage if a key leaks."
+    title: "Every API key is in use"
+    problem: "API key \"{asset}\" isn't used"
+    description: "Unused API keys are often left in scripts and tickets. Nobody notices when such a key leaks; turning it off limits the damage. A key in use that is too old is VC-API-003: it is replaced, not turned off."
     category: ApiIntegrations
     severity: medium
     impact: none
     frameworks:
       - { framework: pci-dss-4.0.1, ref: "8.6.3" }
     appliesTo: { asset: apiKey }
-    parameters: { maxAgeDays: 365, maxIdleDays: 90 }
+    parameters: { maxIdleDays: 90 }
     check:
       facts: [apiKeys]
-      cel: item.ageDays <= params.maxAgeDays && item.daysSinceLastUse <= params.maxIdleDays
+      cel: item.daysSinceLastUse <= params.maxIdleDays
     remediation:
       kind: automatic
       action: { type: deactivateApiKey }
-      risk: An integration that still uses the key stops working.
+      risk: An integration that still uses the key now and then stops working.
+
+  - id: VC-API-003
+    title: "API keys in use are replaced every year"
+    problem: "API key \"{asset}\" is in use but older than a year"
+    description: "A key that works for years has been copied into more places than anyone remembers. Replacing it limits how long a leaked copy works. Turning it off would stop the integration that uses it, so it is replaced: a new key first, the old one off after."
+    category: ApiIntegrations
+    severity: medium
+    impact: none
+    frameworks:
+      - { framework: pci-dss-4.0.1, ref: "8.6.3" }
+    appliesTo: { asset: apiKey }
+    # maxIdleDays is the same as in VC-API-001: an unused key is turned off there, not replaced here
+    parameters: { maxAgeDays: 365, maxIdleDays: 90 }
+    check:
+      facts: [apiKeys]
+      cel: item.ageDays <= params.maxAgeDays || item.daysSinceLastUse > params.maxIdleDays
+    remediation:
+      kind: guided
+      guidance: "Replace the key without stopping the integration: in Security › Users, open the key's user and add a new API key (it is shown once, copy it), put it into the integration, check in the sign-in log that the integration signs in with the new key, then turn the old key off."
 
   - id: VC-API-002
     title: No OAuth application gets Administrator rights through client_credentials
