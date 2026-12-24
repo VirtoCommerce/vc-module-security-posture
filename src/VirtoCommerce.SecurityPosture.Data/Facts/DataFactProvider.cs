@@ -30,13 +30,14 @@ public class DataFactProvider(IConfiguration configuration) : IFactProvider
     /// </summary>
     public static bool MasksSecureSettings(int major, int minor, int patch)
     {
-        if (major != 3)
+        if (major != PlatformMajor)
         {
-            return major > 3;
+            return major > PlatformMajor;
         }
         return minor >= FirstMaskingEdgeMinor || (minor == Stable16Minor && patch >= FirstMaskingStable16Patch);
     }
 
+    private const int PlatformMajor = 3;
     private const int FirstMaskingEdgeMinor = 1119;
     private const int Stable16Minor = 1076;
     private const int FirstMaskingStable16Patch = 33;

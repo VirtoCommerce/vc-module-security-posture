@@ -71,26 +71,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddHttpClient();
         serviceCollection.AddSingleton<ISecurityPostureClock, SystemClock>();
 
-        // Facts: read only, collected by this module itself.
-        serviceCollection.AddTransient<IFactProvider, InstallationFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, PlatformReleaseFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, ConfigurationFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, IdentityFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, SessionFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, SettingsFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, ModuleFactProvider>();
-        serviceCollection.AddTransient<PackageFactProvider>();
-        serviceCollection.AddTransient<IFactProvider>(sp => sp.GetRequiredService<PackageFactProvider>());
-        serviceCollection.AddTransient<IFactProvider, ApiKeyFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, SignInFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, EndpointFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, OAuthFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, OAuthAppFactProvider>();
-        serviceCollection.AddTransient<IFactProvider, DataFactProvider>();
-        if (ModuleService.IsInstalled(StoreModuleId))
-        {
-            serviceCollection.AddTransient<IFactProvider, StoreFactProvider>();
-        }
+        AddFactProviders(serviceCollection);
 
         serviceCollection.AddSingleton<IEmulatorService, EmulatorService>();
         serviceCollection.AddSingleton<IRuleEvaluator, CelRuleEvaluator>();
@@ -109,15 +90,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<ISetupStatusService, SetupStatusService>();
         serviceCollection.AddSingleton<PostureChangeHandler>();
 
-        // Security emails: built here, sent through the Notifications module when it is installed (a no-op without it).
-        serviceCollection.AddSingleton<INotificationPeopleDirectory, NotificationPeopleDirectory>();
-        serviceCollection.AddTransient<INotificationRecipientService, NotificationRecipientService>();
-        serviceCollection.AddTransient<SecurityMailQueries>();
-        serviceCollection.AddTransient<SecurityMailEnvironment>();
-        serviceCollection.AddTransient<ISecurityNotifier, SecurityNotifier>();
-        serviceCollection.AddTransient<ISecurityMailer, NullSecurityMailer>();
-        serviceCollection.AddSingleton<SecurityNotificationHandler>();
-        serviceCollection.AddSingleton<NotificationPeopleCacheInvalidator>();
+        AddSecurityEmails(serviceCollection);
 
         // Security Guard: rules, decisions and approvals (enforcement is wired separately).
         serviceCollection.AddSingleton<GuardRuleEvaluator>();
@@ -127,25 +100,7 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         // enforcement: the API filter, the sign-in/impersonation middleware, rate limits, the after-the-fact detector
         serviceCollection.AddSecurityGuardEnforcement();
 
-        serviceCollection.AddRecurringJob<ScheduledAssessmentJob, ScheduledAssessmentPayload>(schedule => schedule
-            .WithId("SecurityPosture.ScheduledAssessment")
-            .FromSettings(ModuleConstants.Settings.General.ScheduledAssessment, ModuleConstants.Settings.General.ScheduledAssessmentCron));
-        serviceCollection.AddRecurringJob<ChangeWatchJob, ChangeWatchPayload>(schedule => schedule
-            .WithId("SecurityPosture.ChangeWatch")
-            .WithCron("* * * * *")); // SecurityPosture.ChangeWatch.Minutes sets the real interval
-        serviceCollection.AddRecurringJob<FeedCheckJob, FeedCheckPayload>(schedule => schedule
-            .WithId("SecurityPosture.FeedCheck")
-            .FromSettings(ModuleConstants.Settings.Rules.FeedCheckEnabled, ModuleConstants.Settings.Rules.FeedCheckCron));
-        serviceCollection.AddRecurringJob<MaintenanceJob, MaintenancePayload>(schedule => schedule
-            .WithId("SecurityPosture.Maintenance")
-            .WithCron("30 2 * * *"));
-
-        serviceCollection.AddRecurringJob<DailyDigestJob, DailyDigestPayload>(schedule => schedule
-            .WithId("SecurityPosture.DailyDigest")
-            .FromSettings(ModuleConstants.Settings.Notifications.Enabled, ModuleConstants.Settings.Notifications.DailyDigestCron));
-        serviceCollection.AddRecurringJob<WeeklyDigestJob, WeeklyDigestPayload>(schedule => schedule
-            .WithId("SecurityPosture.WeeklyDigest")
-            .FromSettings(ModuleConstants.Settings.Notifications.Enabled, ModuleConstants.Settings.Notifications.WeeklyDigestCron));
+        AddRecurringJobs(serviceCollection);
 
         if (ModuleService.IsInstalled(McpModuleId))
         {
@@ -168,6 +123,67 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RegisterNotificationTemplates(IServiceProvider serviceProvider, string moduleFolder) =>
         Notifications.NotificationsRegistration.RegisterTemplates(serviceProvider, moduleFolder);
+
+    /// <summary>Facts: read only, collected by this module itself.</summary>
+    private void AddFactProviders(IServiceCollection serviceCollection)
+    {
+        serviceCollection.AddTransient<IFactProvider, InstallationFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, PlatformReleaseFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, ConfigurationFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, IdentityFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, SessionFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, SettingsFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, ModuleFactProvider>();
+        serviceCollection.AddTransient<PackageFactProvider>();
+        serviceCollection.AddTransient<IFactProvider>(sp => sp.GetRequiredService<PackageFactProvider>());
+        serviceCollection.AddTransient<IFactProvider, ApiKeyFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, SignInFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, EndpointFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, OAuthFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, OAuthAppFactProvider>();
+        serviceCollection.AddTransient<IFactProvider, DataFactProvider>();
+        if (ModuleService.IsInstalled(StoreModuleId))
+        {
+            serviceCollection.AddTransient<IFactProvider, StoreFactProvider>();
+        }
+    }
+
+    /// <summary>Security emails: built here, sent through the Notifications module when it is installed (a no-op without it).</summary>
+    private static void AddSecurityEmails(IServiceCollection serviceCollection)
+    {
+        serviceCollection.AddSingleton<INotificationPeopleDirectory, NotificationPeopleDirectory>();
+        serviceCollection.AddTransient<INotificationRecipientService, NotificationRecipientService>();
+        serviceCollection.AddTransient<SecurityMailQueries>();
+        serviceCollection.AddTransient<SecurityMailEnvironment>();
+        serviceCollection.AddTransient<ISecurityNotifier, SecurityNotifier>();
+        serviceCollection.AddTransient<ISecurityMailer, NullSecurityMailer>();
+        serviceCollection.AddSingleton<SecurityNotificationHandler>();
+        serviceCollection.AddSingleton<NotificationPeopleCacheInvalidator>();
+    }
+
+    /// <summary>The scheduled assessment, the change watch, the feed check, maintenance and the email digests.</summary>
+    private static void AddRecurringJobs(IServiceCollection serviceCollection)
+    {
+        serviceCollection.AddRecurringJob<ScheduledAssessmentJob, ScheduledAssessmentPayload>(schedule => schedule
+            .WithId("SecurityPosture.ScheduledAssessment")
+            .FromSettings(ModuleConstants.Settings.General.ScheduledAssessment, ModuleConstants.Settings.General.ScheduledAssessmentCron));
+        serviceCollection.AddRecurringJob<ChangeWatchJob, ChangeWatchPayload>(schedule => schedule
+            .WithId("SecurityPosture.ChangeWatch")
+            .WithCron("* * * * *")); // SecurityPosture.ChangeWatch.Minutes sets the real interval
+        serviceCollection.AddRecurringJob<FeedCheckJob, FeedCheckPayload>(schedule => schedule
+            .WithId("SecurityPosture.FeedCheck")
+            .FromSettings(ModuleConstants.Settings.Rules.FeedCheckEnabled, ModuleConstants.Settings.Rules.FeedCheckCron));
+        serviceCollection.AddRecurringJob<MaintenanceJob, MaintenancePayload>(schedule => schedule
+            .WithId("SecurityPosture.Maintenance")
+            .WithCron("30 2 * * *"));
+
+        serviceCollection.AddRecurringJob<DailyDigestJob, DailyDigestPayload>(schedule => schedule
+            .WithId("SecurityPosture.DailyDigest")
+            .FromSettings(ModuleConstants.Settings.Notifications.Enabled, ModuleConstants.Settings.Notifications.DailyDigestCron));
+        serviceCollection.AddRecurringJob<WeeklyDigestJob, WeeklyDigestPayload>(schedule => schedule
+            .WithId("SecurityPosture.WeeklyDigest")
+            .FromSettings(ModuleConstants.Settings.Notifications.Enabled, ModuleConstants.Settings.Notifications.WeeklyDigestCron));
+    }
 
     public void PostInitialize(IApplicationBuilder appBuilder)
     {
