@@ -60,7 +60,7 @@ Every installation has two system `Feed` sources. They can be turned off and edi
 
 | Source | Id | Gives | Address | Token |
 |---|---|---|---|---|
-| **Virto Commerce rules (public)** | `virto-public` | Virto's rule packs (`vc-best-practices`, `vc-guard`), newer than the ones built into the module | `SecurityPosture:Feeds:PublicUrl`, default `https://rules.virtocommerce.org/v1/` | none |
+| **Virto Commerce rules (public)** | `virto-public` | Virto's rule packs (`vc-best-practices`, `vc-guard`), newer than the ones built into the module | `SecurityPosture:Feeds:PublicUrl`, default `https://vcsecurityfeeds.z13.web.core.windows.net/v1/` | none |
 | **Virto Commerce security advisories (customers)** | `virto-private` | Virto security advisories (VCSA): which platform and module release fixes a vulnerability on each release line, and customer-only packs | no default: the customer's SAS URL carries it (each customer has a container of their own), or `SecurityPosture:Feeds:PrivateUrl` | the customer's SAS URL |
 
 The private feed is off and shows **Needs a token** until a token is there; with a token that is only a query string and no `PrivateUrl`, it shows that it needs the address and reads nothing. The SAS URL is a secret; it is never kept in plain text, in platform settings or in a response of the API.
@@ -84,7 +84,7 @@ az webapp config appsettings set -g <rg> -n <app> --settings \
 
 Without a token the private feed is never requested. When the token expires or is revoked, the check fails with "The feed refused the token (403 Forbidden)"; ask Virto Commerce for a new one.
 
-Both feeds are signed with Virto's key. `SecurityPosture:Feeds:TrustedKey` (the key id or fingerprint) is written into the `ref` of both sources on start; see [Configuration](configuration.md#configuration-keys). New pack versions from the public feed are staged for review like any other source unless `autoActivate` is turned on.
+Both feeds are signed with Virto's key, whose fingerprint is built into the module (`VirtoFeeds.DefaultTrustedKey`, key id `07d96f61b43f875a`) and written into the `ref` of both sources on start; `SecurityPosture:Feeds:TrustedKey` replaces it for a mirror signed with another key; see [Configuration](configuration.md#configuration-keys). New pack versions from the public feed are staged for review like any other source unless `autoActivate` is turned on.
 
 Earlier builds had a `GitHubRepository` system source `virto-advisories` that read `VirtoCommerce/vc-security-advisories` on GitHub. That repository is private now: on start the module removes that source, moves its pack versions to `virto-public` (an active version stays active) and drops its advisories (the private feed brings them back).
 

@@ -4,7 +4,7 @@ Installations get Virto's rules and advisories from two signed feeds in Azure Bl
 
 | Feed | System source | Who reads it | What it carries | Built from |
 |---|---|---|---|---|
-| Public | `virto-public` "Virto Commerce rules (public)" | Everyone, anonymously, on `https://rules.virtocommerce.org/v1/` | `vc-best-practices.yaml`, `vc-guard.yaml` | this folder: `rules/packs/` |
+| Public | `virto-public` "Virto Commerce rules (public)" | Everyone, anonymously, on `https://vcsecurityfeeds.z13.web.core.windows.net/v1/` | `vc-best-practices.yaml`, `vc-guard.yaml` | this folder: `rules/packs/` |
 | Private | `virto-private` "Virto Commerce security advisories (customers)" | Customers, each with the SAS URL of their own container | every Virto security advisory (VCSA, OSV format), customer-only packs | `VirtoCommerce/vc-security-advisories`: `advisories/osv/`, `packs/` |
 
 OSV.dev and CISA KEV stay third-party sources read directly.
@@ -28,11 +28,11 @@ In `VirtoCommerce/vc-security-advisories`: **Register advisory** (or `/register-
 
 ## Signing and trust
 
-Both feeds are signed with one ECDSA P-256 key (`FEED_SIGNING_KEY` in `vc-security-advisories`). `tools/build-feed.mjs` prints its key id and fingerprint; installations pin it with `SecurityPosture:Feeds:TrustedKey`, and the module's default (`VirtoFeeds.DefaultTrustedKey`) is set to it once the production key exists. The public key itself is in every feed's `root.json`; the module checks that it is the key the trusted id names.
+Both feeds are signed with one ECDSA P-256 key (`FEED_SIGNING_KEY` in `vc-security-advisories`). `tools/build-feed.mjs` prints its key id and fingerprint; installations pin it with `SecurityPosture:Feeds:TrustedKey`, and the module's default (`VirtoFeeds.DefaultTrustedKey`) is the production key's fingerprint (key id `07d96f61b43f875a`, generated 2026-12-24). A new key needs a module release: until installations update, they refuse feeds signed with it. The public key itself is in every feed's `root.json`; the module checks that it is the key the trusted id names.
 
 ## Hosting
 
-Azure Blob Storage: the public feed in the static website container (`$web/v1/`) behind Azure Front Door on `https://rules.virtocommerce.org/v1/`, the private feed in a container per customer (`cust-<code>`, no anonymous access), read with that customer's SAS URL. Step-by-step setup, SAS issue and revocation, and the verification checklist: `docs/azure-blob-setup.md` in `vc-security-advisories`.
+Azure Blob Storage: the public feed in the static website container (`$web/v1/`), served on `https://vcsecurityfeeds.z13.web.core.windows.net/v1/`, the private feed in a container per customer (`cust-<code>`, no anonymous access), read with that customer's SAS URL. Step-by-step setup, SAS issue and revocation, and the verification checklist: `docs/azure-blob-setup.md` in `vc-security-advisories`.
 
 ## Your own packs
 

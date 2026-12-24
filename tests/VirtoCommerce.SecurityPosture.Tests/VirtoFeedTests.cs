@@ -358,7 +358,7 @@ public class VirtoFeedTests
         await harness.NewService().EnsureBuiltinAsync();
 
         var publicFeed = await harness.Db.RuleSources.AsNoTracking().SingleAsync(x => x.Id == VirtoFeeds.PublicSourceId, TestContext.Current.CancellationToken);
-        Assert.Equal((VirtoFeeds.DefaultPublicUrl, (string)null), (publicFeed.Location, publicFeed.Ref));
+        Assert.Equal((VirtoFeeds.DefaultPublicUrl, VirtoFeeds.DefaultTrustedKey), (publicFeed.Location, publicFeed.Ref));
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public class VirtoFeedTests
         await harness.NewService().EnsureBuiltinAsync();
 
         var sources = await harness.Db.RuleSources.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("https://rules.virtocommerce.org/v1/", sources.Single(x => x.Id == VirtoFeeds.PublicSourceId).Location);
+        Assert.Equal("https://vcsecurityfeeds.z13.web.core.windows.net/v1/", sources.Single(x => x.Id == VirtoFeeds.PublicSourceId).Location);
         var privateFeed = sources.Single(x => x.Id == VirtoFeeds.PrivateSourceId);
         Assert.Null(privateFeed.Location);
         Assert.False(privateFeed.Enabled);
@@ -420,7 +420,12 @@ public class VirtoFeedTests
     public async Task ThePrivateFeed_WithAConfiguredSasUrl_AndNoAddress_IsReadFromTheSasUrl()
     {
         var feed = new FakeFeed(SignedFeed.Build(new() { ["advisories/VCSA-2099-0001.json"] = Advisory }));
-        using var harness = new GovernanceHarness(feed, Configuration(new() { [VirtoFeeds.PrivateSasTokenConfigKey] = $"{BaseUrl}/?{Sas}" }));
+        // signed with a throwaway key, so it is trusted the way a mirror is: through the configuration
+        using var harness = new GovernanceHarness(feed, Configuration(new()
+        {
+            [VirtoFeeds.PrivateSasTokenConfigKey] = $"{BaseUrl}/?{Sas}",
+            [VirtoFeeds.TrustedKeyConfigKey] = SignedFeed.LastFingerprint,
+        }));
         await harness.NewService().EnsureBuiltinAsync();
 
         var checkedSource = await harness.NewService().CheckAsync(VirtoFeeds.PrivateSourceId, TestContext.Current.CancellationToken);
@@ -430,6 +435,23 @@ public class VirtoFeedTests
         Assert.Null(checkedSource.Location);
         Assert.All(feed.Requested.Where(x => x.Contains("sig=", StringComparison.Ordinal)), url => Assert.StartsWith(BaseUrl + "/", url));
         Assert.Contains(feed.Requested, url => url == $"{BaseUrl}/root.json?{Sas}");
+    }
+
+    [Fact]
+    public async Task WithoutConfiguration_BothFeedsTrustVirtosKey_AndAFeedSignedWithAnotherKeyIsRefused()
+    {
+        var feed = new FakeFeed(SignedFeed.Build(new() { ["advisories/VCSA-2099-0001.json"] = Advisory }));
+        using var harness = new GovernanceHarness(feed, Configuration(new() { [VirtoFeeds.PrivateSasTokenConfigKey] = $"{BaseUrl}/?{Sas}" }));
+        await harness.NewService().EnsureBuiltinAsync();
+
+        var checkedSource = await harness.NewService().CheckAsync(VirtoFeeds.PrivateSourceId, TestContext.Current.CancellationToken);
+
+        var refs = await harness.Db.RuleSources.AsNoTracking().Where(x => x.Id == VirtoFeeds.PublicSourceId || x.Id == VirtoFeeds.PrivateSourceId)
+            .Select(x => x.Ref).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.All(refs, x => Assert.Equal(VirtoFeeds.DefaultTrustedKey, x));
+        Assert.False(checkedSource.LastCheckSucceeded);
+        Assert.Contains("not the trusted key", checkedSource.LastStatus);
+        Assert.Empty(await harness.Db.Advisories.AsNoTracking().Where(x => x.SourceId == VirtoFeeds.PrivateSourceId).ToListAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]

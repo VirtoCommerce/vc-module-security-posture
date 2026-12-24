@@ -1,5 +1,5 @@
 {
-  "$comment": "Rule sources of one installation. Virto's feeds are hosted in Azure Blob Storage: the public one behind Azure Front Door on rules.virtocommerce.org, the private one in a container per customer, whose address comes with the customer's SAS URL; the examples below them point to local files of this folder.",
+  "$comment": "Rule sources of one installation. Virto's feeds are hosted in Azure Blob Storage: the public one on the storage account's static website, the private one in a container per customer, whose address comes with the customer's SAS URL; the examples below them point to local files of this folder.",
   "sources": [
     {
       "id": "builtin",
@@ -12,7 +12,7 @@
     {
       "id": "virto-public",
       "kind": "feed",
-      "location": "https://rules.virtocommerce.org/v1/",
+      "location": "https://vcsecurityfeeds.z13.web.core.windows.net/v1/",
       "config": "SecurityPosture:Feeds:PublicUrl",
       "trust": { "keyId": "SecurityPosture:Feeds:TrustedKey" },
       "schedule": "PT1H",

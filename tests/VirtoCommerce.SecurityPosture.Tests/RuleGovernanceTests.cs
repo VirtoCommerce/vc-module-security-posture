@@ -198,7 +198,7 @@ public class RuleGovernanceTests
 
     [Theory]
     [InlineData("builtin", nameof(RuleSourceKind.Builtin), null, false, null, true)]
-    [InlineData(VirtoFeeds.PublicSourceId, nameof(RuleSourceKind.Feed), "https://rules.virtocommerce.org/v1/", true, null, true)]
+    [InlineData(VirtoFeeds.PublicSourceId, nameof(RuleSourceKind.Feed), "https://vcsecurityfeeds.z13.web.core.windows.net/v1/", true, null, true)]
     [InlineData(VirtoFeeds.PrivateSourceId, nameof(RuleSourceKind.Feed), "https://x.blob.core.windows.net/cust-acme/", true, "0d46adcfbc0050d1", true)]
     [InlineData(VirtoFeeds.PrivateSourceId, nameof(RuleSourceKind.Feed), "https://evil.example.com/", true, null, false)]
     [InlineData("acme-feed", nameof(RuleSourceKind.Feed), "https://feeds.example.com", false, "0d46adcfbc0050d1", false)]

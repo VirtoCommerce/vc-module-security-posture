@@ -5,7 +5,7 @@ namespace VirtoCommerce.SecurityPosture.Data.Sources;
 
 /// <summary>
 /// Virto's two signed feeds, published from the private repository VirtoCommerce/vc-security-advisories to Azure Blob
-/// Storage: the public feed (Virto's rule packs, open to everyone, on https://rules.virtocommerce.org/v1/) and the private
+/// Storage: the public feed (Virto's rule packs, open to everyone, on the storage account's static website) and the private
 /// feed (Virto security advisories, in a container per customer, read with the customer's own SAS URL). Every installation has both as system sources.
 /// </summary>
 public static class VirtoFeeds
@@ -23,8 +23,8 @@ public static class VirtoFeeds
     public const string PrivateSasTokenConfigKey = "SecurityPosture:Feeds:PrivateSasToken";
     public const string TrustedKeyConfigKey = "SecurityPosture:Feeds:TrustedKey";
 
-    /// <summary>The public feed: Azure Front Door in front of the storage account's static website, path v1/.</summary>
-    public const string DefaultPublicUrl = "https://rules.virtocommerce.org/v1/";
+    /// <summary>The public feed: the storage account's static website, path v1/.</summary>
+    public const string DefaultPublicUrl = "https://vcsecurityfeeds.z13.web.core.windows.net/v1/";
 
     // The private feed has no default address: every customer has a container of their own, and the whole SAS URL Virto
     // Commerce gives them (SecurityPosture:Feeds:PrivateSasToken, or the token entered in the source) carries it. A
@@ -39,10 +39,10 @@ public static class VirtoFeeds
 
     /// <summary>
     /// The key the feeds are signed with: its key id (16 hex characters) or full fingerprint (SHA-256 of the public key
-    /// PEM, 64 hex characters), as tools/build-feed.mjs prints it. Empty until the production key is generated: then any
-    /// key the feed's root.json names is accepted (the feed is only as trusted as its HTTPS host).
+    /// PEM, 64 hex characters), as tools/build-feed.mjs prints it. The production key, generated 2026-12-24 (key id
+    /// 07d96f61b43f875a). SecurityPosture:Feeds:TrustedKey overrides it, for a mirror signed with another key.
     /// </summary>
-    public const string DefaultTrustedKey = "";
+    public const string DefaultTrustedKey = "07d96f61b43f875a7f021672cd62edbb6c06735326a2cdf1bbbea4a5e0f1f2e1";
 
     public static string PublicUrl(IConfiguration configuration) => Configured(configuration, PublicUrlConfigKey);
 
