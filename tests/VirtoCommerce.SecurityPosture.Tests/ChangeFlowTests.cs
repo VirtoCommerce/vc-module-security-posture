@@ -268,6 +268,33 @@ public class ChangeFlowTests
     }
 
     [Fact]
+    public async Task LastFailingAssetGone_ResolvesItsFinding_UnlessTheFactsFailedToCollect()
+    {
+        using var db = NewDb();
+        var facts = LoadFacts("example-default-production.json");
+        var fake = new FakeFacts(facts);
+        var assessments = NewAssessmentService(db, fake, new TestClock());
+        async Task<string> StateOf(string key) =>
+            (await db.Findings.AsNoTracking().SingleAsync(x => x.ControlId == "VC-API-001" && x.AssetKey == key, Ct)).State;
+
+        await assessments.RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
+        Assert.Equal(nameof(FindingState.Open), await StateOf("key-old"));
+
+        // the facts of API keys failed to collect: nothing is known about the keys, the findings stay
+        var broken = new Dictionary<string, object>(facts) { ["apiKeys"] = new Dictionary<string, object> { ["error"] = "timeout" } };
+        fake.Replace(broken);
+        await assessments.RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
+        Assert.Equal(nameof(FindingState.Open), await StateOf("key-old"));
+
+        // every old key deactivated: no active key is left to check, and their findings close
+        var none = new Dictionary<string, object>(facts) { ["apiKeys"] = new List<object>() };
+        fake.Replace(none);
+        await assessments.RunAsync(AssessmentTriggers.Manual, null, "admin", Ct);
+        Assert.Equal(nameof(FindingState.Resolved), await StateOf("key-old"));
+        Assert.Equal(nameof(FindingState.Resolved), await StateOf("key-erp"));
+    }
+
+    [Fact]
     public async Task FailedAssessment_IsStillStored()
     {
         var failing = new FailFindingInserts();

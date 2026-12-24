@@ -152,6 +152,16 @@ public class CelRuleEvaluator : IRuleEvaluator
 
     internal sealed record Asset(string Key, string Name, object Item);
 
+    /// <summary>
+    /// Whether the facts list every asset the control checks: the installation, or an asset list that was collected
+    /// (possibly empty). A facts area that failed to collect ({ error }) or is missing doesn't.
+    /// </summary>
+    public static bool HasCompleteAssetList(Control control, IDictionary<string, object> facts)
+    {
+        var area = AssetArea(control.AppliesTo.Asset);
+        return area is null || (facts.TryGetValue(area, out var list) && list is IList<object>);
+    }
+
     internal static IList<Asset> GetAssets(Control control, IDictionary<string, object> facts)
     {
         var area = AssetArea(control.AppliesTo.Asset);

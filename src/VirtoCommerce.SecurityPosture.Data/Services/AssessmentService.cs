@@ -155,7 +155,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
                 return assessment;
             }
 
-            await UpsertFindingsAsync(assessment, controls, profile, scenarioId, userName);
+            await UpsertFindingsAsync(assessment, controls, profile, scenarioId, userName, GetControlsWithAllAssets(controls, facts, assessment.Results));
             assessment.State = assessment.Errors > 0 ? AssessmentState.CompletedWithErrors : AssessmentState.Completed;
         }
         catch (Exception ex)
@@ -355,7 +355,21 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
         return Enum.TryParse<Severity>(text, true, out var severity) ? severity : Severity.High;
     }
 
-    private async Task UpsertFindingsAsync(Assessment assessment, IList<Control> controls, Profile profile, string scenarioId, string userName)
+    /// <summary>
+    /// Rule controls that saw every asset they check this run and checked them without errors, even when there is none
+    /// left: the last old API key deactivated, the last unsafe store fixed. Their findings of assets that are gone close.
+    /// </summary>
+    private static HashSet<string> GetControlsWithAllAssets(IList<Control> controls, IDictionary<string, object> facts, IList<CheckResult> results)
+    {
+        var notClean = results.Where(r => r.Outcome is not (CheckOutcome.Pass or CheckOutcome.Fail))
+            .Select(r => r.ControlId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return controls
+            .Where(c => c.Check?.Kind != "advisory" && !notClean.Contains(c.Id) && CelRuleEvaluator.HasCompleteAssetList(c, facts))
+            .Select(c => c.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private async Task UpsertFindingsAsync(Assessment assessment, IList<Control> controls, Profile profile, string scenarioId, string userName, ISet<string> controlsWithAllAssets)
     {
         var now = clock.UtcNow;
         var controlMap = controls.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
@@ -370,7 +384,7 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
             }
         }
 
-        ResolveFindingsOfPassingAssets(update, existing);
+        ResolveFindingsOfPassingAssets(update, existing, controlsWithAllAssets);
 
         // A control that is no longer active (its pack or source was removed) can't be checked any more: close its open
         // findings instead of leaving them open forever. Imported findings come from outside and stay as they are.
@@ -517,12 +531,16 @@ public class AssessmentService( // NOSONAR: DI primary constructor; each depende
             state is FindingState.RiskAccepted ? "The check passes; the accepted risk is no longer needed." : "The check passes.");
     }
 
-    /// <summary>An open finding of an evaluated control whose asset no longer fails (key deleted, package updated) is resolved too.</summary>
-    private void ResolveFindingsOfPassingAssets(FindingUpdate update, List<FindingEntity> existing)
+    /// <summary>
+    /// An open finding of an evaluated control whose asset no longer fails (key deleted, package updated) is resolved too,
+    /// also when the control has no asset left to check.
+    /// </summary>
+    private void ResolveFindingsOfPassingAssets(FindingUpdate update, List<FindingEntity> existing, ISet<string> controlsWithAllAssets)
     {
         var results = update.Assessment.Results;
         var evaluatedControls = results.Where(r => r.Outcome is CheckOutcome.Pass or CheckOutcome.Fail)
             .Select(r => r.ControlId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        evaluatedControls.UnionWith(controlsWithAllAssets);
         var failing = results.Where(r => r.Outcome == CheckOutcome.Fail)
             .Select(Fingerprint).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var entity in existing.Where(x => evaluatedControls.Contains(x.ControlId) && !failing.Contains(x.Fingerprint)))
