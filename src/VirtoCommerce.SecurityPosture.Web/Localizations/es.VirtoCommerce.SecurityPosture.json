@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "Abrir la sección Seguridad",
+    "security-posture:read": "Ver la postura de seguridad, los hallazgos, el cumplimiento y las reglas",
+    "security-posture:assess": "Ejecutar una evaluación",
+    "security-posture:remediate": "Solicitar correcciones",
+    "security-posture:approve": "Aprobar o rechazar correcciones y aceptaciones del riesgo",
+    "security-posture:accept-risk": "Solicitar una aceptación del riesgo",
+    "security-posture:evidence": "Crear y exportar evidencias de cumplimiento",
+    "security-posture:manage": "Gestionar las fuentes de reglas, los paquetes de reglas, el perfil y el Laboratorio"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture está activado",
+        "description": "Activa o desactiva las evaluaciones automáticas: al iniciar, según una programación, tras cambios en la plataforma y mediante la vigilancia de cambios. Las evaluaciones manuales y las pantallas de seguridad siguen disponibles."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Evaluación programada",
+          "description": "Evalúa la instalación según una programación, además de las evaluaciones tras cambios."
+        },
+        "Cron": {
+          "title": "Programación de la evaluación (cron)",
+          "description": "Cuándo se ejecuta la evaluación programada, como expresión cron en UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervalo de vigilancia de cambios (minutos)",
+          "description": "Con qué frecuencia se comparan la configuración, los usuarios y las claves de API con la última evaluación para detectar cambios."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Puntuación objetivo",
+        "description": "La puntuación que debe alcanzar la instalación; se muestra en la vista general y en el resumen semanal."
+      },
+      "RetentionDays": {
+        "title": "Conservar historial (días)",
+        "description": "Se eliminan las evaluaciones y los registros de tiempos del Laboratorio más antiguos (como mínimo 30 días). Los hallazgos y su historial se conservan para auditorías."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Comprobar fuentes de reglas",
+            "description": "Comprueba según una programación las fuentes de reglas y de vulnerabilidades en busca de nuevas versiones de reglas y avisos."
+          },
+          "Cron": {
+            "title": "Programación de la comprobación de fuentes de reglas (cron)",
+            "description": "Cuándo se comprueban las fuentes de reglas y de vulnerabilidades, como expresión cron en UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Emulador del Laboratorio",
+          "description": "Permite a los administradores poner el módulo en escenarios emulados para pruebas y demostraciones. Manténgalo desactivado en producción."
+        },
+        "ActiveScenario": {
+          "title": "Escenario activo del emulador",
+          "description": "El escenario que muestran las pantallas de seguridad en lugar de los hechos reales; vacío cuando no hay ningún escenario en ejecución."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Modo de Guard",
+          "description": "Desactivado: no se comprueba nada. Observar: los cambios de seguridad arriesgados solo se registran. Proteger: un cambio arriesgado solo pasa para un operador con acceso activo. Cámbielo en la pantalla Guard; salir de Proteger requiere la aprobación de otra persona."
+        },
+        "TrustedClients": {
+          "title": "Integraciones de confianza",
+          "description": "IDs de cliente OAuth separados por comas de integraciones, como una sincronización con el ERP, que Guard deja pasar. Cada uso se registra."
+        },
+        "SignInPerMinute": {
+          "title": "Intentos de inicio de sesión por minuto",
+          "description": "En modo Protect: inicios de sesión con contraseña fallidos permitidos por minuto para un nombre de usuario desde una dirección IP; para todos los nombres de usuario desde una dirección, diez veces más."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Cambios de seguridad por minuto",
+          "description": "En el modo Proteger: cambios de usuarios, roles, claves de API y aplicaciones permitidos por usuario y minuto."
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Enviar correos de seguridad",
+          "description": "Envía correos sobre nuevos hallazgos críticos y altos, bloqueos de Security Guard, accesos de emergencia y solicitudes pendientes de aprobación, además de los resúmenes diario y semanal. Requiere el módulo Notifications y su pasarela de correo."
+        },
+        "AdditionalRecipients": {
+          "title": "Destinatarios adicionales",
+          "description": "Direcciones separadas por comas que reciben los correos de seguridad además de las personas con un rol de Security Posture (y de los administradores mientras nadie tenga uno). Las solicitudes pendientes de aprobación solo van a los aprobadores."
+        },
+        "MinSeverity": {
+          "title": "Gravedad mínima por correo",
+          "description": "Los hallazgos críticos y altos se envían tras la comprobación que los encontró; los medios llegan en el resumen diario."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Programación del resumen diario (cron)",
+            "description": "Cuándo se envía el resumen diario, como expresión cron en UTC: nuevos hallazgos medios y, en Protect, lo que Security Guard detuvo y dejó pasar."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Programación del resumen semanal (cron)",
+            "description": "Cuándo se envía el resumen semanal en Observe, como expresión cron en UTC: lo que Security Guard registró y lo que Protect habría detenido."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Dirección del back office para enlaces",
+          "description": "La dirección de este back office, por ejemplo https://admin.example.com, para los botones de los correos. Vacía: los correos no tienen enlaces."
+        }
+      }
+    }
+  }
+}

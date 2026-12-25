@@ -337,3 +337,6 @@ ASALocalRun/
 .nuke
 dist/
 **/Properties/launchSettings.json
+
+# Admin Shell plugin build output (built by the Web project)
+src/VirtoCommerce.SecurityPosture.Web/plugins/

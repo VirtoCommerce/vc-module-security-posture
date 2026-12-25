@@ -1,0 +1,26 @@
+# A profile selects controls from active packs and overrides them for one installation.
+# Overrides live here, not in packs, so they survive pack updates.
+apiVersion: securityposture.virtocommerce.com/v1
+kind: Profile
+metadata:
+  id: vc-recommended-production
+  title: VC Recommended - Production
+  default: true
+  environments: [Production]
+include:
+  - pack: vc-best-practices
+  - pack: acme-policies
+overrides:
+  - control: VC-IAM-005
+    parameters: { maxAdministrators: 3 }       # stricter than the pack's 5
+  - control: VC-APP-010
+    enabled: false                              # example: exports not tested yet
+    reason: Waiting for the export test of the ERP integration
+    until: 2027-01-31
+  - control: VC-API-001
+    severity: high                              # raised for this installation
+sla:                                            # days to fix, by severity
+  critical: 7
+  high: 30
+  medium: 90
+  low: 180

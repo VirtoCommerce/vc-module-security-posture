@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "Otwieranie sekcji Bezpieczeństwo",
+    "security-posture:read": "Wyświetlanie stanu bezpieczeństwa, ustaleń, zgodności i reguł",
+    "security-posture:assess": "Uruchamianie oceny",
+    "security-posture:remediate": "Zgłaszanie poprawek",
+    "security-posture:approve": "Zatwierdzanie lub odrzucanie poprawek i akceptacji ryzyka",
+    "security-posture:accept-risk": "Zgłaszanie akceptacji ryzyka",
+    "security-posture:evidence": "Tworzenie i eksportowanie dowodów zgodności",
+    "security-posture:manage": "Zarządzanie źródłami reguł, pakietami reguł, profilem i Laboratorium"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture włączony",
+        "description": "Włącza lub wyłącza automatyczne oceny: przy uruchomieniu, według harmonogramu, po zmianach w platformie i przez monitorowanie zmian. Ręczne oceny i ekrany Bezpieczeństwa pozostają dostępne."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Ocena według harmonogramu",
+          "description": "Ocenia instalację według harmonogramu, oprócz ocen po zmianach."
+        },
+        "Cron": {
+          "title": "Harmonogram oceny (cron)",
+          "description": "Kiedy uruchamiana jest ocena według harmonogramu, jako wyrażenie cron w UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Interwał monitorowania zmian (minuty)",
+          "description": "Jak często ustawienia, użytkownicy i klucze API są porównywane z ostatnią oceną w celu wykrycia zmian."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Docelowy wynik",
+        "description": "Wynik, który instalacja powinna osiągnąć; wyświetlany w przeglądzie i w cotygodniowym podsumowaniu."
+      },
+      "RetentionDays": {
+        "title": "Przechowywanie historii (dni)",
+        "description": "Oceny i pomiary czasu z Laboratorium starsze niż ten okres są usuwane (co najmniej 30 dni). Ustalenia i ich historia są zachowywane na potrzeby audytów."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Sprawdzanie źródeł reguł",
+            "description": "Sprawdza według harmonogramu źródła reguł i źródła podatności pod kątem nowych wersji reguł i biuletynów."
+          },
+          "Cron": {
+            "title": "Harmonogram sprawdzania źródeł reguł (cron)",
+            "description": "Kiedy sprawdzane są źródła reguł i źródła podatności, jako wyrażenie cron w UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Emulator Laboratorium",
+          "description": "Pozwala administratorom wprowadzać moduł w emulowane scenariusze na potrzeby testów i demonstracji. W środowisku produkcyjnym pozostaw wyłączone."
+        },
+        "ActiveScenario": {
+          "title": "Aktywny scenariusz emulatora",
+          "description": "Scenariusz, który ekrany Bezpieczeństwa pokazują zamiast rzeczywistych faktów; pusty, gdy żaden scenariusz nie jest uruchomiony."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Tryb Guard",
+          "description": "Wyłączony: nic nie jest sprawdzane. Obserwacja: ryzykowne zmiany bezpieczeństwa są tylko rejestrowane. Ochrona: ryzykowna zmiana przechodzi tylko dla operatora z aktywnym dostępem. Zmieniaj na ekranie Guard; wyjście z trybu Ochrona wymaga zgody drugiej osoby."
+        },
+        "TrustedClients": {
+          "title": "Zaufane integracje",
+          "description": "Identyfikatory klientów OAuth integracji oddzielone przecinkami, np. synchronizacji z ERP, które Guard przepuszcza. Każde użycie jest rejestrowane."
+        },
+        "SignInPerMinute": {
+          "title": "Próby logowania na minutę",
+          "description": "W trybie Protect: dozwolona liczba nieudanych logowań hasłem na minutę dla jednej nazwy użytkownika z jednego adresu IP; dla wszystkich nazw użytkowników z jednego adresu dziesięć razy więcej."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Zmiany bezpieczeństwa na minutę",
+          "description": "W trybie Ochrona: dozwolone zmiany użytkowników, ról, kluczy API i aplikacji na użytkownika na minutę."
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Wysyłaj wiadomości o bezpieczeństwie",
+          "description": "Wysyła e-maile o nowych krytycznych i wysokich ustaleniach, blokadach Security Guard, dostępie awaryjnym i prośbach czekających na zatwierdzenie, a także dzienne i tygodniowe podsumowania. Wymaga modułu Notifications i jego bramki e-mail."
+        },
+        "AdditionalRecipients": {
+          "title": "Dodatkowi odbiorcy",
+          "description": "Adresy rozdzielone przecinkami, które otrzymują wiadomości o bezpieczeństwie oprócz osób z rolą Security Posture (i administratorów, dopóki nikt nie ma roli). Prośby czekające na zatwierdzenie trafiają tylko do zatwierdzających."
+        },
+        "MinSeverity": {
+          "title": "Najniższa ważność wysyłana e-mailem",
+          "description": "Ustalenia krytyczne i wysokie są wysyłane po kontroli, która je wykryła; średnie trafiają do dziennego podsumowania."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Harmonogram dziennego podsumowania (cron)",
+            "description": "Kiedy wysyłane jest dzienne podsumowanie, jako wyrażenie cron w UTC: nowe średnie ustalenia oraz, w trybie Protect, co Security Guard zatrzymał i przepuścił."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Harmonogram tygodniowego podsumowania (cron)",
+            "description": "Kiedy wysyłane jest tygodniowe podsumowanie w trybie Observe, jako wyrażenie cron w UTC: co Security Guard zarejestrował i co Protect by zatrzymał."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Adres zaplecza dla linków",
+          "description": "Adres tego zaplecza, np. https://admin.example.com, dla przycisków w wiadomościach. Pusty: wiadomości nie zawierają linków."
+        }
+      }
+    }
+  }
+}

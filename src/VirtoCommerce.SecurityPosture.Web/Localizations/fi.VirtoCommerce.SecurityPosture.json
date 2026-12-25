@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "Avaa Tietoturva-osio",
+    "security-posture:read": "Näytä tietoturvan tila, havainnot, vaatimustenmukaisuus ja säännöt",
+    "security-posture:assess": "Suorita arviointi",
+    "security-posture:remediate": "Pyydä korjauksia",
+    "security-posture:approve": "Hyväksy tai hylkää korjauksia ja riskin hyväksyntöjä",
+    "security-posture:accept-risk": "Pyydä riskin hyväksyntää",
+    "security-posture:evidence": "Luo ja vie vaatimustenmukaisuuden näyttöä",
+    "security-posture:manage": "Hallitse sääntölähteitä, sääntöpaketteja, profiilia ja Labia"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture on käytössä",
+        "description": "Ottaa automaattiset arvioinnit käyttöön tai pois käytöstä: käynnistyksen yhteydessä, ajastetusti, alustan muutosten jälkeen ja muutosvalvonnan kautta. Manuaaliset arvioinnit ja Tietoturva-näkymät pysyvät käytettävissä."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Ajastettu arviointi",
+          "description": "Arvioi asennuksen ajastetusti muutosten jälkeisten arviointien lisäksi."
+        },
+        "Cron": {
+          "title": "Arvioinnin ajastus (cron)",
+          "description": "Milloin ajastettu arviointi suoritetaan, cron-lausekkeena UTC-ajassa."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Muutosvalvonnan väli (minuuttia)",
+          "description": "Kuinka usein asetuksia, käyttäjiä ja API-avaimia verrataan viimeisimpään arviointiin muutosten havaitsemiseksi."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Tavoitepisteet",
+        "description": "Pistemäärä, joka asennuksen tulisi saavuttaa; näytetään yleiskatsauksessa ja viikkokatsauksessa."
+      },
+      "RetentionDays": {
+        "title": "Säilytä historia (päivää)",
+        "description": "Tätä vanhemmat arvioinnit ja Labin ajoitustiedot poistetaan (vähintään 30 päivää). Havainnot ja niiden historia säilytetään auditointeja varten."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Tarkista sääntölähteet",
+            "description": "Tarkistaa sääntölähteet ja haavoittuvuuslähteet ajastetusti uusien sääntöversioiden ja tietoturvatiedotteiden varalta."
+          },
+          "Cron": {
+            "title": "Sääntölähteiden tarkistuksen ajastus (cron)",
+            "description": "Milloin sääntölähteet ja haavoittuvuuslähteet tarkistetaan, cron-lausekkeena UTC-ajassa."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab-emulaattori",
+          "description": "Antaa ylläpitäjien asettaa moduulin emuloituihin skenaarioihin testejä ja esittelyjä varten. Pidä se pois päältä tuotannossa."
+        },
+        "ActiveScenario": {
+          "title": "Aktiivinen emulaattoriskenaario",
+          "description": "Skenaario, jonka Tietoturva-näkymät näyttävät todellisten tietojen sijaan; tyhjä, kun mikään skenaario ei ole käynnissä."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Guardin tila",
+          "description": "Pois: mitään ei tarkisteta. Seuranta: riskialttiit tietoturvamuutokset vain kirjataan. Suojaus: riskialtis muutos menee läpi vain operaattorilta, jolla on voimassa oleva pääsy. Muuta Guard-näkymässä; Suojaus-tilasta poistumisen hyväksyy toinen henkilö."
+        },
+        "TrustedClients": {
+          "title": "Luotetut integraatiot",
+          "description": "Pilkuilla erotetut integraatioiden OAuth-asiakastunnukset, kuten ERP-synkronointi, jotka Guard päästää läpi. Jokainen käyttö kirjataan."
+        },
+        "SignInPerMinute": {
+          "title": "Kirjautumisyrityksiä minuutissa",
+          "description": "Protect-tilassa: sallitut epäonnistuneet salasanakirjautumiset minuutissa yhdelle käyttäjätunnukselle yhdestä IP-osoitteesta; kaikille käyttäjätunnuksille yhdestä osoitteesta kymmenkertainen määrä."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Tietoturvamuutoksia minuutissa",
+          "description": "Suojaus-tilassa: sallitut käyttäjien, roolien, API-avainten ja sovellusten muutokset käyttäjää kohden minuutissa."
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Lähetä tietoturvasähköpostit",
+          "description": "Lähettää sähköpostia uusista kriittisistä ja korkean tason havainnoista, Security Guardin estoista, hätäkäytöistä ja hyväksyntää odottavista pyynnöistä sekä päivittäisen ja viikoittaisen koosteen. Vaatii Notifications-moduulin ja sen sähköpostiyhdyskäytävän."
+        },
+        "AdditionalRecipients": {
+          "title": "Muut vastaanottajat",
+          "description": "Pilkuilla erotetut osoitteet, jotka saavat tietoturvasähköpostit Security Posture -roolin haltijoiden lisäksi (ja ylläpitäjien, kun kenelläkään ei ole roolia). Hyväksyntää odottavat pyynnöt menevät vain hyväksyjille."
+        },
+        "MinSeverity": {
+          "title": "Alin sähköpostilla ilmoitettava vakavuus",
+          "description": "Kriittiset ja korkean tason havainnot lähetetään ne löytäneen tarkistuksen jälkeen; keskitason havainnot tulevat päivittäisessä koosteessa."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Päivittäisen koosteen aikataulu (cron)",
+            "description": "Milloin päivittäinen kooste lähetetään, cron-lausekkeena UTC-ajassa: uudet keskitason havainnot ja Protect-tilassa se, mitä Security Guard pysäytti ja päästi läpi."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Viikoittaisen koosteen aikataulu (cron)",
+            "description": "Milloin viikoittainen kooste lähetetään Observe-tilassa, cron-lausekkeena UTC-ajassa: mitä Security Guard kirjasi ja mitä Protect olisi pysäyttänyt."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Hallintapaneelin osoite linkeille",
+          "description": "Tämän hallintapaneelin osoite, esimerkiksi https://admin.example.com, sähköpostien painikkeita varten. Tyhjä: sähköposteissa ei ole linkkejä."
+        }
+      }
+    }
+  }
+}

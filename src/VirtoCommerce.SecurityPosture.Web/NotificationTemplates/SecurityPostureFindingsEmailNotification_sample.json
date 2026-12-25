@@ -1,0 +1,36 @@
+{
+  "mail": {
+    "kind": "findings",
+    "environmentTheme": "prod",
+    "environmentTag": "Production · admin.eu-shop.com",
+    "url": "https://admin.example.com/apps/admin-shell/#/security-posture",
+    "isTest": false,
+    "score": 72,
+    "scoreTarget": 85,
+    "critical": 1,
+    "high": 2,
+    "findings": [
+      {
+        "controlId": "VC-SC-001",
+        "title": "Installed libraries with known vulnerabilities",
+        "severity": "Critical",
+        "assetName": "Platform",
+        "exploited": true,
+        "dueDate": "2027-01-06T00:00:00Z"
+      },
+      {
+        "controlId": "VC-IAM-004",
+        "title": "Administrator account without two-factor sign-in",
+        "severity": "High",
+        "assetName": "admin"
+      },
+      {
+        "controlId": "VC-API-002",
+        "title": "API key older than 90 days",
+        "severity": "High",
+        "assetName": "ERP integration",
+        "regressed": true
+      }
+    ]
+  }
+}

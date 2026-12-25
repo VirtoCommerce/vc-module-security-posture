@@ -1,0 +1,21 @@
+# Workflow for the published rules repository: every pull request evaluates the packs against the example
+# installations and fails when the outcome differs from the reviewed one in expected/.
+name: Validate rules
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Default production settings
+        run: dotnet run --project tools/RulePackRunner -- . facts/example-default-production.json
+      - name: Hardened production settings
+        run: dotnet run --project tools/RulePackRunner -- . facts/example-hardened-production.json

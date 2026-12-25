@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "Abrir a seção Segurança",
+    "security-posture:read": "Ver postura de segurança, achados, conformidade e regras",
+    "security-posture:assess": "Executar uma avaliação",
+    "security-posture:remediate": "Solicitar correções",
+    "security-posture:approve": "Aprovar ou rejeitar correções e aceitações de risco",
+    "security-posture:accept-risk": "Solicitar uma aceitação de risco",
+    "security-posture:evidence": "Criar e exportar evidências de conformidade",
+    "security-posture:manage": "Gerenciar fontes de regras, pacotes de regras, o perfil e o Laboratório"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture ativado",
+        "description": "Ativa ou desativa as avaliações automáticas: na inicialização, por agendamento, após alterações na plataforma e pelo monitoramento de alterações. As avaliações manuais e as telas de Segurança continuam disponíveis."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Avaliação agendada",
+          "description": "Avalia a instalação por agendamento, além das avaliações após alterações."
+        },
+        "Cron": {
+          "title": "Agendamento da avaliação (cron)",
+          "description": "Quando a avaliação agendada é executada, como uma expressão cron em UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervalo de monitoramento de alterações (minutos)",
+          "description": "Com que frequência configurações, usuários e chaves de API são comparados com a última avaliação para detectar alterações."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Pontuação-meta",
+        "description": "A pontuação que a instalação deve atingir; exibida na visão geral e no resumo semanal."
+      },
+      "RetentionDays": {
+        "title": "Manter histórico (dias)",
+        "description": "Avaliações e registros de tempo do Laboratório mais antigos que isso são removidos (no mínimo 30 dias). Os achados e seu histórico são mantidos para auditorias."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Verificar fontes de regras",
+            "description": "Verifica por agendamento as fontes de regras e de vulnerabilidades em busca de novas versões de regras e avisos."
+          },
+          "Cron": {
+            "title": "Agendamento da verificação de fontes de regras (cron)",
+            "description": "Quando as fontes de regras e de vulnerabilidades são verificadas, como uma expressão cron em UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Emulador do Laboratório",
+          "description": "Permite que administradores coloquem o módulo em cenários emulados para testes e demonstrações. Mantenha-o desativado em produção."
+        },
+        "ActiveScenario": {
+          "title": "Cenário ativo do emulador",
+          "description": "O cenário que as telas de Segurança mostram em vez dos fatos reais; vazio quando nenhum cenário está em execução."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Modo do Guard",
+          "description": "Desligado: nada é verificado. Observar: alterações de segurança arriscadas são apenas registradas. Proteger: uma alteração arriscada só passa para um operador com acesso ativo. Altere na tela Guard; sair de Proteger exige a aprovação de outra pessoa."
+        },
+        "TrustedClients": {
+          "title": "Integrações confiáveis",
+          "description": "IDs de cliente OAuth separados por vírgulas de integrações, como uma sincronização com o ERP, que o Guard deixa passar. Cada uso é registrado."
+        },
+        "SignInPerMinute": {
+          "title": "Tentativas de login por minuto",
+          "description": "No modo Protect: entradas com senha malsucedidas permitidas por minuto para um nome de usuário a partir de um endereço IP; para todos os nomes de usuário a partir de um endereço, dez vezes mais."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Alterações de segurança por minuto",
+          "description": "No modo Proteger: alterações de usuários, funções, chaves de API e aplicativos permitidas por usuário por minuto."
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Enviar e-mails de segurança",
+          "description": "Envia e-mails sobre novas constatações críticas e altas, bloqueios do Security Guard, acessos de emergência e pedidos aguardando aprovação, além dos resumos diário e semanal. Requer o módulo Notifications e seu gateway de e-mail."
+        },
+        "AdditionalRecipients": {
+          "title": "Destinatários adicionais",
+          "description": "Endereços separados por vírgulas que recebem os e-mails de segurança além das pessoas com uma função do Security Posture (e dos administradores enquanto ninguém tiver uma). Pedidos aguardando aprovação vão apenas para os aprovadores."
+        },
+        "MinSeverity": {
+          "title": "Gravidade mínima enviada por e-mail",
+          "description": "Constatações críticas e altas são enviadas após a verificação que as encontrou; as médias chegam no resumo diário."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Agendamento do resumo diário (cron)",
+            "description": "Quando o resumo diário é enviado, como expressão cron em UTC: novas constatações médias e, no modo Protect, o que o Security Guard bloqueou e deixou passar."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Agendamento do resumo semanal (cron)",
+            "description": "Quando o resumo semanal é enviado no modo Observe, como expressão cron em UTC: o que o Security Guard registrou e o que o Protect teria bloqueado."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Endereço do back office para links",
+          "description": "O endereço deste back office, por exemplo https://admin.example.com, para os botões dos e-mails. Vazio: os e-mails não têm links."
+        }
+      }
+    }
+  }
+}

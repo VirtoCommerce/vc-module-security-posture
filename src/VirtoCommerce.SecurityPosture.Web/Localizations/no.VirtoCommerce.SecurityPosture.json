@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "Åpne Sikkerhet-delen",
+    "security-posture:read": "Vise sikkerhetsstatus, funn, samsvar og regler",
+    "security-posture:assess": "Kjøre en vurdering",
+    "security-posture:remediate": "Be om utbedringer",
+    "security-posture:approve": "Godkjenne eller avvise utbedringer og risikoaksepter",
+    "security-posture:accept-risk": "Be om risikoaksept",
+    "security-posture:evidence": "Opprette og eksportere samsvarsdokumentasjon",
+    "security-posture:manage": "Administrere regelkilder, regelpakker, profilen og Lab"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture er på",
+        "description": "Slår automatiske vurderinger på eller av: ved oppstart, etter tidsplan, etter endringer i plattformen og via endringsovervåkingen. Manuelle vurderinger og Sikkerhet-skjermene er fortsatt tilgjengelige."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Planlagt vurdering",
+          "description": "Vurderer installasjonen etter en tidsplan, i tillegg til vurderinger etter endringer."
+        },
+        "Cron": {
+          "title": "Tidsplan for vurdering (cron)",
+          "description": "Når den planlagte vurderingen kjøres, som et cron-uttrykk i UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervall for endringsovervåking (minutter)",
+          "description": "Hvor ofte innstillinger, brukere og API-nøkler sammenlignes med siste vurdering for å fange opp endringer."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Målpoengsum",
+        "description": "Poengsummen installasjonen bør nå; vises på oversikten og i den ukentlige oppsummeringen."
+      },
+      "RetentionDays": {
+        "title": "Behold historikk (dager)",
+        "description": "Vurderinger og tidtakingsdata fra Lab som er eldre enn dette, fjernes (minst 30 dager). Funn og historikken deres beholdes for revisjoner."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Sjekk regelkilder",
+            "description": "Sjekker regelkilder og sårbarhetskilder etter en tidsplan for nye regelversjoner og sikkerhetsvarsler."
+          },
+          "Cron": {
+            "title": "Tidsplan for sjekk av regelkilder (cron)",
+            "description": "Når regelkilder og sårbarhetskilder sjekkes, som et cron-uttrykk i UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Lab-emulator",
+          "description": "Lar administratorer sette modulen i emulerte scenarioer for tester og demoer. Hold den av i produksjon."
+        },
+        "ActiveScenario": {
+          "title": "Aktivt emulatorscenario",
+          "description": "Scenarioet som Sikkerhet-skjermene viser i stedet for faktiske data; tomt når ingen scenario kjører."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Guard-modus",
+          "description": "Av: ingenting kontrolleres. Observer: risikable sikkerhetsendringer blir bare registrert. Beskytt: en risikabel endring går bare gjennom for en operatør med aktiv tilgang. Endres på Guard-skjermen; å forlate Beskytt må godkjennes av en annen person."
+        },
+        "TrustedClients": {
+          "title": "Klarerte integrasjoner",
+          "description": "Kommaseparerte OAuth-klient-ID-er for integrasjoner, for eksempel en ERP-synkronisering, som Guard slipper gjennom. All bruk registreres."
+        },
+        "SignInPerMinute": {
+          "title": "Påloggingsforsøk per minutt",
+          "description": "I Protect-modus: tillatte mislykkede passordpålogginger per minutt for ett brukernavn fra én IP-adresse; for alle brukernavn fra én adresse ti ganger så mange."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Sikkerhetsendringer per minutt",
+          "description": "I Beskytt-modus: tillatte endringer av brukere, roller, API-nøkler og applikasjoner per bruker per minutt."
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Send sikkerhets-e-post",
+          "description": "Sender e-post om nye kritiske og høye funn, blokkeringer fra Security Guard, nødtilgang og forespørsler som venter på godkjenning, i tillegg til daglige og ukentlige sammendrag. Krever Notifications-modulen og dens e-postgateway."
+        },
+        "AdditionalRecipients": {
+          "title": "Flere mottakere",
+          "description": "Kommaseparerte adresser som mottar sikkerhets-e-posten i tillegg til personer med en Security Posture-rolle (og administratorer så lenge ingen har en rolle). Forespørsler som venter på godkjenning går bare til godkjennere."
+        },
+        "MinSeverity": {
+          "title": "Laveste alvorlighetsgrad på e-post",
+          "description": "Kritiske og høye funn sendes etter kontrollen som fant dem; middels funn kommer i det daglige sammendraget."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Tidsplan for daglig sammendrag (cron)",
+            "description": "Når det daglige sammendraget sendes, som cron-uttrykk i UTC: nye middels funn og, i Protect, hva Security Guard stoppet og slapp gjennom."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Tidsplan for ukentlig sammendrag (cron)",
+            "description": "Når det ukentlige sammendraget sendes i Observe, som cron-uttrykk i UTC: hva Security Guard registrerte og hva Protect ville ha stoppet."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Backoffice-adresse for lenker",
+          "description": "Adressen til denne backoffice-løsningen, for eksempel https://admin.example.com, for knappene i e-postene. Tom: e-postene har ingen lenker."
+        }
+      }
+    }
+  }
+}

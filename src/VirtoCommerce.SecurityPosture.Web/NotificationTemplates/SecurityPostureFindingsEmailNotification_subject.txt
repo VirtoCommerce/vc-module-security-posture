@@ -1,0 +1,1 @@
+{% if mail.environment_tag and mail.environment_tag != "" %}[{{ mail.environment_tag }}] {% endif %}{% if mail.is_test %}[Test] {% endif %}Security: {{ mail.critical }} Critical and {{ mail.high }} High findings to fix

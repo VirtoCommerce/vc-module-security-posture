@@ -1,0 +1,43 @@
+{
+  "mail": {
+    "kind": "daily-digest",
+    "environmentTheme": "staging",
+    "environmentTag": "UAT · admin-uat.example.com",
+    "mode": "Protect",
+    "url": "https://admin.example.com/apps/admin-shell/#/security-posture",
+    "fromDate": "2026-12-22T08:00:00Z",
+    "toDate": "2026-12-23T08:00:00Z",
+    "findings": [
+      {
+        "controlId": "VC-SES-002",
+        "title": "Long refresh token lifetime",
+        "severity": "Medium",
+        "assetName": "Platform"
+      }
+    ],
+    "guard": {
+      "watched": 9,
+      "blocked": 3,
+      "allowedForOperators": 4,
+      "allowedByAccess": 1,
+      "allowedByEmergencyAccess": 0,
+      "allowedForTrustedClients": 1,
+      "topRules": [
+        {
+          "name": "New administrator",
+          "count": 2
+        },
+        {
+          "name": "Admin API key",
+          "count": 1
+        }
+      ],
+      "topActors": [
+        {
+          "name": "j.smith",
+          "count": 3
+        }
+      ]
+    }
+  }
+}

@@ -10,16 +10,22 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.13" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.4.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <!-- renders the email templates the way the Notifications module does -->
+    <PackageReference Include="VirtoCommerce.NotificationsModule.LiquidRenderer" Version="3.1018.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\VirtoCommerce.SecurityPosture.Core\VirtoCommerce.SecurityPosture.Core.csproj" />
     <ProjectReference Include="..\..\src\VirtoCommerce.SecurityPosture.Data\VirtoCommerce.SecurityPosture.Data.csproj" />
     <ProjectReference Include="..\..\src\VirtoCommerce.SecurityPosture.Web\VirtoCommerce.SecurityPosture.Web.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\rules\**\*.*" Exclude="..\..\rules\tools\**" LinkBase="rules" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

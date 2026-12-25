@@ -15,4 +15,13 @@
   <ItemGroup>
     <ProjectReference Include="..\VirtoCommerce.SecurityPosture.Data\VirtoCommerce.SecurityPosture.Data.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- EF Core generated migrations: kept out of SonarCloud analysis -->
+    <Compile Update="Migrations\**\*.cs">
+      <SonarQubeExclude>true</SonarQubeExclude>
+    </Compile>
+    <SonarQubeSetting Include="sonar.exclusions">
+      <Value>**/Migrations/**</Value>
+    </SonarQubeSetting>
+  </ItemGroup>
 </Project>

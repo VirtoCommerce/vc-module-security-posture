@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "Bereich „Sicherheit“ öffnen",
+    "security-posture:read": "Sicherheitslage, Befunde, Compliance und Regeln anzeigen",
+    "security-posture:assess": "Eine Bewertung ausführen",
+    "security-posture:remediate": "Korrekturen anfordern",
+    "security-posture:approve": "Korrekturen und Risikoakzeptanzen genehmigen oder ablehnen",
+    "security-posture:accept-risk": "Eine Risikoakzeptanz anfordern",
+    "security-posture:evidence": "Compliance-Nachweise erstellen und exportieren",
+    "security-posture:manage": "Regelquellen, Regelpakete, das Profil und das Labor verwalten"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "Security Posture ist aktiviert",
+        "description": "Schaltet automatische Bewertungen ein oder aus: beim Start, nach Zeitplan, nach Plattformänderungen und durch die Änderungsüberwachung. Manuelle Bewertungen und die Sicherheitsbildschirme bleiben verfügbar."
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "Geplante Bewertung",
+          "description": "Bewertet die Installation nach Zeitplan, zusätzlich zu den Bewertungen nach Änderungen."
+        },
+        "Cron": {
+          "title": "Bewertungszeitplan (Cron)",
+          "description": "Wann die geplante Bewertung läuft, als Cron-Ausdruck in UTC."
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "Intervall der Änderungsüberwachung (Minuten)",
+          "description": "Wie oft Einstellungen, Benutzer und API-Schlüssel mit der letzten Bewertung verglichen werden, um Änderungen zu erkennen."
+        }
+      },
+      "ScoreTarget": {
+        "title": "Ziel-Score",
+        "description": "Der Score, den die Installation erreichen soll; wird in der Übersicht und im Wochenbericht angezeigt."
+      },
+      "RetentionDays": {
+        "title": "Verlauf aufbewahren (Tage)",
+        "description": "Ältere Bewertungen und Zeitmessungen aus dem Labor werden entfernt (mindestens 30 Tage). Befunde und ihr Verlauf bleiben für Audits erhalten."
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "Regelquellen prüfen",
+            "description": "Prüft Regelquellen und Schwachstellenquellen nach Zeitplan auf neue Regelversionen und Advisories."
+          },
+          "Cron": {
+            "title": "Zeitplan für die Prüfung der Regelquellen (Cron)",
+            "description": "Wann Regelquellen und Schwachstellenquellen geprüft werden, als Cron-Ausdruck in UTC."
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "Labor-Emulator",
+          "description": "Ermöglicht Administratoren, das Modul für Tests und Demos in emulierte Szenarien zu versetzen. In der Produktion deaktiviert lassen."
+        },
+        "ActiveScenario": {
+          "title": "Aktives Emulator-Szenario",
+          "description": "Das Szenario, das die Sicherheitsbildschirme anstelle realer Fakten anzeigen; leer, wenn kein Szenario läuft."
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Guard-Modus",
+          "description": "Aus: nichts wird geprüft. Beobachten: riskante Sicherheitsänderungen werden nur protokolliert. Schützen: eine riskante Änderung geht nur bei einem Operator mit aktivem Zugriff durch. Auf dem Guard-Bildschirm ändern; das Verlassen von Schützen muss eine zweite Person genehmigen."
+        },
+        "TrustedClients": {
+          "title": "Vertrauenswürdige Integrationen",
+          "description": "Kommagetrennte OAuth-Client-IDs von Integrationen, etwa einer ERP-Synchronisation, die Guard durchlässt. Jede Nutzung wird protokolliert."
+        },
+        "SignInPerMinute": {
+          "title": "Anmeldeversuche pro Minute",
+          "description": "Im Modus Protect: erlaubte fehlgeschlagene Passwort-Anmeldungen pro Minute für einen Benutzernamen von einer IP-Adresse; über alle Benutzernamen von einer Adresse das Zehnfache."
+        },
+        "SecurityApiPerMinute": {
+          "title": "Sicherheitsänderungen pro Minute",
+          "description": "Im Modus Schützen: erlaubte Änderungen an Benutzern, Rollen, API-Schlüsseln und Anwendungen pro Benutzer und Minute."
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "Sicherheits-E-Mails senden",
+          "description": "Sendet E-Mails zu neuen kritischen und hohen Befunden, Blockierungen durch Security Guard, Notfallzugriffen und Anfragen, die auf Genehmigung warten, sowie die tägliche und wöchentliche Zusammenfassung. Benötigt das Notifications-Modul und dessen E-Mail-Gateway."
+        },
+        "AdditionalRecipients": {
+          "title": "Weitere Empfänger",
+          "description": "Kommagetrennte Adressen, die die Sicherheits-E-Mails zusätzlich zu den Personen mit einer Security-Posture-Rolle erhalten (und zu Administratoren, solange niemand eine Rolle hat). Anfragen, die auf Genehmigung warten, gehen nur an Genehmigende."
+        },
+        "MinSeverity": {
+          "title": "Niedrigster Schweregrad per E-Mail",
+          "description": "Kritische und hohe Befunde werden nach der Prüfung gesendet, die sie gefunden hat; mittlere kommen in der täglichen Zusammenfassung."
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "Zeitplan der täglichen Zusammenfassung (Cron)",
+            "description": "Wann die tägliche Zusammenfassung gesendet wird, als Cron-Ausdruck in UTC: neue mittlere Befunde und im Modus Protect, was Security Guard gestoppt und durchgelassen hat."
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "Zeitplan der wöchentlichen Zusammenfassung (Cron)",
+            "description": "Wann die wöchentliche Zusammenfassung im Modus Observe gesendet wird, als Cron-Ausdruck in UTC: was Security Guard aufgezeichnet hat und was Protect gestoppt hätte."
+          }
+        },
+        "BackofficeUrl": {
+          "title": "Backoffice-Adresse für Links",
+          "description": "Die Adresse dieses Backoffice, z. B. https://admin.example.com, für die Schaltflächen in den E-Mails. Leer: die E-Mails enthalten keine Links."
+        }
+      }
+    }
+  }
+}

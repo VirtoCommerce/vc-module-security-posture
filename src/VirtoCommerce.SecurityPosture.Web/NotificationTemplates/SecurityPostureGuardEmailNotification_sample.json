@@ -1,0 +1,13 @@
+{
+  "mail": {
+    "kind": "guard-blocked",
+    "environmentTheme": "prod",
+    "environmentTag": "Production · admin.eu-shop.com",
+    "url": "https://admin.example.com/apps/admin-shell/#/security-posture",
+    "ruleTitle": "New administrator",
+    "summary": "Make the user an administrator",
+    "actor": "j.smith",
+    "targetName": "m.jones",
+    "throttleMinutes": 15
+  }
+}

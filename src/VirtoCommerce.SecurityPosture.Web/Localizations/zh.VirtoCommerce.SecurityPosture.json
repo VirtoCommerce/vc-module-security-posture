@@ -1,0 +1,114 @@
+{
+  "permissions": {
+    "security-posture:access": "打开安全部分",
+    "security-posture:read": "查看安全态势、发现项、合规和规则",
+    "security-posture:assess": "运行评估",
+    "security-posture:remediate": "请求修复",
+    "security-posture:approve": "批准或拒绝修复和风险接受",
+    "security-posture:accept-risk": "请求风险接受",
+    "security-posture:evidence": "创建和导出合规证据",
+    "security-posture:manage": "管理规则来源、规则包、配置文件和实验室"
+  },
+  "settings": {
+    "SecurityPosture": {
+      "Enabled": {
+        "title": "启用 Security Posture",
+        "description": "开启或关闭自动评估：启动时、按计划、平台变更后以及变更监视触发的评估。手动评估和安全界面仍然可用。"
+      },
+      "ScheduledAssessment": {
+        "Enabled": {
+          "title": "计划评估",
+          "description": "除变更后的评估外，还按计划评估此安装。"
+        },
+        "Cron": {
+          "title": "评估计划（cron）",
+          "description": "计划评估的运行时间，以 UTC 的 cron 表达式表示。"
+        }
+      },
+      "ChangeWatch": {
+        "Minutes": {
+          "title": "变更监视间隔（分钟）",
+          "description": "将设置、用户和 API 密钥与上次评估进行比较以捕获变更的频率。"
+        }
+      },
+      "ScoreTarget": {
+        "title": "目标评分",
+        "description": "此安装应达到的评分；显示在概览和每周简报中。"
+      },
+      "RetentionDays": {
+        "title": "历史保留时间（天）",
+        "description": "早于此时间的评估和实验室计时记录将被删除（至少 30 天）。发现项及其历史将保留以供审计。"
+      },
+      "Rules": {
+        "FeedCheck": {
+          "Enabled": {
+            "title": "检查规则来源",
+            "description": "按计划检查规则来源和漏洞来源，获取新的规则版本和公告。"
+          },
+          "Cron": {
+            "title": "规则来源检查计划（cron）",
+            "description": "检查规则来源和漏洞来源的时间，以 UTC 的 cron 表达式表示。"
+          }
+        }
+      },
+      "Emulator": {
+        "Enabled": {
+          "title": "实验室模拟器",
+          "description": "允许管理员将模块置于模拟场景中，用于测试和演示。生产环境中请保持关闭。"
+        },
+        "ActiveScenario": {
+          "title": "活动模拟器场景",
+          "description": "安全界面显示的场景（代替真实事实）；未运行场景时为空。"
+        }
+      },
+      "Guard": {
+        "Mode": {
+          "title": "Guard 模式",
+          "description": "关闭：不做任何检查。观察：有风险的安全更改只会被记录。保护：只有拥有有效访问权限的操作员才能完成有风险的更改。请在 Guard 页面更改；退出保护模式需要另一人批准。"
+        },
+        "TrustedClients": {
+          "title": "受信任的集成",
+          "description": "Guard 放行的集成（例如 ERP 同步）的 OAuth 客户端 ID，用逗号分隔。每次使用都会被记录。"
+        },
+        "SignInPerMinute": {
+          "title": "每分钟登录尝试次数",
+          "description": "Protect 模式下：同一 IP 地址的同一用户名每分钟允许的密码登录失败次数；同一地址的所有用户名合计为其十倍。"
+        },
+        "SecurityApiPerMinute": {
+          "title": "每分钟安全更改次数",
+          "description": "保护模式下：每个用户每分钟允许对用户、角色、API 密钥和应用程序进行的更改次数。"
+        }
+      },
+      "Notifications": {
+        "Enabled": {
+          "title": "发送安全邮件",
+          "description": "针对新的严重和高风险发现、Security Guard 拦截、紧急访问以及等待审批的请求发送邮件，并发送每日和每周摘要。需要 Notifications 模块及其邮件网关。"
+        },
+        "AdditionalRecipients": {
+          "title": "其他收件人",
+          "description": "除拥有 Security Posture 角色的用户（在无人拥有角色时为管理员）外，还接收安全邮件的地址，以逗号分隔。等待审批的请求仅发送给审批人。"
+        },
+        "MinSeverity": {
+          "title": "邮件通知的最低严重程度",
+          "description": "严重和高风险发现会在发现它们的检查之后发送；中等风险发现包含在每日摘要中。"
+        },
+        "DailyDigest": {
+          "Cron": {
+            "title": "每日摘要计划（cron）",
+            "description": "每日摘要的发送时间，UTC 时区的 cron 表达式：新的中等风险发现，以及在 Protect 模式下 Security Guard 拦截和放行的变更。"
+          }
+        },
+        "WeeklyDigest": {
+          "Cron": {
+            "title": "每周摘要计划（cron）",
+            "description": "在 Observe 模式下每周摘要的发送时间，UTC 时区的 cron 表达式：Security Guard 记录的内容以及 Protect 本会拦截的变更。"
+          }
+        },
+        "BackofficeUrl": {
+          "title": "用于链接的后台地址",
+          "description": "此后台的地址，例如 https://admin.example.com，用于邮件中的按钮。留空：邮件中不含链接。"
+        }
+      }
+    }
+  }
+}
