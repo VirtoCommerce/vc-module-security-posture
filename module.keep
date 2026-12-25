@@ -1,6 +1,2 @@
-Microsoft.Extensions.AI.Abstractions.dll
-ModelContextProtocol.Core.dll
-ModelContextProtocol.dll
-VirtoCommerce.MCP.Core.dll
 VirtoCommerce.NotificationsModule.Core.dll
 VirtoCommerce.NotificationsModule.TemplateLoader.FileSystem.dll

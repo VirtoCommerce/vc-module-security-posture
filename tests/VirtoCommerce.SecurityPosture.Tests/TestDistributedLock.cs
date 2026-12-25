@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.SecurityPosture.Data.Compat;
 
 namespace VirtoCommerce.SecurityPosture.Tests;
 
@@ -16,7 +16,7 @@ public sealed class TestDistributedLock : IDistributedLock
         var semaphore = _locks.GetOrAdd(resource, _ => new SemaphoreSlim(1, 1));
         if (!await semaphore.WaitAsync(timeout ?? Timeout.InfiniteTimeSpan, cancellationToken))
         {
-            throw new DistributedLockTimeoutException(resource, timeout ?? TimeSpan.Zero);
+            throw new DistributedLockTimeoutException(resource);
         }
         return new Handle(resource, semaphore);
     }

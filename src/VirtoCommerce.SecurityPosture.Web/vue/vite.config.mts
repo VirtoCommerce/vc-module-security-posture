@@ -1,16 +1,18 @@
 import path from "node:path";
-import { getDynamicModuleConfiguration } from "@vc-shell/mf-module";
 
-// Builds the MFA admin UI as a Module Federation remote of the Admin Shell host.
-// Output: <module>/plugins/admin-shell/ (remoteEntry.js + public/plugin.json),
-// served by the platform at /modules/$(VirtoCommerce.SecurityPosture)/plugins/admin-shell/.
-const base = "/modules/$(VirtoCommerce.SecurityPosture)/plugins/admin-shell/";
+// Stable 14 has no Admin Shell: the screens are a standalone vc-shell application. The platform serves the module's
+// Content/security-posture/ folder at /apps/security-posture/ (module.manifest <apps>, default content path).
+const base = "/apps/security-posture/";
 process.env.APP_BASE_PATH = base;
 
-export default getDynamicModuleConfiguration({
-  appId: "admin-shell",
-  moduleRoot: path.resolve(__dirname, ".."),
-  entry: "./src/modules/index.ts",
-  remoteName: "security_posture_admin",
+const { getApplicationConfiguration } = await import("@vc-shell/config-generator");
+
+export default getApplicationConfiguration({
+  root: path.resolve(__dirname, "app"),
   base,
+  publicDir: path.resolve(__dirname, "app/public"),
+  build: {
+    outDir: path.resolve(__dirname, "../Content/security-posture"),
+    emptyOutDir: true,
+  },
 });

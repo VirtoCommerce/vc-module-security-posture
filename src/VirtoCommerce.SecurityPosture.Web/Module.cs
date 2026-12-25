@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Events;
-using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.SecurityPosture.Data.Compat;
 using VirtoCommerce.Platform.Core.Modularity;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Security.Events;
@@ -40,7 +40,6 @@ namespace VirtoCommerce.SecurityPosture.Web;
 public class Module : IModule, IHasConfiguration, IHasModuleService
 {
     private const string StoreModuleId = "VirtoCommerce.Store";
-    private const string McpModuleId = "VirtoCommerce.MCP";
     private const string NotificationsModuleId = "VirtoCommerce.Notifications";
 
     public ManifestModuleInfo ModuleInfo { get; set; }
@@ -99,22 +98,16 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         serviceCollection.AddTransient<IGuardService, GuardService>();
         // enforcement: the API filter, the sign-in/impersonation middleware, rate limits, the after-the-fact detector
         serviceCollection.AddSecurityGuardEnforcement();
+        // Stable 14: the platform has no IDistributedLock, the module brings its own (RedLock with Redis, in-process without)
+        serviceCollection.AddSingleton<IDistributedLock, SecurityPostureDistributedLock>();
 
         AddRecurringJobs(serviceCollection);
 
-        if (ModuleService.IsInstalled(McpModuleId))
-        {
-            AddMcp(serviceCollection);
-        }
         if (ModuleService.IsInstalled(NotificationsModuleId))
         {
             AddNotifications(serviceCollection);
         }
     }
-
-    // Separate method: the MCP assemblies are touched only when the MCP module is installed.
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void AddMcp(IServiceCollection serviceCollection) => MCP.McpRegistration.Register(serviceCollection);
 
     // Separate methods: the Notifications assemblies are touched only when the Notifications module is installed.
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -192,6 +185,8 @@ public class Module : IModule, IHasConfiguration, IHasModuleService
         var settingsRegistrar = serviceProvider.GetRequiredService<ISettingsRegistrar>();
         settingsRegistrar.RegisterSettings(ModuleConstants.Settings.AllSettings, ModuleInfo.Id);
         settingsRegistrar.RegisterSettingsForType(ModuleConstants.Settings.UserProfile.AllUserProfileSettings, ModuleConstants.Settings.UserProfile.ObjectType);
+        // Stable 14: schedule the jobs on Hangfire once their settings are registered
+        serviceProvider.ScheduleRecurringJobs();
 
         var permissionsRegistrar = serviceProvider.GetRequiredService<IPermissionsRegistrar>();
         permissionsRegistrar.RegisterPermissions(ModuleInfo.Id, "Security Posture", ModuleConstants.Security.Permissions.AllPermissions);

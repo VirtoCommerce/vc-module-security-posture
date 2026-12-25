@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.SecurityPosture.Data.Compat;
 using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Core;
 using VirtoCommerce.SecurityPosture.Core.Models;

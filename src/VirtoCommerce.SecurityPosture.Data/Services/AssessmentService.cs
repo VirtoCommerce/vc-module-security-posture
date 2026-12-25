@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtoCommerce.Platform.Core.Common;
-using VirtoCommerce.Platform.Core.DistributedLock;
+using VirtoCommerce.SecurityPosture.Data.Compat;
 using VirtoCommerce.Platform.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Events;
 using VirtoCommerce.SecurityPosture.Core.Models;

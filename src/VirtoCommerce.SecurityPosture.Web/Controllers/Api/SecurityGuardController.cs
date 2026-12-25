@@ -140,7 +140,8 @@ public class SecurityGuardController(IGuardService guardService, UserManager<App
             }
         }
         var options = authorizationOptions.Value;
-        result.AccessTokensEndInMinutes = options.EnablePersistentStorageTokenValidation ? 0 : (int)Math.Ceiling(options.AccessTokenLifeTime.TotalMinutes);
+        // Stable 14 has no persistent token validation: issued access tokens stay valid until they expire
+        result.AccessTokensEndInMinutes = (int)Math.Ceiling(options.AccessTokenLifeTime.TotalMinutes);
         return Ok(result);
     }
 

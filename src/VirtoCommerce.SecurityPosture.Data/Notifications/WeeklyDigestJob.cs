@@ -1,6 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
-using VirtoCommerce.Platform.Core.Jobs;
+using VirtoCommerce.SecurityPosture.Data.Compat;
 using VirtoCommerce.SecurityPosture.Core.Services;
 
 namespace VirtoCommerce.SecurityPosture.Data.Notifications;

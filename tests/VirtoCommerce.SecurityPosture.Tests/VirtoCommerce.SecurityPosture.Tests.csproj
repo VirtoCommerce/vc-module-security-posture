@@ -18,7 +18,7 @@
     </PackageReference>
     <PackageReference Include="xunit.v3" Version="3.2.2" />
     <!-- renders the email templates the way the Notifications module does -->
-    <PackageReference Include="VirtoCommerce.NotificationsModule.LiquidRenderer" Version="3.1018.0" />
+    <PackageReference Include="VirtoCommerce.NotificationsModule.LiquidRenderer" Version="3.1001.8" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\VirtoCommerce.SecurityPosture.Core\VirtoCommerce.SecurityPosture.Core.csproj" />
