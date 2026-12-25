@@ -11,8 +11,8 @@ import { router } from "./router";
 import "@vc-shell/framework/dist/index.css";
 
 const read = "security-posture:read";
-const section = { id: "security-posture", title: "SECURITY_POSTURE.MENU.SECTION", icon: "lucide-shield-check", priority: 10, permissions: read };
 
+// The app has nothing but Security Posture, so the screens sit at the top level of the menu: a group would start collapsed.
 function addMenu() {
   const items: [string, string, string, string][] = [
     ["SECURITY_POSTURE.MENU.OVERVIEW", "/security-posture", "SecurityPostureOverview", "lucide-gauge"],
@@ -23,7 +23,7 @@ function addMenu() {
     ["SECURITY_POSTURE.MENU.RULES", "/security-rules", "SecurityPostureRules", "lucide-book-open"],
   ];
   items.forEach(([title, url, routeId, icon], index) =>
-    addMenuItem({ title, url, routeId, icon, priority: index, permissions: read, groupConfig: section }),
+    addMenuItem({ title, url, routeId, icon, priority: index, permissions: read }),
   );
 }
 
