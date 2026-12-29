@@ -73,6 +73,54 @@ public class InactivityLockoutFactsTests
         Assert.Equal(InactivityLockout.Off, result);
     }
 
+    [Theory]
+    [InlineData("7,1")]
+    [InlineData("30")]
+    [InlineData("0")]
+    [InlineData("seven")]
+    public void Evaluate_Should_ReturnOff_When_ModuleDoesNotApplyPolicyBecauseOfWarningDays(string warningDays)
+    {
+        // Arrange
+        var values = Values(adminDays: 90, managerDays: 7);
+        values["AccountLockout.Inactivity.Manager.WarningDays"] = warningDays;
+
+        // Act
+        var result = InactivityLockoutFacts.Evaluate(values);
+
+        // Assert
+        Assert.Equal(InactivityLockout.Off, result);
+    }
+
+    [Fact]
+    public void Evaluate_Should_CheckWarningDaysOfDefaultPolicy_When_WarningDaysOfTypeAreEmpty()
+    {
+        // Arrange
+        var values = Values(adminDays: 90, managerDays: 7);
+        values["AccountLockout.Inactivity.DefaultPolicy.WarningDays"] = "7,1";
+
+        // Act
+        var result = InactivityLockoutFacts.Evaluate(values);
+
+        // Assert
+        Assert.Equal(InactivityLockout.Off, result);
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("3,1")]
+    public void Evaluate_Should_ReturnPeriod_When_WarningDaysAreBelowDaysUntilLock(string warningDays)
+    {
+        // Arrange
+        var values = Values(adminDays: 90, managerDays: 7);
+        values["AccountLockout.Inactivity.Manager.WarningDays"] = warningDays;
+
+        // Act
+        var result = InactivityLockoutFacts.Evaluate(values);
+
+        // Assert
+        Assert.Equal(new InactivityLockout(true, 90), result);
+    }
+
     private static Dictionary<string, object> Values(int? adminDays, int? managerDays)
     {
         return new Dictionary<string, object>
