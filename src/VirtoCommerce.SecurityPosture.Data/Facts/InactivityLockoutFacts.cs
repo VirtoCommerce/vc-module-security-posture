@@ -23,7 +23,6 @@ public static class InactivityLockoutFacts
             .SelectMany(x => new[] { ModeName(x), DaysUntilLockName(x), WarningDaysName(x) })
             .Prepend(JobEnabledSetting);
 
-    /// <param name="values">The values of <see cref="SettingNames"/>; a setting that is not registered is left out.</param>
     public static InactivityLockout Evaluate(IReadOnlyDictionary<string, object> values)
     {
         if (!values.TryGetValue(JobEnabledSetting, out var jobEnabled) || !Convert.ToBoolean(jobEnabled, CultureInfo.InvariantCulture))
@@ -35,12 +34,9 @@ public static class InactivityLockoutFacts
 
         foreach (var userType in BackofficeUserTypes)
         {
-            var mode = values.GetValueOrDefault(ModeName(userType))?.ToString();
-
-            // an empty value of a type takes the one of the default policy, as the Account Lockout module does
-            if (!string.Equals(mode, LockMode, StringComparison.OrdinalIgnoreCase)
-                || !(TryGetDays(values, userType, out var days) || TryGetDays(values, DefaultPolicy, out days))
-                || !AreWarningDaysValid(GetWarningDays(values, userType) ?? GetWarningDays(values, DefaultPolicy), days))
+            if (!IsLockMode(values, userType)
+                || !TryGetDaysUntilLock(values, userType, out var days)
+                || !AreWarningDaysBeforeLock(GetOwnOrDefaultPolicyValue(values, WarningDaysName, userType), days))
             {
                 return InactivityLockout.Off;
             }
@@ -51,22 +47,28 @@ public static class InactivityLockoutFacts
         return new InactivityLockout(true, inactiveDays);
     }
 
-    private static bool TryGetDays(IReadOnlyDictionary<string, object> values, string userType, out int days)
+    private static bool IsLockMode(IReadOnlyDictionary<string, object> values, string userType)
     {
-        return int.TryParse(values.GetValueOrDefault(DaysUntilLockName(userType))?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out days) && days > 0;
+        return string.Equals(values.GetValueOrDefault(ModeName(userType))?.ToString(), LockMode, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string GetWarningDays(IReadOnlyDictionary<string, object> values, string userType)
+    private static bool TryGetDaysUntilLock(IReadOnlyDictionary<string, object> values, string userType, out int days)
     {
-        var value = values.GetValueOrDefault(WarningDaysName(userType))?.ToString();
-
-        return string.IsNullOrWhiteSpace(value) ? null : value;
+        return int.TryParse(GetOwnOrDefaultPolicyValue(values, DaysUntilLockName, userType), NumberStyles.Integer, CultureInfo.InvariantCulture, out days) && days > 0;
     }
 
-    // the module does not apply a policy whose warning days are not all positive and smaller than the days until lock
-    private static bool AreWarningDaysValid(string warningDays, int daysUntilLock)
+    private static string GetOwnOrDefaultPolicyValue(IReadOnlyDictionary<string, object> values, Func<string, string> settingName, string userType)
     {
-        if (warningDays == null || warningDays.Trim().Equals(NoWarnings, StringComparison.OrdinalIgnoreCase))
+        var value = values.GetValueOrDefault(settingName(userType))?.ToString();
+
+        return string.IsNullOrWhiteSpace(value)
+            ? values.GetValueOrDefault(settingName(DefaultPolicy))?.ToString()
+            : value;
+    }
+
+    private static bool AreWarningDaysBeforeLock(string warningDays, int daysUntilLock)
+    {
+        if (string.IsNullOrWhiteSpace(warningDays) || warningDays.Trim().Equals(NoWarnings, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
