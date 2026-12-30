@@ -28,7 +28,7 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
         var identity = services.GetRequiredService<IOptions<IdentityOptions>>().Value;
         var passwordExtended = OptionsOrDefault<PasswordOptionsExtended>();
         var userExtended = OptionsOrDefault<UserOptionsExtended>();
-        var inactivityLockout = InactivityLockoutFacts.Evaluate(await GetRegisteredSettingValuesAsync(InactivityLockoutFacts.SettingNames));
+        var inactivityLockout = InactivityLockoutFacts.Evaluate(await InactivityLockoutFacts.ReadSettingValuesAsync(services.GetRequiredService<ISettingsManager>()));
         var passwordLogin = OptionsOrDefault<PasswordLoginOptions>();
 
         using var scope = services.CreateScope();
@@ -72,21 +72,6 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
     }
 
     private T OptionsOrDefault<T>() where T : class, new() => services.GetService<IOptions<T>>()?.Value ?? new T();
-
-    private async Task<IReadOnlyDictionary<string, object>> GetRegisteredSettingValuesAsync(IEnumerable<string> names)
-    {
-        var settingsManager = services.GetRequiredService<ISettingsManager>();
-        var registered = settingsManager.AllRegisteredSettings.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var name in names.Where(registered.Contains))
-        {
-            var setting = await settingsManager.GetObjectSettingAsync(name);
-            values[name] = setting.Value ?? setting.DefaultValue;
-        }
-
-        return values;
-    }
 
     private static Dictionary<string, object> BuildFacts(IdentityOptions identity, PasswordOptionsExtended passwordExtended, UserOptionsExtended userExtended,
         InactivityLockout inactivityLockout, PasswordLoginOptions passwordLogin, UserCounts counts)

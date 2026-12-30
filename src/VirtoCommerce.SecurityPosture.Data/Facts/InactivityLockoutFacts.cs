@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using VirtoCommerce.Platform.Core.Settings;
 
 namespace VirtoCommerce.SecurityPosture.Data.Facts;
 
@@ -22,6 +24,22 @@ public static class InactivityLockoutFacts
             .Append(DefaultPolicy)
             .SelectMany(x => new[] { ModeName(x), DaysUntilLockName(x), WarningDaysName(x) })
             .Prepend(JobEnabledSetting);
+
+    public static async Task<IReadOnlyDictionary<string, object>> ReadSettingValuesAsync(ISettingsManager settingsManager)
+    {
+        ArgumentNullException.ThrowIfNull(settingsManager);
+
+        var registered = settingsManager.AllRegisteredSettings.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in SettingNames.Where(registered.Contains))
+        {
+            var setting = await settingsManager.GetObjectSettingAsync(name);
+            values[name] = setting.Value ?? setting.DefaultValue;
+        }
+
+        return values;
+    }
 
     public static InactivityLockout Evaluate(IReadOnlyDictionary<string, object> values)
     {

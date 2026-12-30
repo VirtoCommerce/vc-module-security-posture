@@ -1,4 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Data.Facts;
 using Xunit;
 
@@ -121,6 +125,39 @@ public class InactivityLockoutFactsTests
         Assert.Equal(new InactivityLockout(true, 90), result);
     }
 
+    [Fact]
+    public async Task ReadSettingValuesAsync_Should_ReadRegisteredSettingsWithDefaults_When_ModuleIsInstalled()
+    {
+        // Arrange
+        var settingsManager = new FakeSettings(
+            [
+                new SettingDescriptor { Name = InactivityLockoutFacts.JobEnabledSetting, DefaultValue = false },
+                new SettingDescriptor { Name = "AccountLockout.Inactivity.Administrator.Mode", DefaultValue = "Lock" },
+            ],
+            new Dictionary<string, object> { [InactivityLockoutFacts.JobEnabledSetting] = true });
+
+        // Act
+        var result = await InactivityLockoutFacts.ReadSettingValuesAsync(settingsManager);
+
+        // Assert
+        Assert.Equal(2, result.Count);
+        Assert.Equal(true, result[InactivityLockoutFacts.JobEnabledSetting]);
+        Assert.Equal("Lock", result["AccountLockout.Inactivity.Administrator.Mode"]);
+    }
+
+    [Fact]
+    public async Task ReadSettingValuesAsync_Should_ReturnNoValues_When_ModuleIsNotInstalled()
+    {
+        // Arrange
+        var settingsManager = new FakeSettings([], new Dictionary<string, object>());
+
+        // Act
+        var result = await InactivityLockoutFacts.ReadSettingValuesAsync(settingsManager);
+
+        // Assert
+        Assert.Empty(result);
+    }
+
     private static Dictionary<string, object> Values(int? adminDays, int? managerDays)
     {
         return new Dictionary<string, object>
@@ -131,5 +168,25 @@ public class InactivityLockoutFactsTests
             ["AccountLockout.Inactivity.Manager.Mode"] = "Lock",
             ["AccountLockout.Inactivity.Manager.DaysUntilLock"] = managerDays,
         };
+    }
+
+    private sealed class FakeSettings(IList<SettingDescriptor> registeredSettings, IDictionary<string, object> values) : ISettingsManager
+    {
+        public IEnumerable<SettingDescriptor> AllRegisteredSettings => registeredSettings;
+
+        public Task<ObjectSettingEntry> GetObjectSettingAsync(string name, string objectType = null, string objectId = null)
+        {
+            var descriptor = registeredSettings.Single(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+            return Task.FromResult(new ObjectSettingEntry(descriptor) { Value = values.TryGetValue(name, out var value) ? value : null });
+        }
+
+        public Task<IEnumerable<ObjectSettingEntry>> GetObjectSettingsAsync(IEnumerable<string> names, string objectType = null, string objectId = null) => throw new NotSupportedException();
+        public Task SaveObjectSettingsAsync(IEnumerable<ObjectSettingEntry> objectSettings) => throw new NotSupportedException();
+        public Task RemoveObjectSettingsAsync(IEnumerable<ObjectSettingEntry> objectSettings) => throw new NotSupportedException();
+        public void RegisterSettings(IEnumerable<SettingDescriptor> settings, string moduleId = null) => throw new NotSupportedException();
+        public void RegisterSettingsForType(IEnumerable<SettingDescriptor> settings, string typeName) => throw new NotSupportedException();
+        public IEnumerable<SettingDescriptor> GetSettingsForType(string typeName) => throw new NotSupportedException();
+        public IDictionary<string, string[]> GetSettingTypeAssignments() => throw new NotSupportedException();
     }
 }
