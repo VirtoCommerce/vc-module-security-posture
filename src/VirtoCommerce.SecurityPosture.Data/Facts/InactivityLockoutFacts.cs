@@ -27,8 +27,6 @@ public static class InactivityLockoutFacts
 
     public static async Task<IReadOnlyDictionary<string, object>> ReadSettingValuesAsync(ISettingsManager settingsManager)
     {
-        ArgumentNullException.ThrowIfNull(settingsManager);
-
         var registered = settingsManager.AllRegisteredSettings.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var values = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
 
