@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using VirtoCommerce.Platform.Core.Security;
 using VirtoCommerce.Platform.Core.Security.Search;
+using VirtoCommerce.Platform.Core.Settings;
 using VirtoCommerce.SecurityPosture.Core.Services;
 
 namespace VirtoCommerce.SecurityPosture.Data.Facts;
@@ -27,7 +28,7 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
         var identity = services.GetRequiredService<IOptions<IdentityOptions>>().Value;
         var passwordExtended = OptionsOrDefault<PasswordOptionsExtended>();
         var userExtended = OptionsOrDefault<UserOptionsExtended>();
-        var lockoutExtended = OptionsOrDefault<LockoutOptionsExtended>();
+        var inactivityLockout = InactivityLockoutFacts.Evaluate(await InactivityLockoutFacts.ReadSettingValuesAsync(services.GetRequiredService<ISettingsManager>()));
         var passwordLogin = OptionsOrDefault<PasswordLoginOptions>();
 
         using var scope = services.CreateScope();
@@ -53,7 +54,7 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
             }
         }
 
-        var facts = BuildFacts(identity, passwordExtended, userExtended, lockoutExtended, passwordLogin, counts);
+        var facts = BuildFacts(identity, passwordExtended, userExtended, inactivityLockout, passwordLogin, counts);
         facts["securityRoles"] = await SecurityRolesAsync(scope.ServiceProvider.GetRequiredService<RoleManager<Role>>(), roleHolders);
         return facts;
     }
@@ -73,7 +74,7 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
     private T OptionsOrDefault<T>() where T : class, new() => services.GetService<IOptions<T>>()?.Value ?? new T();
 
     private static Dictionary<string, object> BuildFacts(IdentityOptions identity, PasswordOptionsExtended passwordExtended, UserOptionsExtended userExtended,
-        LockoutOptionsExtended lockoutExtended, PasswordLoginOptions passwordLogin, UserCounts counts)
+        InactivityLockout inactivityLockout, PasswordLoginOptions passwordLogin, UserCounts counts)
     {
         return new Dictionary<string, object>
         {
@@ -90,8 +91,8 @@ public class IdentityFactProvider(IServiceProvider services) : IFactProvider
             {
                 ["maxFailedAttempts"] = (long)identity.Lockout.MaxFailedAccessAttempts,
                 ["durationMinutes"] = (long)identity.Lockout.DefaultLockoutTimeSpan.TotalMinutes,
-                ["autoLockInactive"] = lockoutExtended.AutoAccountsLockoutJobEnabled,
-                ["inactiveDays"] = (long)lockoutExtended.LockoutMaximumDaysFromLastLogin,
+                ["autoLockInactive"] = inactivityLockout.Enabled,
+                ["inactiveDays"] = (long)inactivityLockout.InactiveDays,
             },
             ["seededAdmin"] = new Dictionary<string, object> { ["exists"] = counts.SeededExists, ["passwordChanged"] = counts.SeededChanged },
             ["administratorCount"] = (long)counts.Administrators,

@@ -5,7 +5,7 @@ apiVersion: securityposture.virtocommerce.com/v1
 kind: RulePack
 metadata:
   id: vc-best-practices
-  version: 2026.12.24
+  version: 2026.12.28
   publisher: Virto Commerce
   title: Virto Commerce best practices
   requires:
@@ -293,10 +293,10 @@ controls:
     appliesTo: { asset: installation }
     check:
       facts: [identity]
-      cel: identity.inactiveBackofficeUsers90 == 0 || identity.lockout.autoLockInactive
+      cel: identity.inactiveBackofficeUsers90 == 0 || (identity.lockout.autoLockInactive && identity.lockout.inactiveDays <= 90)
     remediation:
       kind: guided
-      guidance: "Lock or delete the inactive accounts. On B2B installations you can instead turn on IdentityOptions__Lockout__AutoAccountsLockoutJobEnabled with LockoutMaximumDaysFromLastLogin=90."
+      guidance: "Lock or delete the inactive accounts. You can instead install the Account Lockout module and keep its job on, with the mode Lock and at most 90 days without sign-in for Administrator and Manager (Settings > Account Lockout)."
 
   - id: VC-IAM-009
     title: No demo credentials are published on the sign-in page
